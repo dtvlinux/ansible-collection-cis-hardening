@@ -1,0 +1,44 @@
+---
+- name: Ensure dconf directories exists
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /etc/dconf/profile
+    - /etc/dconf/db/gdm.d
+    - /etc/dconf/db/local.d/
+    - /etc/dconf/db/local.d/locks
+
+- name: Create or edit dconf files
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    insertafter: "{{ item.insertafter }}"
+    create: true
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ cis_ubuntu_2404_gdm_lines }}"
+  when: item.enabled
+  notify: dconf update
+
+- name: Ensure XDMCP is not enabled (1.7.10)
+  community.general.ini_file:
+    path: "{{ item }}"
+    section: xdmcp
+    option: Enable
+    state: absent
+    create: true
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - /etc/gdm3/custom.conf
+    - /etc/gdm/custom.conf
+    - /etc/gdm3/daemon.conf
+    - /etc/gdm/daemon.conf
+  when: cis_ubuntu_2404_rule_1_7_10_enabled | bool

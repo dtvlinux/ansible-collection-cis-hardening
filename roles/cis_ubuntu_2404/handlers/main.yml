@@ -1,0 +1,156 @@
+---
+- name: Stop unattended-upgrades service
+  listen: dtvlinux.cis_hardening.reboot
+  when:
+    - cis_ubuntu_2404_reboot | bool
+    - cis_ubuntu_2404_dedicated_disk_partition_register is defined
+    - cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+      | selectattr('reboot_required', 'defined')
+      | selectattr('reboot_required', 'sameas', true) | list | length > 0
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades
+    state: stopped
+
+- name: Rebooting system for partition changes
+  listen: dtvlinux.cis_hardening.reboot
+  when:
+    - cis_ubuntu_2404_reboot | bool
+    - cis_ubuntu_2404_dedicated_disk_partition_register is defined
+    - cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+      | selectattr('reboot_required', 'defined')
+      | selectattr('reboot_required', 'sameas', true) | list | length > 0
+  ansible.builtin.reboot:
+    msg: Rebooting to apply partition changes
+    connect_timeout: 5
+    reboot_timeout: 300
+    pre_reboot_delay: 0
+    post_reboot_delay: 30
+    test_command: uptime
+
+- name: Remount /tmp
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_tmp /proc/mounts &&
+      mount -o remount /tmp
+  changed_when: false
+  failed_when: false
+
+- name: Remount /home
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_home /proc/mounts &&
+      mount -o remount /home
+  changed_when: false
+  failed_when: false
+
+- name: Remount /var
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_var /proc/mounts &&
+      mount -o remount /var
+  changed_when: false
+  failed_when: false
+
+- name: Remount /var/tmp
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_var_tmp /proc/mounts &&
+      mount -o remount /var/tmp
+  changed_when: false
+  failed_when: false
+
+- name: Remount /var/log
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_var_log /proc/mounts &&
+      mount -o remount /var/log
+  changed_when: false
+  failed_when: false
+
+- name: Remount /var/log/audit
+  when:
+    - not (
+        cis_ubuntu_2404_reboot | bool and
+        cis_ubuntu_2404_dedicated_disk_partition_register is defined and
+        (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+         | selectattr('reboot_required', 'defined')
+         | selectattr('reboot_required', 'sameas', true) | list | length > 0)
+      )
+  ansible.builtin.shell:
+    cmd: >
+      grep -qw lv_var_log_audit /proc/mounts &&
+      mount -o remount /var/log/audit
+  changed_when: false
+  failed_when: false
+
+- name: Update GRUB
+  ansible.builtin.command:
+    cmd: update-grub
+  changed_when: false
+
+- name: Reload systemd-daemon
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  changed_when: false
+
+- name: Dconf update
+  ansible.builtin.command:
+    cmd: dconf update
+  changed_when: false
+
+- name: Restart postfix
+  ansible.builtin.systemd_service:
+    name: postfix
+    state: restarted
+  changed_when: false
+
+- name: Rebuild and restart Exim4
+  ansible.builtin.shell:
+    cmd: update-exim4.conf && systemctl restart exim4
+  changed_when: false
+
+- name: Restart time synchronization service
+  ansible.builtin.systemd_service:
+    name: "{{ cis_ubuntu_2404_ntp_daemon }}"
+    state: restarted
+  changed_when: false

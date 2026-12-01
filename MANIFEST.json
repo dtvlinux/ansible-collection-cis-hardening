@@ -1,0 +1,39 @@
+{
+ "collection_info": {
+  "namespace": "dtvlinux",
+  "name": "cis_hardening",
+  "version": "0.11.0",
+  "authors": [
+   "Michael Lucraft (x.com/dtvlinux)"
+  ],
+  "readme": "README.md",
+  "tags": [
+   "benchmark",
+   "cis",
+   "compliance",
+   "hardening",
+   "linux",
+   "os",
+   "security",
+   "ubuntu"
+  ],
+  "description": "Ansible collection covering CIS benchmarks",
+  "license": [
+   "GPL-3.0-or-later"
+  ],
+  "license_file": null,
+  "dependencies": {},
+  "repository": "https://github.com/dtvlinux/ansible-collection-cis-hardening",
+  "documentation": null,
+  "homepage": "https://dtvlinux.com/dtvlinux.cis_hardening/index.html",
+  "issues": "https://github.com/dtvlinux/ansible-collection-cis-hardening/issues"
+ },
+ "file_manifest_file": {
+  "name": "FILES.json",
+  "ftype": "file",
+  "chksum_type": "sha256",
+  "chksum_sha256": "b08b6d4c78724006a05c675add5914ba065a6f777ea5f085fe193e13d0ab0a54",
+  "format": 1
+ },
+ "format": 1
+}

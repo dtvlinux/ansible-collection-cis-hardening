@@ -1,0 +1,135 @@
+---
+- name: Manage dedicated disk partitions block
+  when: cis_ubuntu_2404_dedicated_disk_partitions | bool
+  block:
+    - name: Resolve dedicated disk devices real name
+      ansible.builtin.shell:
+        cmd: "basename $(readlink -f {{ cis_ubuntu_2404_dedicated_disk_device }} || echo 'NOT_FOUND')"
+      register: cis_ubuntu_2404_resolved_device_name
+      changed_when: false
+      check_mode: false
+
+    - name: Set dedicated disk check fact
+      ansible.builtin.set_fact: # noqa: jinja[spacing]
+        cis_ubuntu_2404_dedicated_disk_check:
+          passed: "{{ device_exists and (usable_size_bytes | float >= cis_ubuntu_2404_required_bytes | float) }}"
+          device_found: "{{ device_exists }}"
+          available_bytes: "{{ usable_size_bytes }}"
+          msg: >-
+            {%- if not device_exists -%}
+            Device {{ cis_ubuntu_2404_dedicated_disk_device }} not found.
+            {%- else -%}
+            Space Check: {{ 'Passed' if (usable_size_bytes | float >= cis_ubuntu_2404_required_bytes | float) else 'Failed' }}.
+            Available: {{ usable_size_bytes | ansible.builtin.human_readable }},
+            required: {{ cis_ubuntu_2404_required_bytes | ansible.builtin.human_readable }}
+            {%- endif -%}
+      vars:
+        device_exists: "{{ cis_ubuntu_2404_resolved_device_name.stdout != 'NOT_FOUND' }}"
+        lvm_overhead_bytes: "{{ '32M' | ansible.builtin.human_to_bytes }}"
+        raw_size_bytes: >-
+          {{ (cis_ubuntu_2404_resolved_device_name.stdout if device_exists else '0')
+             | dtvlinux.cis_hardening.dedicated_disk_size(ansible_facts['devices'])
+             | ansible.builtin.human_to_bytes }}
+        usable_size_bytes: "{{ raw_size_bytes | float - lvm_overhead_bytes | float }}"
+
+    - name: Fail if dedicated disk does not meet requirements
+      ansible.builtin.fail:
+        msg: "{{ cis_ubuntu_2404_dedicated_disk_check.msg }}"
+      when: not cis_ubuntu_2404_dedicated_disk_check.passed | bool
+
+    - name: Create dedicated LVM partitions
+      dtvlinux.cis_hardening.dedicated_disk_partition:
+        path: "{{ item.path }}"
+        device: "{{ cis_ubuntu_2404_dedicated_disk_device }}"
+        vg: "{{ cis_ubuntu_2404_dedicated_disk_vgname }}"
+        lv: "{{ item.lvol }}"
+        size: "{{ item.size }}"
+        fstype: "{{ item.fstype }}"
+        sync: "{{ item.sync }}"
+      loop: "{{ cis_ubuntu_2404_disk_partitions }}"
+      when:
+        - cis_ubuntu_2404_dedicated_disk_check.passed
+        - item.partition | bool
+      register: cis_ubuntu_2404_dedicated_disk_partition_register
+      notify: dtvlinux.cis_hardening.reboot
+
+    - name: Update /etc/fstab with dedicated disk mount options
+      ansible.posix.mount:
+        path: "{{ item.path }}"
+        src: "/dev/mapper/{{ cis_ubuntu_2404_dedicated_disk_vgname }}-{{ item.lvol }}"
+        fstype: "{{ item.fstype }}"
+        opts: "{{ desired_opts }}"
+        state: present
+        backup: true
+      loop: "{{ cis_ubuntu_2404_disk_partitions }}"
+      vars:
+        current_opts: "{{ ansible_facts['mounts'] | dtvlinux.cis_hardening.current_mount_options(item.path) }}"
+        desired_opts: >-
+          {{
+            (current_opts.split(',')
+             + (['nodev'] if item.nodev | default(false) else [])
+             + (['nosuid'] if item.nosuid | default(false) else [])
+             + (['noexec'] if item.noexec | default(false) else []))
+            | unique | join(',')
+          }}
+      when:
+        - item.partition | bool
+        - (cis_ubuntu_2404_dedicated_disk_partition_register.results | default([])
+           | selectattr('item.path', 'equalto', item.path)
+           | first | default({})) is success
+      notify: "Remount {{ item.path }}"
+
+- name: Manage existing partitions block
+  when: not cis_ubuntu_2404_dedicated_disk_partitions | bool
+  block:
+    - name: Update /etc/fstab and remount for existing partitions
+      ansible.posix.mount:
+        path: "{{ item.path }}"
+        src: "{{ (ansible_facts['mounts'] | selectattr('mount', 'equalto', item.path) | first).device | default(omit) }}"
+        fstype: "{{ (ansible_facts['mounts'] | selectattr('mount', 'equalto', item.path) | first).fstype | default(item.fstype) }}"
+        opts: "{{ desired_opts }}"
+        state: mounted
+        backup: true
+      loop: "{{ cis_ubuntu_2404_disk_partitions }}"
+      vars:
+        current_opts: "{{ ansible_facts['mounts'] | dtvlinux.cis_hardening.current_mount_options(item.path) }}"
+        desired_opts: >-
+          {{
+            (current_opts.split(',')
+             + (['nodev'] if item.nodev | default(false) else [])
+             + (['nosuid'] if item.nosuid | default(false) else [])
+             + (['noexec'] if item.noexec | default(false) else []))
+            | unique | join(',')
+          }}
+      when: ansible_facts['mounts'] | selectattr('mount', 'equalto', item.path) | length > 0
+
+    - name: Report CIS rule failure when a separate partition is required but does not exist
+      ansible.builtin.set_fact: # noqa: var-naming[no-role-prefix]
+        cacheable: true
+        cis_manual_actions: >-
+          {{ (cis_manual_actions | default([])) +
+             ["- " ~ (item.rule | replace('_', '.')) ~ ".1 Ensure separate partition exists for " ~ item.path] }}
+      loop: "{{ cis_ubuntu_2404_disk_partitions }}"
+      when:
+        - item.partition | bool
+        - ansible_facts['mounts'] | selectattr('mount', 'equalto', item.path) | length == 0
+
+- name: Ensure /dev/shm is a separate tmpfs partition with required mount options (1.1.2.2.[1-4])
+  ansible.posix.mount:
+    path: /dev/shm
+    src: tmpfs
+    fstype: tmpfs
+    opts: "{{ desired_opts }}"
+    state: mounted
+    backup: true
+  vars:
+    current_opts: "{{ ansible_facts['mounts'] | dtvlinux.cis_hardening.current_mount_options('/dev/shm') | default('defaults') }}"
+    desired_opts: >-
+      {{
+        (current_opts.split(',')
+         + (['nodev'] if cis_ubuntu_2404_rule_1_1_2_2_2_enabled | default(false) else [])
+         + (['nosuid'] if cis_ubuntu_2404_rule_1_1_2_2_3_enabled | default(false) else [])
+         + (['noexec'] if cis_ubuntu_2404_rule_1_1_2_2_4_enabled | default(false) else []))
+        | unique | join(',')
+      }}
+  when: cis_ubuntu_2404_rule_1_1_2_2_1_enabled

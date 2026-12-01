@@ -1,0 +1,23 @@
+---
+namespace: dtvlinux
+name: cis_hardening
+version: 0.11.0
+readme: README.md
+authors:
+  - Michael Lucraft (x.com/dtvlinux)
+description: Ansible collection covering CIS benchmarks
+license:
+  - GPL-3.0-or-later
+tags:
+  - benchmark
+  - cis
+  - compliance
+  - hardening
+  - linux
+  - os
+  - security
+  - ubuntu
+dependencies: {}
+repository: https://github.com/dtvlinux/ansible-collection-cis-hardening
+homepage: https://dtvlinux.com/dtvlinux.cis_hardening/index.html
+issues: https://github.com/dtvlinux/ansible-collection-cis-hardening/issues

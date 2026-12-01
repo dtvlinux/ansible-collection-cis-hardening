@@ -1,0 +1,11 @@
+---
+- name: Manage sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: "{{ item.state }}"
+    sysctl_file: "{{ item.sysctl_file | default('/etc/sysctl.d/99-cis_hardening.conf') }}"
+    sysctl_set: true
+    reload: true
+  loop: "{{ cis_ubuntu_2404_sysctl }}"
+  when: lookup('ansible.builtin.vars', 'cis_ubuntu_2404_rule_' ~ item.rule ~ '_enabled') | bool

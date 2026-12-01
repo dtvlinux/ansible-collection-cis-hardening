@@ -1,0 +1,166 @@
+ancestor: null
+releases:
+  0.1.1:
+    changes:
+      major_changes:
+      - Initial deployment covering CIS Ubuntu 24.04 benchmarking topic 1.1 Filesystem.
+      release_summary: Initial deployment covering CIS Ubuntu 24.04 benchmarking topic
+        1.1 Filesystem.
+    modules:
+    - description: Disable filesystem kernel modules.
+      name: disable_modules
+      namespace: ''
+    - description: Synchronize filesystem data to a new device or partition.
+      name: filesystem_sync
+      namespace: ''
+    release_date: '2026-01-05'
+  0.10.0:
+    changes:
+      minor_changes:
+      - Added tasks for CIS section 2.1 (Configure Server Services)
+      release_summary: This release now covers CIS section 2.1 (Configure Server Services)
+    fragments:
+    - 0.10.0.yml
+    modules:
+    - description: Gather listening network services information using ss -plntu for
+        CIS auditing
+      name: check_listening_services
+      namespace: ''
+    release_date: '2026-04-26'
+  0.11.0:
+    changes:
+      bugfixes:
+      - Added missing "when" clause to mta tasks.
+      major_changes:
+      - CIS section 2.2 (Configure Client Services) now covered.
+      - CIS section 2.3 (Configure Time Synchronization) now covered.
+      release_summary: This release now covers CIS sections 2.2 and 2.3.
+    release_date: '2026-05-07'
+  0.2.0:
+    changes:
+      major_changes:
+      - Code refactoring, better directory layout and file names.
+      - Filesystem sync module replaced with a module that does all but ensure nodev,
+        nosuid & noexec are present.
+      - Reboot handler now using a listener and results checks to ensure rebooting
+        only when required.
+      - Two new filters (current_mount_options and dedicated_disk_size) created to
+        save on repetition or multiple tasks.
+      - Will now resize lvm online.
+      release_summary: Code refactor to simplify and improve readability of tasks.
+    modules:
+    - description: Manage LVM partitions and migrate filesystem data.
+      name: dedicated_disk_partition
+      namespace: ''
+    - description: Disable filesystem kernel modules.
+      name: disable_modules
+      namespace: ''
+    plugins:
+      filter:
+      - description: Get current mount options from facts or task results.
+        name: current_mount_options
+        namespace: null
+      - description: Get the size of a specific disk from ansible_devices.
+        name: dedicated_disk_size
+        namespace: null
+    release_date: '2026-01-14'
+  0.2.1:
+    changes:
+      minor_changes:
+      - Accommodate check mode better.
+      - Add tagging to 1.1.2 tasks.
+      - Remount handlers no longer run after reboot.
+      - Updated when clause logics to ensure tagged tasks run only when prerequisite
+        task output defined.
+      release_summary: Added tagging and amended when clause logic for section 1.1.
+        Filesystem section.
+    release_date: '2026-01-15'
+  0.3.0:
+    changes:
+      major_changes:
+      - Added debug task to report on CIS rules that require manual actions.
+      - Added task for CIS rule 1.2.1.1 (ensure GPG keys are configured).
+      minor_changes:
+      - Moved unattended-upgrades service stop task to handlers so it only stops for
+        reboots. Service no longer set to disabled.
+      release_summary: This release now covers CIS rule 1.2.1.1 (ensure GPG keys are
+        configured).
+    fragments:
+    - 0.3.0.yaml
+    modules:
+    - description: Gather GPG key information from APT trusted directories for CIS
+        auditing.
+      name: check_gpg_keys
+      namespace: ''
+    release_date: '2026-01-22'
+  0.4.0:
+    changes:
+      minor_changes:
+      - Added task for CIS rule 1.2.1.2 (Ensure package manager repositories are configured).
+      release_summary: This release now covers CIS rule 1.2.1.2 (Ensure package manager
+        repositories are configured).
+    fragments:
+    - 0.4.0.yaml
+    modules:
+    - description: Gather APT repositories and metadata for CIS auditing.
+      name: check_repositories
+      namespace: ''
+    release_date: '2026-01-24'
+  0.5.0:
+    changes:
+      minor_changes:
+      - Added task for CIS rule 1.2.2.1 (Ensure updates, patches, and additional security
+        software are installed).
+      release_summary: This release now covers CIS rule 1.2.2.1 (Ensure updates, patches,
+        and additional security software are installed).
+    fragments:
+    - 0.5.0.yaml
+    modules:
+    - description: Check for upgradable packages using apt for CIS auditing.
+      name: check_package_updates
+      namespace: ''
+    release_date: '2026-01-27'
+  0.6.0:
+    changes:
+      bugfixes:
+      - Added bool filter where missing.
+      - Ensured all module examples used the FQCN.
+      minor_changes:
+      - Added tasks for CIS section 1.3.1 (Configure AppArmor).
+      release_summary: This release now covers CIS section 1.3.1 (Configure AppArmor).
+    fragments:
+    - 0.6.0.yaml
+    modules:
+    - description: Set AppArmor policies to either complain or enforce mode.
+      name: apparmor_mode
+      namespace: ''
+    release_date: '2026-02-03'
+  0.7.0:
+    changes:
+      minor_changes:
+      - Added task for CIS section 1.4.2 (Ensure access to bootloader config is configured)
+      - Added tasks for CIS section 1.4.1 (Ensure bootloader password is set)
+      release_summary: This release now covers CIS section 1.4 (Configure Bootloader)
+    fragments:
+    - 0.7.0.yaml
+    release_date: '2026-02-08'
+  0.8.0:
+    changes:
+      minor_changes:
+      - Added tasks for CIS section 1.5 (Configure Additional Process Hardening).
+      - Ansible linting recommendation updates throughout.
+      - Renamed role ubuntu2404 to cis_ubuntu2404 to match variable prefixes.
+      release_summary: This release now covers CIS section 1.5 (Configure Additional
+        Process Hardening). Changes throughout following Ansible Lint recommendations.
+    fragments:
+    - 0.8.0.yaml
+    release_date: '2026-02-14'
+  0.9.0:
+    changes:
+      major_changes:
+      - Re-written to focus on task reusability across rules.
+      - Role renamed to cis_ubuntu_2404.
+      release_summary: All of section 1 of the benchmark are now covered.
+    fragments:
+    - 0.9.0.yml
+    release_date: '2026-03-19'

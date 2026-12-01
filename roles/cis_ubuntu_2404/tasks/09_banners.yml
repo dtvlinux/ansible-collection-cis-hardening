@@ -1,0 +1,17 @@
+---
+- name: Manage login banner contents
+  ansible.builtin.template:
+    src: "etc/{{ item.file }}.j2"
+    dest: "/etc/{{ item.file }}"
+    mode: '0644'
+  loop: "{{ cis_ubuntu_2404_banners }}"
+  when: item.update_contents | bool
+
+- name: Manage login banner access/permissions
+  ansible.builtin.file:
+    path: "/etc/{{ item.file }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ cis_ubuntu_2404_banners }}"
+  when: item.update_access | bool
