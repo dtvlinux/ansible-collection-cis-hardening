@@ -11,7 +11,7 @@ run_case() {
     shift
     echo "----- ${title} -----"
     set +e
-    "$LAUNCHER" "$@"
+    "$LAUNCHER" "$@" 2>&1
     rc=$?
     set -e
     echo "exit=${rc}"
