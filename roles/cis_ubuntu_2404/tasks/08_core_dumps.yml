@@ -1,0 +1,28 @@
+---
+- name: Ensure core dumps are restricted | Limits (1.5.3)
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-cis_hardening-hard_core.conf
+    content: |
+      # CIS 1.5.3 - Restrict core dumps
+      * hard core 0
+    owner: root
+    group: root
+    mode: '0644'
+  when: cis_ubuntu_2404_rule_1_5_3_enabled | bool
+
+- name: Ensure core dumps are restricted | systemd-coredump (1.5.3)
+  community.general.ini_file:
+    path: /etc/systemd/coredump.conf
+    section: Coredump
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - { key: 'Storage', value: 'none' }
+    - { key: 'ProcessSizeMax', value: '0' }
+  when:
+    - cis_ubuntu_2404_rule_1_5_3_enabled | bool
+    - "'systemd-coredump' in ansible_facts.packages"
+  notify: Reload systemd-daemon

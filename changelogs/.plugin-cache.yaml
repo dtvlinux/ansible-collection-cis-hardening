@@ -1,0 +1,64 @@
+objects:
+  role: {}
+plugins:
+  become: {}
+  cache: {}
+  callback: {}
+  cliconf: {}
+  connection: {}
+  filter:
+    current_mount_options:
+      description: Get current mount options from facts or task results
+      name: current_mount_options
+      version_added: null
+    dedicated_disk_size:
+      description: Get the size of a specific disk from ansible_devices
+      name: dedicated_disk_size
+      version_added: null
+  httpapi: {}
+  inventory: {}
+  lookup: {}
+  module:
+    apparmor_mode:
+      description: Manage AppArmor profile modes (enforce or complain)
+      name: apparmor_mode
+      namespace: ''
+      version_added: 1.0.0
+    check_gpg_keys:
+      description: Gather GPG key information from APT trusted directories for CIS
+        auditing
+      name: check_gpg_keys
+      namespace: ''
+      version_added: 1.0.0
+    check_listening_services:
+      description: Gather listening network services information using ss -plntu for
+        CIS auditing
+      name: check_listening_services
+      namespace: ''
+      version_added: 1.0.0
+    check_package_updates:
+      description: Check for upgradable packages using apt for CIS auditing
+      name: check_package_updates
+      namespace: ''
+      version_added: 1.0.0
+    check_repositories:
+      description: Gather and format APT repository metadata for CIS reporting
+      name: check_repositories
+      namespace: ''
+      version_added: 1.0.0
+    dedicated_disk_partition:
+      description: Manage LVM partitions and migrate filesystem data
+      name: dedicated_disk_partition
+      namespace: ''
+      version_added: 2.0.0
+    disable_modules:
+      description: Disable filesystem kernel modules
+      name: disable_modules
+      namespace: ''
+      version_added: 1.0.0
+  netconf: {}
+  shell: {}
+  strategy: {}
+  test: {}
+  vars: {}
+version: 0.11.0

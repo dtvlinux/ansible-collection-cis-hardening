@@ -1,0 +1,105 @@
+---
+- name: Main task block
+  when: ansible_facts['distribution_release'] == 'noble'
+  tags: cis_ubuntu_2404
+  block:
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: auto
+      tags: always
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+      tags: always
+
+    - name: Advise on the determined CIS level and profile
+      ansible.builtin.debug:
+        msg: |
+          Applying CIS Ubuntu 24.04 Benchmark v1.0.0 for:
+            - Level: {{ cis_ubuntu_2404_level }}
+            - Profile: {{ __cis_ubuntu_2404_profile }}
+      tags: always
+
+    - name: Import kernel module tasks
+      ansible.builtin.import_tasks:
+        file: 01_kernel_modules.yml
+      tags: cis_ubuntu_2404_kernel_modules
+
+    - name: Import disk partition tasks
+      ansible.builtin.import_tasks:
+        file: 02_disk_partitions.yml
+      tags: cis_ubuntu_2404_disk_partitions
+
+    - name: Import prelink tasks
+      ansible.builtin.import_tasks:
+        file: 03_prelink.yml
+      tags: cis_ubuntu_2404_prelink
+
+    - name: Import package management tasks
+      ansible.builtin.import_tasks:
+        file: 04_package_management.yml
+      tags: cis_ubuntu_2404_package_management
+
+    - name: Import package management tasks
+      ansible.builtin.import_tasks:
+        file: 05_apparmor.yml
+      tags: cis_ubuntu_2404_apparmor
+
+    - name: Import package management tasks
+      ansible.builtin.import_tasks:
+        file: 06_bootloader.yml
+      tags: cis_ubuntu_2404_bootloader
+
+    - name: Import package management tasks
+      ansible.builtin.import_tasks:
+        file: 07_sysctl.yml
+      tags: cis_ubuntu_2404_sysctl
+
+    - name: Import core dump tasks
+      ansible.builtin.import_tasks:
+        file: 08_core_dumps.yml
+      tags: cis_ubuntu_2404_core_dumps
+
+    - name: Import banner tasks
+      ansible.builtin.import_tasks:
+        file: 09_banners.yml
+      tags: cis_ubuntu_2404_banners
+
+    - name: Import GNOME display manager tasks
+      ansible.builtin.import_tasks:
+        file: 10_gnome_display_manager.yml
+      when: "'gdm3' in (ansible_facts.packages | default({}))"
+      tags: cis_ubuntu_2404_gnome
+
+    - name: Import services tasks
+      ansible.builtin.import_tasks:
+        file: 11_services.yml
+      tags: cis_ubuntu_2404_services
+
+    - name: Import MTA tasks
+      ansible.builtin.import_tasks:
+        file: 12_mta.yml
+      tags: cis_ubuntu_2404_mta
+
+    - name: Import NTP tasks
+      ansible.builtin.import_tasks:
+        file: 13_ntp.yml
+      tags: cis_ubuntu_2404_ntp
+
+    - name: Flush handlers
+      ansible.builtin.meta: flush_handlers
+      tags: always
+  always:
+    - name: Manual Actions Report
+      ansible.builtin.debug:
+        msg: |
+          {% if ansible_facts['cis_manual_actions'] | default([]) | length > 0 %}
+          The following CIS rules have been flagged for manual review:
+          {% for action in ansible_facts['cis_manual_actions'] %}
+            {{ action }}
+          {% endfor %}
+          {% else %}
+          No manual actions required.
+          {% endif %}
+      changed_when: false
+      tags: always

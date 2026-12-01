@@ -1,0 +1,7 @@
+---
+- name: Disable kernel modules
+  dtvlinux.cis_hardening.disable_modules:
+    modules: "{{ item.name }}"
+    config_file: /etc/modprobe.d/cis_hardening.conf
+  loop: "{{ cis_ubuntu_2404_kernel_modules }}"
+  when: lookup('ansible.builtin.vars', 'cis_ubuntu_2404_rule_' ~ item.rule ~ '_enabled') | bool

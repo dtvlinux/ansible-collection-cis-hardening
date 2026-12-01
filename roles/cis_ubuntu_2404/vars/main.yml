@@ -1,0 +1,506 @@
+---
+__cis_ubuntu_2404_profile: >-
+  {%- if cis_ubuntu_2404_profile != "auto" -%}
+    {{ cis_ubuntu_2404_profile }}
+  {%- elif ansible_facts.packages is defined and
+           ('ubuntu-desktop' in ansible_facts.packages or
+            'gdm3' in ansible_facts.packages or
+            'ubuntu-session' in ansible_facts.packages) -%}
+    workstation
+  {%- else -%}
+    server
+  {%- endif -%}
+
+__cis_ubuntu_2404_ntp_addrs: "{{ (cis_ubuntu_2404_ntp_pools + cis_ubuntu_2404_ntp_servers) | map(attribute='name') | join(' ') }}"
+
+cis_ubuntu_2404_kernel_modules:
+  - name: cramfs
+    rule: "1_1_1_1"
+  - name: freevxfs
+    rule: "1_1_1_2"
+  - name: hfs
+    rule: "1_1_1_3"
+  - name: hfsplus
+    rule: "1_1_1_4"
+  - name: jffs2
+    rule: "1_1_1_5"
+  - name: overlayfs
+    rule: "1_1_1_6"
+  - name: squashfs
+    rule: "1_1_1_7"
+  - name: udf
+    rule: "1_1_1_8"
+  - name: usb-storage
+    rule: "1_1_1_9"
+  - name: afs
+    rule: 1_1_1_10_afs
+  - name: ceph
+    rule: 1_1_1_10_ceph
+  - name: exfat
+    rule: 1_1_1_10_exfat
+  - name: ext
+    rule: 1_1_1_10_ext
+  - name: fat
+    rule: 1_1_1_10_fat
+  - name: fscache
+    rule: 1_1_1_10_fscache
+  - name: fuse
+    rule: 1_1_1_10_fuse
+  - name: gfs2
+    rule: 1_1_1_10_gfs2
+  - name: nfs
+    rule: 1_1_1_10_nfs
+  - name: nfsd
+    rule: 1_1_1_10_nfsd
+  - name: smbfs_common
+    rule: 1_1_1_10_smbfs_common
+
+cis_ubuntu_2404_disk_partitions:
+  - path: /tmp
+    rule: "1_1_2_1"
+    lvol: lv_tmp
+    size: "{{ cis_ubuntu_2404_dedicated_disk_tmp_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_tmp_type }}"
+    sync: false
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_1_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_1_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_1_3_enabled | bool }}"
+    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_1_4_enabled | bool }}"
+  - path: /home
+    rule: "1_1_2_3"
+    lvol: lv_home
+    size: "{{ cis_ubuntu_2404_dedicated_disk_home_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_home_type }}"
+    sync: true
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_3_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_3_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_3_3_enabled | bool }}"
+    noexec: false
+  - path: /var
+    rule: "1_1_2_4"
+    lvol: lv_var
+    size: "{{ cis_ubuntu_2404_dedicated_disk_var_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_type }}"
+    sync: true
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_4_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_4_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_4_3_enabled | bool }}"
+    noexec: false
+  - path: /var/tmp
+    rule: "1_1_2_5"
+    lvol: lv_var_tmp
+    size: "{{ cis_ubuntu_2404_dedicated_disk_var_tmp_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_tmp_type }}"
+    sync: true
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_5_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_5_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_5_3_enabled | bool }}"
+    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_5_4_enabled | bool }}"
+  - path: /var/log
+    rule: "1_1_2_6"
+    lvol: lv_var_log
+    size: "{{ cis_ubuntu_2404_dedicated_disk_var_log_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_log_type }}"
+    sync: true
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_6_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_6_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_6_3_enabled | bool }}"
+    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_6_4_enabled | bool }}"
+  - path: /var/log/audit
+    rule: "1_1_2_7"
+    lvol: lv_var_log_audit
+    size: "{{ cis_ubuntu_2404_dedicated_disk_var_log_audit_size }}"
+    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_log_audit_type }}"
+    sync: true
+    partition: "{{ cis_ubuntu_2404_rule_1_1_2_7_1_enabled | bool }}"
+    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_7_2_enabled | bool }}"
+    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_7_3_enabled | bool }}"
+    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_7_4_enabled | bool }}"
+
+cis_ubuntu_2404_required_bytes: >-
+  {{ cis_ubuntu_2404_disk_partitions
+     | selectattr('partition', 'sameas', true)
+     | map(attribute='size')
+     | map('ansible.builtin.human_to_bytes')
+     | sum(start=0) }}
+
+cis_ubuntu_2404_packages:
+  - name:
+      - apparmor
+      - apparmor-utils
+    state: present
+    rule: "1_3_1_1"
+  - name: prelink
+    state: absent
+    purge: true
+    rule: "1_5_4"
+  - name: apport
+    state: absent
+    purge: true
+    rule: "1_5_5"
+  - name: gdm3
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "1_7_1"
+  - name: xserver-common
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_1_20"
+  - name: nis
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_1"
+  - name: rsh-client
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_2"
+  - name: rsh-client
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_3"
+  - name:
+      - inetutils-telnet
+      - telnet
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_4"
+  - name: ldap-utils
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_5"
+  - name:
+      - ftp
+      - tnftp
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_2_6"
+  - name: chrony
+    state: "{{ 'present' if cis_ubuntu_2404_ntp_daemon == 'chrony' else 'absent' }}"
+    purge: "{{ false if cis_ubuntu_2404_ntp_daemon == 'chrony' else true }}"
+    autoremove: "{{ false if cis_ubuntu_2404_ntp_daemon == 'chrony' else true }}"
+    rule: "2_3_1_1"
+  - name: systemd-timesyncd
+    state: "{{ 'present' if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else 'absent' }}"
+    purge: "{{ false if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else true }}"
+    autoremove: "{{ false if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else true }}"
+    rule: "2_3_1_1"
+  - name: ntp
+    state: absent
+    purge: true
+    autoremove: true
+    rule: "2_3_1_1"
+
+cis_ubuntu_2404_package_diverts:
+  - path: /etc/issue
+    rule: "1_6_2"
+  - path: /etc/issue.net
+    rule: "1_6_3"
+
+cis_ubuntu_2404_sysctl:
+  - name: kernel.randomize_va_space
+    value: "2"
+    state: present
+    rule: "1_5_1"
+  - name: kernel.yama.ptrace_scope
+    value: "{{ cis_ubuntu_2404_rule_1_5_2_scope }}"
+    state: present
+    rule: "1_5_2"
+  - name: fs.suid_dumpable
+    value: "0"
+    state: present
+    rule: "1_5_3"
+
+cis_ubuntu_2404_banners:
+  - file: motd
+    update_contents: "{{ cis_ubuntu_2404_rule_1_6_1_enabled | bool }}"
+    contents_rule: "1.6.1"
+    update_access: "{{ cis_ubuntu_2404_rule_1_6_4_enabled | bool }}"
+    update_rule: "1.6.4"
+  - file: issue
+    update_contents: "{{ cis_ubuntu_2404_rule_1_6_2_enabled | bool }}"
+    contents_rule: "1.6.2"
+    update_access: "{{ cis_ubuntu_2404_rule_1_6_5_enabled | bool }}"
+    update_rule: "1.6.5"
+  - file: issue.net
+    update_contents: "{{ cis_ubuntu_2404_rule_1_6_3_enabled | bool }}"
+    contents_rule: "1.6.3"
+    update_access: "{{ cis_ubuntu_2404_rule_1_6_6_enabled | bool }}"
+    update_rule: "1.6.6"
+
+cis_ubuntu_2404_gdm_lines:
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    rules: 1.7.2
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-enable
+    line: banner-message-enable=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    rules: 1.7.2
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-text
+    line: banner-message-text={{ cis_ubuntu_2404_gui_banner_text | to_json }}
+    insertafter: banner-message-enable=true
+    rules: 1.7.2
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
+
+  - path: /etc/dconf/profile/gdm
+    regexp: ^user-db:user
+    line: user-db:user
+    insertafter: EOF
+    rules: [1.7.2, 1.7.3]
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+  - path: /etc/dconf/profile/gdm
+    regexp: ^system-db:gdm
+    line: system-db:gdm
+    insertafter: user-db:user
+    rules: [1.7.2, 1.7.3]
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+  - path: /etc/dconf/profile/gdm
+    regexp: ^file-db:/usr/share/gdm/greeter-dconf-defaults
+    line: file-db:/usr/share/gdm/greeter-dconf-defaults
+    insertafter: system-db:gdm
+    rules: [1.7.2, 1.7.3]
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+
+  - path: /etc/dconf/profile/local
+    regexp: ^user-db:user
+    line: user-db:user
+    insertafter: EOF
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+  - path: /etc/dconf/profile/local
+    regexp: ^system-db:local
+    line: system-db:local
+    insertafter: user-db:user
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^\[org\/gnome\/desktop\/session\]
+    line: '[org/gnome/desktop/session]'
+    insertafter: EOF
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^idle-delay=
+    line: idle-delay=uint32 180
+    insertafter: '\[org\/gnome\/desktop\/session]'
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^\[org\/gnome\/desktop\/screensaver]
+    line: '[org/gnome/desktop/screensaver]'
+    insertafter: idle-delay=uint32 180
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^lock-delay=
+    line: lock-delay=uint32 0
+    insertafter: '\[org\/gnome\/desktop\/screensaver]'
+    rules: 1.7.4
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+
+  - path: /etc/dconf/db/local.d/locks/00-screensaver
+    regexp: ^/org/gnome/desktop/session/idle-delay
+    line: /org/gnome/desktop/session/idle-delay
+    insertafter: EOF
+    rules: 1.7.5
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_5_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/locks/00-screensaver
+    regexp: ^/org/gnome/desktop/screensaver/lock-delay
+    line: /org/gnome/desktop/screensaver/lock-delay
+    insertafter: /org/gnome/desktop/session/idle-delay
+    rules: 1.7.5
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_5_enabled | bool }}"
+
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    rules: 1.7.6
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^automount=
+    line: automount=false
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    rules: 1.7.6
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^automount-open=
+    line: automount-open=false
+    insertafter: automount=false
+    rules: 1.7.6
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+
+  - path: /etc/dconf/db/local.d/locks/00-media-automount
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    rules: 1.7.7
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/locks/00-media-automount
+    regexp: ^automount=
+    line: automount=false
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    rules: 1.7.7
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/locks/00-media-automount
+    regexp: ^automount-open=
+    line: automount-open=false
+    insertafter: automount=false
+    rules: 1.7.7
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
+
+  - path: /etc/dconf/db/local.d/00-media-autorun
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    rules: 1.7.8
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_8_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/00-media-autorun
+    regexp: ^autorun-never=
+    line: autorun-never=true
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    rules: 1.7.8
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_8_enabled | bool }}"
+
+  - path: /etc/dconf/db/local.d/locks/00-media-autorun
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    rules: 1.7.9
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_9_enabled | bool }}"
+  - path: /etc/dconf/db/local.d/locks/00-media-autorun
+    regexp: ^autorun-never=
+    line: autorun-never=true
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    rules: 1.7.9
+    enabled: "{{ cis_ubuntu_2404_rule_1_7_9_enabled | bool }}"
+
+cis_ubuntu_2404_services:
+  - name: [autofs]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_1"
+  - name: [avahi-daemon.service, avahi-daemon.socket]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_2"
+  - name: [isc-dhcp-server, isc-dhcp-server6]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_3"
+  - name: [named]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_4"
+  - name: [dnsmasq]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_5"
+  - name: [vsftpd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_6"
+  - name: [slapd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_7"
+  - name: [dovecot.service, dovecot-socket]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_8"
+  - name: [nfs-kernel-server]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_9"
+  - name: [ypserv]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_10"
+  - name: [cups.service, cups.socket]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_11"
+  - name: [rpcbind.service, rpcbind.socket]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_12"
+  - name: [rsync]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_13"
+  - name: [smbd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_14"
+  - name: [snmpd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_15"
+  - name: [tftpd-hpa]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_16"
+  - name: [squid]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_17"
+  - name: [apache2.service, apache2.socket, nginx]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_18"
+  - name: [xinetd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_1_19"
+  - name: [chrony]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_3_2_2"
+  - name: [systemd-timesyncd]
+    state: started
+    enabled: true
+    masked: false
+    rule: "2_3_2_2"
+  - name: [chrony]
+    state: started
+    enabled: true
+    masked: false
+    rule: "2_3_3_3"
+  - name: [systemd-timesyncd]
+    state: stopped
+    enabled: false
+    masked: true
+    rule: "2_3_3_3"

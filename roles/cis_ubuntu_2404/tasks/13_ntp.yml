@@ -1,0 +1,86 @@
+---
+- name: Configure systemd-timesyncd (2.3.2)
+  when: cis_ubuntu_2404_rule_2_3_2_1_enabled | bool
+  block:
+    - name: Ensure systemd-timesyncd drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure systemd-timesyncd configured with authorized timeserver (2.3.2.1)
+      community.general.ini_file:
+        path: /etc/systemd/timesyncd.conf.d/60-cis_hardening.conf
+        section: Time
+        option: NTP
+        value: "{{ __cis_ubuntu_2404_ntp_addrs }}"
+        mode: '0644'
+        create: true
+        owner: root
+        group: root
+      notify: Restart time synchronization service
+
+- name: Configure chrony (2.3.3)
+  when: cis_ubuntu_2404_ntp_daemon == 'chrony'
+  notify: Restart time synchronization service
+  block:
+    - name: Ensure chrony sources.d directory exists (2.3.3.1)
+      ansible.builtin.file:
+        path: /etc/chrony/sources.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      when: cis_ubuntu_2404_rule_2_3_3_1_enabled | bool
+
+    - name: Ensure chrony sources.d directory is referenced (2.3.3.1)
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: '^sourcedir /etc/chrony/sources.d'
+        line: 'sourcedir /etc/chrony/sources.d'
+        insertafter: '^confdir /etc/chrony/conf.d'
+      when: cis_ubuntu_2404_rule_2_3_3_1_enabled | bool
+
+    - name: Comment out default pool/server lines in chrony.conf (2.3.3.1)
+      ansible.builtin.replace:
+        path: /etc/chrony/chrony.conf
+        regexp: '^(pool|server)\s'
+        replace: '# \g<0>'
+      when: cis_ubuntu_2404_rule_2_3_3_1_enabled | bool
+
+    - name: Ensure chrony configured with authorized timeserver (2.3.3.1)
+      ansible.builtin.template:
+        src: etc/chrony/sources.d/60-cis_hardening.conf.j2
+        dest: /etc/chrony/sources.d/60-cis_hardening.conf
+        owner: root
+        group: root
+        mode: '0644'
+      when: cis_ubuntu_2404_rule_2_3_3_1_enabled | bool
+
+    - name: Ensure chrony conf.d directory exists
+      ansible.builtin.file:
+        path: /etc/chrony/conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      when: cis_ubuntu_2404_rule_2_3_3_2_enabled | bool
+
+    - name: Ensure chrony runs as _chrony user (2.3.3.2)
+      ansible.builtin.copy:
+        dest: /etc/chrony/conf.d/60-cis_hardening.conf
+        owner: root
+        group: root
+        mode: '0644'
+        content: user _chrony
+      when: cis_ubuntu_2404_rule_2_3_3_2_enabled | bool
+
+    - name: Ensure _chrony group can read chrony.keys file (2.3.3.2)
+      ansible.builtin.file:
+        path: /etc/chrony/chrony.keys
+        owner: root
+        group: _chrony
+        mode: '0640'
+      when: cis_ubuntu_2404_rule_2_3_3_2_enabled | bool

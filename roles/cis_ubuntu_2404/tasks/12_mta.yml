@@ -1,0 +1,23 @@
+---
+- name: Postfix - Ensure mail transfer agent is configured for local-only mode (2.1.21)
+  community.general.ini_file: # noqa risky-file-permissions
+    path: /etc/postfix/main.cf
+    option: inet_interfaces
+    value: loopback-only
+    backup: true
+    no_extra_spaces: true
+  when:
+    - "'postfix' in ansible_facts.packages"
+    - cis_ubuntu_2404_rule_2_1_21_enabled | bool
+  notify: Restart postfix
+
+- name: Exim4 - Ensure mail transfer agent is configured for local-only mode (2.1.21)
+  ansible.builtin.lineinfile:
+    path: /etc/exim4/update-exim4.conf.conf
+    regexp: '^dc_local_interfaces='
+    line: "dc_local_interfaces='127.0.0.1 ; ::1'"
+    backup: true
+  when:
+    - "'exim4' in ansible_facts.packages"
+    - cis_ubuntu_2404_rule_2_1_21_enabled | bool
+  notify: Rebuild and restart Exim4
