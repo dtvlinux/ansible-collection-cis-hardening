@@ -33,7 +33,7 @@ options:
     description:
       - Whether to append a detailed message to the cis_manual_actions fact if keys are found.
     type: bool
-    default: false
+    default: true
   current_manual_actions:
     description:
       - The current value of cis_manual_actions to append to (pass via playbook variable).
@@ -44,7 +44,6 @@ options:
     description:
       - CIS rule identifier to use in the manual actions message.
     type: str
-    default: 1.2.1.1
 '''
 
 EXAMPLES = r'''
@@ -91,12 +90,14 @@ import subprocess
 import glob
 from ansible.module_utils.basic import AnsibleModule
 
+
 def run_command(cmd):
     try:
         result = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
         return result.decode('utf-8').strip()
     except subprocess.CalledProcessError as e:
         return e.output.decode('utf-8').strip()
+
 
 def main():
     module = AnsibleModule(
@@ -165,6 +166,7 @@ def main():
         msg = "Manual actions updated with GPG key details."
 
     module.exit_json(changed=False, keys=keys, msg=msg, ansible_facts=ansible_facts)
+
 
 if __name__ == '__main__':
     main()

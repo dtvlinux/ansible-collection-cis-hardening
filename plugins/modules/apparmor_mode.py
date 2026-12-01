@@ -62,17 +62,22 @@ validation_results:
       type: dict
       contains:
         profiles_loaded:
+          description: Number of loaded AppArmor profiles.
           type: int
         enforce_profiles:
+          description: Number of profiles in enforce mode.
           type: int
         complain_profiles:
+          description: Number of profiles in complain mode.
           type: int
         unconfined_with_profile:
+          description: Number of unconfined processes that have a profile defined.
           type: int
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 import glob
+
 
 class apparmor_mode:
     def __init__(self, module):
@@ -81,7 +86,7 @@ class apparmor_mode:
 
     def get_apparmor_status(self):
         apparmor_status_bin = self.module.get_bin_path('apparmor_status', True)
-        _, stdout, _ = self.module.run_command([apparmor_status_bin], check_rc=True)
+        rc, stdout, stderr = self.module.run_command([apparmor_status_bin], check_rc=True)
 
         profiles_loaded = 0
         enforce_profiles = 0
@@ -149,12 +154,13 @@ class apparmor_mode:
             self.module.fail_json(msg="No AppArmor profiles found in /etc/apparmor.d/")
 
         cmd = [aa_bin] + profile_files
-        rc, _, stderr = self.module.run_command(cmd)
+        rc, stdout, stderr = self.module.run_command(cmd)
 
         if rc != 0:
             self.module.fail_json(
                 msg=f"Failed to set AppArmor profiles to {self.mode} mode: {stderr}"
             )
+
 
 def main():
     module = AnsibleModule(

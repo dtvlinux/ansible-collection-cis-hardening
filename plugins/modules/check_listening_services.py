@@ -14,9 +14,14 @@ author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
 description:
-  - This module runs `ss -plntu` to list all listening TCP and UDP services (LISTEN and UNCONN states) along with their associated processes, PIDs, local and peer addresses.
-  - It returns the results in a structured list of dictionaries for auditing purposes, such as CIS Ubuntu benchmarks (e.g., rule 2.1.22 "Ensure only approved services are listening on a network interface").
-  - Optionally, if services are found and update_manual_actions is true, it appends a formatted message to the cis_manual_actions fact for the manual review report.
+  - This module runs `ss -plntu` to list all listening TCP and UDP services
+    (LISTEN and UNCONN states) along with their associated processes, PIDs,
+    local and peer addresses.
+  - It returns the results in a structured list of dictionaries for auditing
+    purposes, such as CIS Ubuntu benchmarks (for example rule 2.1.22,
+    "Ensure only approved services are listening on a network interface").
+  - Optionally, if services are found and update_manual_actions is true, it
+    appends a formatted message to the cis_manual_actions fact.
   - No changes are made to the system; this is a read-only audit module.
 options:
   update_manual_actions:
@@ -34,7 +39,7 @@ options:
     description:
       - CIS rule identifier to use in the manual actions message.
     type: str
-    required: true
+    default: 2.1.22
 '''
 
 EXAMPLES = r'''
@@ -88,12 +93,14 @@ import subprocess
 import re
 from ansible.module_utils.basic import AnsibleModule
 
+
 def run_command(cmd):
     try:
         result = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
         return result.decode('utf-8').strip()
     except subprocess.CalledProcessError as e:
         return e.output.decode('utf-8').strip()
+
 
 def parse_ss_listening(output):
     if not output:
@@ -121,7 +128,7 @@ def parse_ss_listening(output):
             process_name = process_matches[0][0]
             pid = process_matches[0][1]
             if len(process_matches) > 1:
-                process_name = f"{process_name} (+{len(process_matches)-1} more)"
+                process_name = f"{process_name} (+{len(process_matches) - 1} more)"
         else:
             process_name = 'unknown'
             pid = 'unknown'
@@ -134,6 +141,7 @@ def parse_ss_listening(output):
             'pid': pid
         })
     return services
+
 
 def main():
     module = AnsibleModule(
@@ -174,6 +182,7 @@ def main():
         ansible_facts['cis_manual_actions'] = updated_actions
         msg = "Manual actions updated with listening services details."
     module.exit_json(changed=False, services=services, msg=msg, ansible_facts=ansible_facts)
+
 
 if __name__ == '__main__':
     main()

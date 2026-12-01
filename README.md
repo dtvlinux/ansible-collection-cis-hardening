@@ -56,7 +56,7 @@ The roles and modules in this collection can be used on systems that are in use,
 3. The above two points is applicable even when updating individual variable values. You must confirm the impact of a change.
 4. Always have a working backup, restore and disaster recovery process in place and confirmed as working.
 
-It is worth noting that certain hardening tasks will trigger a system reboot or service restarts, which will impact the availability of a system. These tasks can be toggled on/off via Boolean variables, or by a dedicated reboot variable, so set according to your needs.
+Certain hardening tasks trigger a system reboot or service restarts and will affect availability. Those tasks can be toggled on or off with Boolean variables, or with a dedicated reboot variable.
 
 ## Testing
 
@@ -73,6 +73,7 @@ molecule test
 ``molecule/scripts/run-molecule-vm.sh`` starts one VM at a time with KVM via ``sudo -n``. SSH is on ``127.0.0.1``, port 2230 or higher. Images and overlays are stored under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}``. Set ``MOLECULE_VMS_DIR`` to change the work directory. Set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection, ``ansible.posix`` and ``community.general``. The VM is not started unless ``MemAvailable`` is at least the VM memory plus 700 MiB.
 
 The scenario is Ubuntu 24.04, BIOS only. The fat kernel-module rule can prevent ``/boot/efi`` from mounting after a reboot. The Ubuntu 24.04 BIOS cloud image run on 1 December 2026 (Europe/London) was idempotent on the second converge (``changed=0``).
+
 ## Support
 
 This collection is provided on an as-is basis without any warranties, express or implied, and is not officially supported; however, issues logged via GitHub may be reviewed at the maintainer's sole discretion, with no guarantees of resolution, timeliness, or further assistance.

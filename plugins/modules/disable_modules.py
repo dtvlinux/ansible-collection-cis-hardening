@@ -14,7 +14,8 @@ author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
 description:
-  - "This module manages a modprobe configuration file to disable specified kernel modules (typically filesystem-related) by adding 'install' and 'blacklist' directives."
+  - "This module manages a modprobe configuration file to disable specified kernel
+    modules (typically filesystem-related) by adding 'install' and 'blacklist' directives."
   - "It ensures the configuration file exists with correct ownership (root:root), mode (0644), and a managed header."
   - "If modules are currently loaded, it unloads them."
   - "Special handling for 'squashfs': skips configuration if in use (e.g., /snap/ mounted) or built into the kernel."
@@ -82,7 +83,8 @@ validation_results:
       description: Whether the file starts with the managed header.
       type: bool
     contents:
-      description: Dictionary where keys are module names and values indicate if the module is correctly configured (install and blacklist lines present, no other mentions).
+      description: Dictionary of module names to whether each is correctly configured
+        (install and blacklist lines present, and no other mentions).
       type: dict
     unloaded:
       description: Dictionary where keys are module names and values indicate if the module is unloaded.
@@ -92,22 +94,23 @@ validation_results:
 from ansible.module_utils.basic import AnsibleModule
 import os
 
+
 class DisableModules:
     FILE_HEADER = '# Managed by Ansible collection dtvlinux.cis_hardening'
-    FILE_MODE   = 0o644
-    FILE_UID    = 0
-    FILE_GID    = 0
+    FILE_MODE = 0o644
+    FILE_UID = 0
+    FILE_GID = 0
 
     def __init__(self, module):
-        self.module      = module
+        self.module = module
         self.config_file = module.params['config_file']
-        self.modules     = module.params['modules']
-    
+        self.modules = module.params['modules']
+
     def filter_modules(self):
         if 'squashfs' not in self.modules:
             return None
 
-        squashfs_in_use  = '/snap/' in open('/proc/mounts').read()
+        squashfs_in_use = '/snap/' in open('/proc/mounts').read()
 
         builtin_path = f'/lib/modules/{os.uname()[2]}/modules.builtin'
         squashfs_builtin = 'squashfs' in open(builtin_path).read() if os.path.exists(builtin_path) else False
@@ -115,15 +118,15 @@ class DisableModules:
         if squashfs_in_use or squashfs_builtin:
             if len(self.modules) == 1:
                 self.module.exit_json(changed=False, msg="skipped squashfs as in use")
-            
+
             self.modules = [m for m in self.modules if m != 'squashfs']
             return "skipped squashfs as in use"
-        
+
         return None
 
     def check_config_file_exists(self):
         return os.path.exists(self.config_file)
-    
+
     def check_config_file_mode(self):
         return (os.stat(self.config_file).st_mode & 0o777) == self.FILE_MODE
 
@@ -135,10 +138,10 @@ class DisableModules:
 
     def check_config_file_group(self):
         return os.stat(self.config_file).st_gid == self.FILE_GID
-    
+
     def update_config_file_ownership(self):
         os.chown(self.config_file, self.FILE_UID, self.FILE_GID)
-    
+
     def check_config_file_header(self):
         with open(self.config_file, 'r') as f:
             return f.readline().strip() == self.FILE_HEADER
@@ -156,30 +159,30 @@ class DisableModules:
 
         with open(self.config_file, 'w') as f:
             f.writelines(lines)
-    
+
     def check_config_file_contents(self):
         with open(self.config_file, 'r') as f:
             file_lines = [line.strip() for line in f.readlines() if line.strip()]
 
         module_status = {}
         for module_name in self.modules:
-            install_line   = f"install {module_name} /bin/false"
+            install_line = f"install {module_name} /bin/false"
             blacklist_line = f"blacklist {module_name}"
-            
-            has_install   = any(l.startswith(f"install {module_name} ") for l in file_lines)
+
+            has_install = any(l.startswith(f"install {module_name} ") for l in file_lines)
             has_blacklist = any(l.startswith(f"blacklist {module_name}") for l in file_lines)
-            
+
             other_mentions = [
                 l for l in file_lines
                 if module_name in l.split()
                 and l != install_line
                 and l != blacklist_line
             ]
-            
+
             module_status[module_name] = has_install and has_blacklist and not other_mentions
-        
+
         return module_status
-    
+
     def update_config_file_contents(self):
         with open(self.config_file, 'r') as f:
             lines = f.readlines()
@@ -191,7 +194,7 @@ class DisableModules:
                 new_lines.append(line)
 
         for module_name in self.modules:
-            install_line   = f"install {module_name} /bin/false\n"
+            install_line = f"install {module_name} /bin/false\n"
             blacklist_line = f"blacklist {module_name}\n"
             if not any(l.strip() == install_line.strip() for l in new_lines):
                 new_lines.append(install_line)
@@ -204,22 +207,22 @@ class DisableModules:
     def validate_current_state(self):
         if not self.check_config_file_exists():
             return {
-                "conf_contents":   {m: False for m in self.modules},
-                "conf_exists":     False,
-                "conf_group":      False,
-                "conf_header":     False,
-                "conf_mode":       False,
-                "conf_user":       False,
+                "conf_contents": {m: False for m in self.modules},
+                "conf_exists": False,
+                "conf_group": False,
+                "conf_header": False,
+                "conf_mode": False,
+                "conf_user": False,
                 "module_unloaded": {m: False for m in self.modules},
             }
-        
+
         return {
-            "conf_contents":   self.check_config_file_contents(),
-            "conf_exists":     True,
-            "conf_group":      self.check_config_file_group(),
-            "conf_header":     self.check_config_file_header(),
-            "conf_mode":       self.check_config_file_mode(),
-            "conf_user":       self.check_config_file_user(),
+            "conf_contents": self.check_config_file_contents(),
+            "conf_exists": True,
+            "conf_group": self.check_config_file_group(),
+            "conf_header": self.check_config_file_header(),
+            "conf_mode": self.check_config_file_mode(),
+            "conf_user": self.check_config_file_user(),
             "module_unloaded": self.check_modules_unloaded(),
         }
 
@@ -229,10 +232,10 @@ class DisableModules:
             for module_name in self.modules:
                 f.write(f"install {module_name} /bin/false\n")
                 f.write(f"blacklist {module_name}\n")
-        
+
         os.chown(self.config_file, self.FILE_UID, self.FILE_GID)
         os.chmod(self.config_file, self.FILE_MODE)
-    
+
     def check_modules_unloaded(self):
         current_loaded = [line.split()[0] for line in open('/proc/modules').readlines()]
         return {m: (m not in current_loaded) for m in self.modules}
@@ -251,14 +254,14 @@ def main():
         supports_check_mode=True,
     )
 
-    manager  = DisableModules(module)
+    manager = DisableModules(module)
     skip_msg = manager.filter_modules()
-    results  = manager.validate_current_state()
-    
+    results = manager.validate_current_state()
+
     if not results['conf_exists']:
         if not module.check_mode:
             manager.create_config_file()
-        
+
         module.exit_json(
             changed=True,
             msg=f"Created {manager.config_file} with required settings.",
@@ -273,10 +276,10 @@ def main():
         change_msg.append("updated file mode")
         if not module.check_mode:
             manager.update_config_file_mode()
-    
+
     if not results['conf_user'] or not results['conf_group']:
         changed = True
-        
+
         if not results['conf_user'] and not results['conf_group']:
             change_msg.append("updated file user and group")
         elif not results['conf_user']:
@@ -297,7 +300,7 @@ def main():
         changed = True
         content_modules = [m for m, ok in results['conf_contents'].items() if not ok]
         change_msg.append(f"synchronized modules: {', '.join(content_modules)}")
-        
+
         if not module.check_mode:
             manager.update_config_file_contents()
 
@@ -318,6 +321,7 @@ def main():
         msg="; ".join(change_msg) if changed else "File matches specification",
         validation_results=manager.validate_current_state() if (changed and not module.check_mode) else results
     )
+
 
 if __name__ == "__main__":
     main()

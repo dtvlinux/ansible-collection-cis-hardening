@@ -5,7 +5,7 @@ DOCUMENTATION = r'''
   author:
     - Michael Lucraft (@dtvlinux)
   short_description: Get current mount options from facts or task results
-  description: 
+  description:
     - This filter returns the mount options for a specific path.
   options:
     facts_mounts:
@@ -17,6 +17,7 @@ DOCUMENTATION = r'''
       type: str
       required: true
 '''
+
 
 class FilterModule(object):
     def filters(self):

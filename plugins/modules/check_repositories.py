@@ -89,12 +89,14 @@ from ansible.module_utils.basic import AnsibleModule
 import subprocess
 import re
 
+
 def run_command(cmd):
     try:
         result = subprocess.check_output(['apt-cache', 'policy'], stderr=subprocess.STDOUT)
         return result.decode('utf-8')
     except subprocess.CalledProcessError as e:
         return ""
+
 
 def main():
     module = AnsibleModule(
@@ -109,16 +111,16 @@ def main():
     update_manual_actions = module.params['update_manual_actions']
     current_manual_actions = module.params['current_manual_actions']
     rule_id = module.params['rule_id']
-    
+
     output = run_command('apt-cache policy')
     repos = []
-    
+
     if output:
         lines = output.splitlines()
         i = 0
         while i < len(lines):
             line = lines[i]
-            
+
             if "/var/lib/dpkg/status" in line:
                 i += 1
                 continue
@@ -139,11 +141,11 @@ def main():
                         repo_entry['release'] = lines[j].split('release', 1)[1].strip()
                     elif 'origin' in lines[j]:
                         repo_entry['origin'] = lines[j].split('origin', 1)[1].strip()
-                    
+
                     if re.match(r'^\s+(\d+)\s+(http)', lines[j]):
                         break
                     j += 1
-                
+
                 repos.append(repo_entry)
                 i = j - 1
             i += 1
@@ -161,7 +163,7 @@ def main():
                 f"          Release: {repo['release']}\n"
                 f"          Origin: {repo['origin']}\n"
             )
-        
+
         updated_actions = current_manual_actions + [detailed_msg.strip()]
         ansible_facts['cis_manual_actions'] = updated_actions
 
@@ -170,6 +172,7 @@ def main():
         repositories=repos,
         ansible_facts=ansible_facts
     )
+
 
 if __name__ == '__main__':
     main()
