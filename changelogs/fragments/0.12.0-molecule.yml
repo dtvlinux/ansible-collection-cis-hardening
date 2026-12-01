@@ -1,0 +1,10 @@
+---
+minor_changes:
+  - >-
+    Added Molecule testing for the ``cis_ubuntu_2404`` role against a local
+    Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot, one VM at a time).
+  - >-
+    Removed generated ``MANIFEST.json`` and ``FILES.json`` from the source
+    tree. ``galaxy.yml`` is the collection metadata source of truth, and
+    ``ansible-galaxy collection build`` recreates the manifest in the
+    artifact.

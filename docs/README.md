@@ -64,6 +64,26 @@ The following ansible-core versions have been tested with this collection:
 
 - ansible-core 2.20
 
+Molecule can run the ``cis_ubuntu_2404`` role against a local Ubuntu 24.04
+QEMU/KVM cloud image (BIOS boot):
+
+```shell
+molecule test --scenario-name ubuntu-2404
+```
+
+The default driver calls ``molecule/scripts/run-molecule-vm.sh``, which
+starts one VM at a time with KVM via ``sudo -n``. SSH is forwarded to
+``127.0.0.1`` on port 2230 or higher. Cloud images and per-run overlays
+live under ``/workspace/molecule-vms`` (not in the git repo). The script
+refuses to start unless ``MemAvailable`` is at least the VM memory plus
+700 MiB, including when another lab VM is already using RAM.
+
+This first scenario covers Ubuntu 24.04 only and uses BIOS boot. A later
+UEFI scenario should be added with care: the role's fat kernel-module
+rule is enabled by default and can prevent ``/boot/efi`` from mounting
+after a reboot. Known 0.11.0 idempotence issues (for example the kernel
+module and AppArmor modules) are still present and are not treated as
+failures of the Molecule scaffolding itself.
 ## Support
 
 This collection is provided on an as-is basis without any warranties, express or implied, and is not officially supported; however, issues logged via GitHub may be reviewed at the maintainer's sole discretion, with no guarantees of resolution, timeliness, or further assistance.
@@ -72,7 +92,7 @@ If you found the roles or modules in this collection helpful, please consider sh
 
 ## Release Notes and Roadmap
 
-See [changelog](https://github.com/dtvlinux/ansible_collection-cis_hardening/blob/main/CHANGELOG.rst) for more details.
+See [changelog](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/CHANGELOG.rst) for more details.
 
 ## Related Information
 
