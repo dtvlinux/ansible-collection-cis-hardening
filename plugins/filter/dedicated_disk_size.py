@@ -18,6 +18,7 @@ DOCUMENTATION = r'''
       required: true
 '''
 
+
 class FilterModule(object):
     def filters(self):
         return {'dedicated_disk_size': self.dedicated_disk_size}

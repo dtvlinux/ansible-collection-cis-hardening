@@ -78,12 +78,14 @@ ansible_facts:
 import subprocess
 from ansible.module_utils.basic import AnsibleModule
 
+
 def run_command(cmd):
     try:
         result = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
         return result.decode('utf-8').strip()
     except subprocess.CalledProcessError as e:
         return e.output.decode('utf-8').strip()
+
 
 def main():
     module = AnsibleModule(
@@ -153,6 +155,7 @@ def main():
         msg = "Manual actions updated with package update details."
 
     module.exit_json(changed=False, upgradable_packages=upgradable_packages, msg=msg, ansible_facts=ansible_facts)
+
 
 if __name__ == '__main__':
     main()

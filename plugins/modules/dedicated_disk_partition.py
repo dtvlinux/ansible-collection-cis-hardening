@@ -61,7 +61,9 @@ options:
       - "If omitted, the module applies internal defaults based on the 'path' parameter."
       - "Defaults for '/var': ['log/*', 'tmp/*']."
       - "Defaults for '/var/log': ['audit/*']."
-      - "Setting this to an empty list [] overrides all defaults and forces a full sync (except for 'lost+found' which is applied in addition to defaults or user-provided excludes."
+      - "Setting this to an empty list [] overrides all defaults and forces a full
+        sync (except for 'lost+found', which is applied in addition to defaults
+        or user-provided excludes)."
     required: false
     type: list
     elements: str
@@ -124,6 +126,7 @@ import stat
 import json
 import re
 
+
 def size_to_bytes(size_str):
     size_str = size_str.upper()
     match = re.match(r'^(\d+(?:\.\d+)?)([BKMGT])?$', size_str)
@@ -134,6 +137,7 @@ def size_to_bytes(size_str):
     units = {'B': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
     multiplier = units.get(unit, 1)
     return int(num * multiplier)
+
 
 class DedicatedDiskPartition:
     FILE_FSTAB = '/etc/fstab'
@@ -184,20 +188,20 @@ class DedicatedDiskPartition:
         return False
 
     def ensure_pv(self):
-        rc, _, _ = self.module.run_command(['pvs', self.device])
+        rc, stdout, stderr = self.module.run_command(['pvs', self.device])
         if rc == 0:
             return False
         self.module.run_command(['pvcreate', self.device], check_rc=True)
         return True
 
     def check_vg_exists(self):
-        rc, _, _ = self.module.run_command(['vgs', self.vg])
+        rc, stdout, stderr = self.module.run_command(['vgs', self.vg])
         return rc == 0
 
     def ensure_vg(self):
         changed = False
         if not self.check_vg_exists():
-            rc, out, _ = self.module.run_command(['pvs', '--noheadings', '-o', 'vg_name', self.device])
+            rc, out, stderr = self.module.run_command(['pvs', '--noheadings', '-o', 'vg_name', self.device])
             if rc == 0 and not out.strip():
                 self.module.run_command(['pvremove', '--force', self.device], check_rc=True)
                 changed = True
@@ -206,7 +210,7 @@ class DedicatedDiskPartition:
             self.module.run_command(['vgcreate', self.vg, self.device], check_rc=True)
             changed = True
         else:
-            rc, out, _ = self.module.run_command(['pvs', '--noheadings', '-o', 'pv_name', '-S', f'vg_name={self.vg}'])
+            rc, out, stderr = self.module.run_command(['pvs', '--noheadings', '-o', 'pv_name', '-S', f'vg_name={self.vg}'])
             resolved_device = os.path.realpath(self.device)
             resolved_pvs = [os.path.realpath(pv.strip()) for pv in out.split() if pv.strip()]
             if resolved_device not in resolved_pvs:
@@ -214,7 +218,7 @@ class DedicatedDiskPartition:
         return changed
 
     def check_lv_exists(self):
-        rc, _, _ = self.module.run_command(['lvs', f"{self.vg}/{self.lv}"])
+        rc, stdout, stderr = self.module.run_command(['lvs', f"{self.vg}/{self.lv}"])
         return rc == 0
 
     def get_lv_size(self):
@@ -231,7 +235,7 @@ class DedicatedDiskPartition:
         self.module.run_command(['lvextend', '-L', self.size, '-r', self.lv_device], check_rc=True)
 
     def get_fs_type(self):
-        rc, out, _ = self.module.run_command(['blkid', '-s', 'TYPE', '-o', 'value', self.lv_device])
+        rc, out, stderr = self.module.run_command(['blkid', '-s', 'TYPE', '-o', 'value', self.lv_device])
         return out.strip() if rc == 0 else ''
 
     def create_fs(self):
@@ -295,11 +299,11 @@ class DedicatedDiskPartition:
 
         os.makedirs(self.temp_mnt, exist_ok=True)
         try:
-            rc, _, err = self.module.run_command(['mount', self.lv_device, self.temp_mnt])
+            rc, stdout, err = self.module.run_command(['mount', self.lv_device, self.temp_mnt])
             if rc != 0:
                 self.module.fail_json(msg=f"Failed to mount {self.lv_device}: {err}")
 
-            rc, _, err = self.module.run_command(rsync_cmd)
+            rc, stdout, err = self.module.run_command(rsync_cmd)
             if rc != 0:
                 self.module.fail_json(msg=f"Rsync failed: {err}")
 
@@ -319,10 +323,11 @@ class DedicatedDiskPartition:
             'fstab_previous_entries': 0,
         }
         if results['lv_exists']:
-            has_correct, previous_lines, _ = self.check_fstab_entry()
+            has_correct, previous_lines, fstab_lines = self.check_fstab_entry()
             results['fstab_correct'] = has_correct
             results['fstab_previous_entries'] = len(previous_lines)
         return results
+
 
 def main():
     module = AnsibleModule(
@@ -401,7 +406,7 @@ def main():
 
     fstab_changed = False
     if state['lv_exists'] or lv_created:
-        has_correct, previous_lines, _ = manager.check_fstab_entry()
+        has_correct, previous_lines, fstab_lines = manager.check_fstab_entry()
         previous_entries = len(previous_lines)
         if previous_entries > 0 or not has_correct:
             if module.check_mode:
@@ -454,6 +459,7 @@ def main():
         validation_results=new_state,
         reboot_required=reboot_required
     )
+
 
 if __name__ == "__main__":
     main()
