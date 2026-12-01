@@ -13,6 +13,11 @@ short_description: Manage LVM partitions and migrate filesystem data
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "2.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: The role no longer creates partitions.
 description:
   - "This module ensures a dedicated LVM partition exists for a specific path and synchronizes existing data to it."
   - "It manages the full lifecycle: creating PVs, VGs, and LVs; formatting the filesystem; and updating /etc/fstab."

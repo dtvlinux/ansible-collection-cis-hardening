@@ -13,6 +13,11 @@ short_description: Disable filesystem kernel modules
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: Use ansible.builtin.lineinfile to write the modprobe configuration.
 description:
   - "This module manages a modprobe configuration file to disable specified kernel
     modules (typically filesystem-related) by adding 'install' and 'blacklist' directives."

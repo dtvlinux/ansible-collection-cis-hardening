@@ -6,10 +6,18 @@
 # is reported as manual and its option rules are skipped.
 #
 # /proc/mounts is read directly as the mount facts leave out /dev/shm.
+# An existing fstab line keeps its device (UUID= or LABEL=) and its dump
+# and passno fields. Only the mount options are changed.
 - name: Read current mounts
   ansible.builtin.slurp:
     src: /proc/mounts
   register: __cis_proc_mounts
+  check_mode: false
+
+- name: Read fstab
+  ansible.builtin.slurp:
+    src: /etc/fstab
+  register: __cis_fstab
   check_mode: false
 
 - name: Work out which partitions exist
@@ -17,24 +25,41 @@
     __cis_mount_plan: >-
       {%- set ns = namespace(out=[]) -%}
       {%- for part in __cis_partitions -%}
-      {%- set found = namespace(mnt={}) -%}
+      {%- set found = namespace(mnt={}, fstab={}) -%}
       {%- for line in (__cis_proc_mounts.content | b64decode).splitlines() -%}
       {%- set f = line.split() -%}
       {%- if f | length > 3 and f[1] == part.path -%}
       {%- set found.mnt = {'device': f[0], 'fstype': f[2], 'options': f[3]} -%}
       {%- endif -%}
       {%- endfor -%}
+      {%- for line in (__cis_fstab.content | b64decode).splitlines() -%}
+      {%- set raw = line.strip() -%}
+      {%- if raw and not raw.startswith('#') -%}
+      {%- set f = raw.split() -%}
+      {%- if f | length >= 4 and f[1] == part.path -%}
+      {%- set found.fstab = {
+            'device': f[0],
+            'fstype': f[2],
+            'options': f[3],
+            'dump': (f[4] if f | length > 4 else '0'),
+            'passno': (f[5] if f | length > 5 else '0')} -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
       {%- set mnt = found.mnt -%}
+      {%- set tab = found.fstab -%}
       {%- set wanted = part.options | selectattr('toggle', 'in', on_toggles) | list -%}
       {%- set ns.out = ns.out + [{
             'path': part.path,
             'toggle': part.toggle,
             'mounted': mnt | length > 0,
-            'device': mnt.device | default(''),
-            'fstype': mnt.fstype | default(''),
-            'current': (mnt.options | default('')).split(',') | select | list,
+            'device': tab.device | default(mnt.device | default('')),
+            'fstype': tab.fstype | default(mnt.fstype | default('')),
+            'current': (tab.options | default(mnt.options | default(''))).split(',') | select | list,
             'wanted': wanted | map(attribute='option') | list,
-            'toggles': wanted | map(attribute='toggle') | list}] -%}
+            'toggles': wanted | map(attribute='toggle') | list,
+            'dump': (tab.dump | default('0')) | int,
+            'passno': (tab.passno | default('0')) | int}] -%}
       {%- endfor -%}
       {{ ns.out }}
   vars:
@@ -64,6 +89,8 @@
     src: "{{ item.device }}"
     fstype: "{{ item.fstype }}"
     opts: "{{ (item.current + item.wanted) | unique | sort | join(',') }}"
+    dump: "{{ item.dump }}"
+    passno: "{{ item.passno }}"
     state: mounted
     backup: true
   loop: "{{ __cis_mount_plan }}"

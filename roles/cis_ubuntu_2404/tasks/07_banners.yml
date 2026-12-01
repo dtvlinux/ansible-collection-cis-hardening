@@ -35,7 +35,7 @@
   when: __cis_rule_state[item.toggle].enabled
 
 # A banner file that does not exist is compliant.
-- name: Note banner files that do not exist
+- name: Report banner files that do not exist
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}

@@ -1,10 +1,11 @@
 ---
+# Also run in audit mode so the pending-updates list is current.
 - name: Update the APT cache
   ansible.builtin.apt:
     update_cache: true
   register: __cis_apt_cache
   changed_when: false
-  check_mode: "{{ __cis_audit }}"
+  check_mode: false
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 # 1.2.1.1 and 1.2.1.2 need a person to check them. The report lists what is

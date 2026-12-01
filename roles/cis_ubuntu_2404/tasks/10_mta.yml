@@ -28,7 +28,7 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Note that no supported MTA is installed (2.1.2)
+- name: Report that no supported MTA is installed (2.1.2)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {{ __cis_rows + [{'toggle': 'cis_configure_mta_local_only', 'status': 'passed',

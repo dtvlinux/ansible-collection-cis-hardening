@@ -1,5 +1,5 @@
 ---
-- name: Note that GDM is not installed
+- name: Report that GDM is not installed
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}
@@ -47,23 +47,32 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+    - name: Find the GDM config files (1.7.6)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/gdm3/custom.conf
+        - /etc/gdm3/daemon.conf
+      register: __cis_gdm_conf
+      when: __cis_rule_state['cis_disable_xdmcp'].enabled
+      check_mode: false
+
     - name: Turn off XDMCP (1.7.6)
       community.general.ini_file:
-        path: "{{ item }}"
+        path: "{{ item.item }}"
         section: xdmcp
         option: Enable
         state: absent
-        create: true
         owner: root
         group: root
         mode: "0644"
-      loop:
-        - /etc/gdm3/custom.conf
-        - /etc/gdm/custom.conf
-        - /etc/gdm3/daemon.conf
-        - /etc/gdm/daemon.conf
+      loop: "{{ __cis_gdm_conf.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
       register: __cis_gdm_xdmcp
-      when: __cis_rule_state['cis_disable_xdmcp'].enabled
+      when:
+        - __cis_rule_state['cis_disable_xdmcp'].enabled
+        - item.stat.exists | default(false)
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 

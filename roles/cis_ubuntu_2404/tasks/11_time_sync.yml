@@ -30,7 +30,7 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Note that chrony is not installed (2.3.3)
+- name: Report that chrony is not installed (2.3.3)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {{ __cis_rows + [{'toggle': 'cis_configure_chrony', 'status': 'failed', 'detail': 'chrony is not installed'},

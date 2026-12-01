@@ -13,6 +13,11 @@ short_description: Gather GPG key information from APT trusted directories for C
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: Use ansible.builtin.find to list the APT key files.
 description:
   - This module scans specified directories for GPG and ASC files, extracts key IDs and Signed-By information using gpg.
   - It returns the results in a structured list of dictionaries for auditing purposes, such as CIS Ubuntu benchmarks.

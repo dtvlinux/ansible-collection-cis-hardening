@@ -13,6 +13,11 @@ short_description: Gather listening network services information using ss -plntu
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: Use community.general.listen_ports_facts.
 description:
   - This module runs `ss -plntu` to list all listening TCP and UDP services
     (LISTEN and UNCONN states) along with their associated processes, PIDs,

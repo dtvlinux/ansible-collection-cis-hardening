@@ -38,7 +38,7 @@
       {%- endfor -%}
       {{ ns.out }}
 
-- name: Note kernel modules that are in use
+- name: Record kernel modules that are in use
   ansible.builtin.set_fact:
     __cis_warnings: >-
       {%- set ns = namespace(out=__cis_warnings) -%}

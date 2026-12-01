@@ -43,7 +43,7 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Note that systemd-coredump is not installed (1.5.11, 1.5.12)
+- name: Report that systemd-coredump is not installed (1.5.11, 1.5.12)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {{ __cis_rows + [

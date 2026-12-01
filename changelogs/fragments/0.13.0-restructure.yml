@@ -18,10 +18,14 @@ breaking_changes:
   - cis_ubuntu_2404 - the role now fails on hosts that are not Ubuntu 24.04 instead of skipping them.
   - cis_ubuntu_2404 - cis_grub_password_hash is empty by default. The bootloader password rule is reported as manual until it is set.
 deprecated_features:
-  - The check_gpg_keys, check_repositories, check_package_updates, check_listening_services, disable_modules and dedicated_disk_partition modules, and the current_mount_options and dedicated_disk_size filters, are no longer used by the roles and will be removed in a later release.
+  - The check_gpg_keys, check_repositories, check_package_updates, check_listening_services, disable_modules and dedicated_disk_partition modules, and the current_mount_options and dedicated_disk_size filters, are no longer used by the roles. They are deprecated in meta/runtime.yml and will be removed in 1.0.0.
 bugfixes:
   - cis_ubuntu_2404 - GDM rules now set disable-user-list, and the dconf lock files list the locked keys.
   - cis_ubuntu_2404 - DHCP server rule also covers the kea services.
   - cis_ubuntu_2404 - package facts are gathered again after packages are removed, so later rules see the current state.
+  - cis_ubuntu_2404 - mount option tasks keep the existing fstab device (UUID or LABEL) and the dump and passno fields.
+  - cis_ubuntu_2404 - the XDMCP task only edits the installed GDM config files.
+  - cis_ubuntu_2404 - no leading space is added when GRUB_CMDLINE_LINUX is empty.
+  - cis_ubuntu_2404 - the APT cache is refreshed in audit mode so the pending-updates list is current.
   - disable_modules - final message shows the changes made.
   - check_repositories - removed an unused exception name.

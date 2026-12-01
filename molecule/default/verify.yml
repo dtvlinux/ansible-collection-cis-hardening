@@ -112,6 +112,31 @@
           - "'noexec' in shm_opts.stdout.split(',')"
         fail_msg: "/dev/shm options: {{ shm_opts.stdout }}"
 
+    - name: Read the /dev/shm fstab fields
+      ansible.builtin.command:
+        cmd: awk '$2=="/dev/shm" && $1 !~ /^#/ {print $1, $5, $6}' /etc/fstab
+      register: shm_fstab
+      changed_when: false
+
+    - name: Check /dev/shm fstab kept the device and fsck fields
+      ansible.builtin.assert:
+        that:
+          - shm_fstab.stdout == 'tmpfs 1 2'
+        fail_msg: "/dev/shm fstab fields: {{ shm_fstab.stdout }}"
+
+    - name: Read the fstab device for / and /boot
+      ansible.builtin.command:
+        cmd: awk '$1 !~ /^#/ && ($2=="/" || $2=="/boot") {print $1}' /etc/fstab
+      register: root_boot_fstab
+      changed_when: false
+
+    - name: Check / and /boot still use UUID or LABEL in fstab
+      ansible.builtin.assert:
+        that:
+          - root_boot_fstab.stdout_lines | length > 0
+          - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
+        fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
+
     - name: Read the converge report
       ansible.builtin.set_fact:
         converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
