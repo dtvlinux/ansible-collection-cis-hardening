@@ -24,7 +24,7 @@ cis_ubuntu_2404_kernel_modules:
     rule: "1_1_1_4"
   - name: jffs2
     rule: "1_1_1_5"
-  - name: overlayfs
+  - name: overlay
     rule: "1_1_1_6"
   - name: squashfs
     rule: "1_1_1_7"
@@ -38,7 +38,7 @@ cis_ubuntu_2404_kernel_modules:
     rule: 1_1_1_10_ceph
   - name: exfat
     rule: 1_1_1_10_exfat
-  - name: ext
+  - name: ext4
     rule: 1_1_1_10_ext
   - name: fat
     rule: 1_1_1_10_fat
@@ -158,7 +158,7 @@ cis_ubuntu_2404_packages:
     purge: true
     autoremove: true
     rule: "2_2_2"
-  - name: rsh-client
+  - name: talk
     state: absent
     purge: true
     autoremove: true
@@ -424,7 +424,7 @@ cis_ubuntu_2404_services:
     enabled: false
     masked: true
     rule: "2_1_7"
-  - name: [dovecot.service, dovecot-socket]
+  - name: [dovecot.service, dovecot.socket]
     state: stopped
     enabled: false
     masked: true
