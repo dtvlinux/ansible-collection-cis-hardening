@@ -87,6 +87,14 @@ parse_args() {
   done
   [ -n "$CMD" ] || usage
   [ -n "$NAME" ] || die "--name is required"
+  # Restrict --name before any path is built or any rm runs.
+  # The regex alone is not enough: '.' and '..' also match it.
+  if [ "$NAME" = "." ] || [ "$NAME" = ".." ]; then
+    die "--name must not be '.' or '..'"
+  fi
+  if ! [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    die "--name must match ^[A-Za-z0-9._-]+$ (got: $NAME)"
+  fi
   case "$CMD" in
     start|stop|wait-ssh) ;;
     *) die "unknown command: $CMD (expected start, stop or wait-ssh)" ;;
@@ -98,6 +106,22 @@ parse_args() {
 }
 
 run_dir() { printf '%s/runs/%s' "$WORKDIR" "$NAME"; }
+
+# Confirm a run directory resolves to a subdirectory of $WORKDIR/runs
+# before any sudo rm. This is a second guard if --name validation is skipped.
+assert_run_dir_safe() {
+  local rdir="$1"
+  local runs_root resolved
+  command -v realpath >/dev/null 2>&1 || die "realpath is required to validate the run directory"
+  runs_root=$(realpath -m "$WORKDIR/runs")
+  resolved=$(realpath -m "$rdir")
+  case "$resolved" in
+    "$runs_root"/*) ;;
+    *)
+      die "refusing to remove '$resolved'; it is not under '$runs_root'"
+      ;;
+  esac
+}
 
 ensure_ssh_key() {
   local key="$WORKDIR/keys/molecule_vmkey"
@@ -221,8 +245,10 @@ cmd_stop() {
   fi
 
   # Remove only this run's artefacts (overlay, seed, logs, socket, pidfile).
+  # The path must resolve under $WORKDIR/runs/<name>, never $WORKDIR/runs itself.
+  assert_run_dir_safe "$rdir"
   if [ -d "$rdir" ]; then
-    sudo -n rm -rf "$rdir"
+    sudo -n rm -rf -- "$rdir"
     log "removed $rdir"
   else
     log "no run directory $rdir"
