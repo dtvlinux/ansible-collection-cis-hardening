@@ -94,7 +94,7 @@ def run_command(cmd):
     try:
         result = subprocess.check_output(['apt-cache', 'policy'], stderr=subprocess.STDOUT)
         return result.decode('utf-8')
-    except subprocess.CalledProcessError as e:
+    except subprocess.CalledProcessError:
         return ""
 
 

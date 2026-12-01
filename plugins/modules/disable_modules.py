@@ -313,12 +313,13 @@ def main():
         if not module.check_mode:
             manager.unload_modules(to_unload)
 
+    msg = "; ".join(change_msg) if changed else "File matches specification"
     if skip_msg:
-        final_msg = f"{skip_msg}; {final_msg}"
+        msg = f"{skip_msg}; {msg}"
 
     module.exit_json(
         changed=changed,
-        msg="; ".join(change_msg) if changed else "File matches specification",
+        msg=msg,
         validation_results=manager.validate_current_state() if (changed and not module.check_mode) else results
     )
 

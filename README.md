@@ -53,7 +53,7 @@ The roles and modules in this collection can be used on systems that are in use,
 
 1. Never deploy this collection to production systems without prior testing against non-production systems.
 2. Ensure that multiple teams are involved in said testing to provide feedback on any issues in their areas of responsibility.
-3. The above two points is applicable even when updating individual variable values. You must confirm the impact of a change.
+3. The above two points apply even when updating individual variable values. You must confirm the impact of a change.
 4. Always have a working backup, restore and disaster recovery process in place and confirmed as working.
 
 Certain hardening tasks trigger a system reboot or service restarts and will affect availability. Those tasks can be toggled on or off with Boolean variables, or with a dedicated reboot variable.
