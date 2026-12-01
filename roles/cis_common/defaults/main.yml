@@ -21,7 +21,7 @@ cis_audit_fail_on_noncompliance: false
 
 # Skip a rule when something on the host still uses it, for example squashfs
 # while snapd is installed. When false the rule is applied and the report
-# shows a warning. The fat module is always skipped when /boot/efi is mounted.
+# shows a warning. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
 cis_skip_rules_in_use: false
 
 # Directory on the controller for the report files, one set per host.

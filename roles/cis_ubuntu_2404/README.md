@@ -38,7 +38,7 @@ These come from the ``cis_common`` role defaults.
 | `cis_continue_on_error` | `true` | Carry on with the other rules when one fails. |
 | `cis_fail_on_error` | `true` | Fail at the end of an enforce run when a rule failed. |
 | `cis_audit_fail_on_noncompliance` | `false` | Fail at the end of an audit run when a rule is not compliant. |
-| `cis_skip_rules_in_use` | `false` | Skip a kernel module rule when the module is in use. When false the rule is applied and the report shows a warning. The fat module is always skipped when /boot/efi is mounted. |
+| `cis_skip_rules_in_use` | `false` | Skip a kernel module rule when the module is in use. When false the rule is applied and the report shows a warning. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted. |
 | `cis_report_dir` | `""` | Directory on the controller for `cis_report_<host>.json` and `.csv`. Empty means no files. |
 | `cis_report_formats` | `[json, csv]` | Report file formats. |
 
@@ -199,12 +199,12 @@ A failed rule does not stop the other rules. With `cis_fail_on_error` the play f
 
 ## Audit mode
 
-Set `cis_audit_only: true` or run with `--check`. Every task runs in check mode, handlers do nothing, and the report shows what is not compliant.
+Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check mode and handlers do nothing, so nothing on the host is changed. The report shows what is not compliant. The pending-updates list may be stale, because the APT cache is not refreshed in audit mode.
 
 ## Things to know
 
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.
-- Blocking a kernel module that is in use, for example ext4 on /, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The fat module is always skipped when /boot/efi is mounted.
+- Blocking a kernel module that is in use, for example ext4 on /, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
 - Hosts that are not Ubuntu 24.04 fail at the start.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 

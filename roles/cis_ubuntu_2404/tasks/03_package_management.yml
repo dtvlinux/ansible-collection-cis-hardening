@@ -1,11 +1,10 @@
 ---
-# Also run in audit mode so the pending-updates list is current.
 - name: Update the APT cache
   ansible.builtin.apt:
     update_cache: true
   register: __cis_apt_cache
   changed_when: false
-  check_mode: false
+  check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 # 1.2.1.1 and 1.2.1.2 need a person to check them. The report lists what is
@@ -60,15 +59,16 @@
       {%- endif -%}
       {%- if __cis_rule_state['cis_check_package_updates'].enabled -%}
       {%- set pending = __cis_apt_upgrade.stdout | default('') | regex_findall('(?m)^Inst (\\S+)') -%}
+      {%- set stale = ' The update list may be stale; audit mode does not refresh the APT cache.' if __cis_audit else '' -%}
       {%- if __cis_apt_upgrade is failed -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'failed',
             'detail': 'apt-get -s upgrade failed: ' ~ __cis_apt_upgrade.stderr | default('')}] -%}
       {%- elif pending -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'manual',
             'detail': (pending | length) ~ ' package update(s) pending: ' ~ pending[:20] | join(', ')
-            ~ (', ...' if pending | length > 20 else '')}] -%}
+            ~ (', ...' if pending | length > 20 else '') ~ stale}] -%}
       {%- else -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed', 'detail': ''}] -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed', 'detail': stale.strip()}] -%}
       {%- endif -%}
       {%- endif -%}
       {{ ns.out }}

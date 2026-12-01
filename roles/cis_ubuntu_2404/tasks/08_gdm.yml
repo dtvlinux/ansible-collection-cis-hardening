@@ -76,6 +76,15 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+    - name: Report that no GDM config file was found (1.7.6)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{'toggle': 'cis_disable_xdmcp', 'status': 'manual',
+             'detail': 'gdm3 is installed, but /etc/gdm3/custom.conf and /etc/gdm3/daemon.conf were not found'}] }}
+      when:
+        - __cis_rule_state['cis_disable_xdmcp'].enabled
+        - (__cis_gdm_conf.results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | list | length) == 0
+
     - name: Record GDM results
       ansible.builtin.import_role:
         name: dtvlinux.cis_hardening.cis_common

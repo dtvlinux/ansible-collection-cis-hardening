@@ -38,7 +38,7 @@ argument_specs:
         description:
           - Skip a kernel module rule when the module is in use, for example squashfs while snapd is installed.
           - When false the rule is applied and the report shows a warning.
-          - The fat module is always skipped when /boot/efi is mounted.
+          - The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
       cis_report_dir:
         type: str
         default: ""

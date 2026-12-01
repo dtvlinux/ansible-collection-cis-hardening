@@ -6,7 +6,7 @@ major_changes:
   - cis_ubuntu_2404 - audit mode. Set cis_audit_only (or run with --check) to report without changing the host.
 minor_changes:
   - cis_ubuntu_2404 - a failed rule no longer stops the run. Later rules still run and the play fails at the end (cis_continue_on_error, cis_fail_on_error).
-  - cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd). The report warns, and cis_skip_rules_in_use skips those rules. The fat module is always skipped when /boot/efi is mounted.
+  - cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd). The report warns, and cis_skip_rules_in_use skips those rules. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
   - cis_ubuntu_2404 - new v2.0.0 rules added (1.1.1.9, 1.5.1, 1.5.2, 1.5.5, 1.5.8, 2.1.19).
   - cis_ubuntu_2404 - rule IDs, titles and profile levels checked against CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0.
   - cis_ubuntu_2404 - manual rules now list what to review (APT keys, repositories, pending updates, listening ports) using built-in modules.
@@ -27,6 +27,5 @@ bugfixes:
   - cis_ubuntu_2404 - mount option tasks keep the existing fstab device (UUID or LABEL) and the dump and passno fields.
   - cis_ubuntu_2404 - the XDMCP task only edits the installed GDM config files.
   - cis_ubuntu_2404 - no leading space is added when GRUB_CMDLINE_LINUX is empty.
-  - cis_ubuntu_2404 - the APT cache is refreshed in audit mode so the pending-updates list is current.
   - disable_modules - final message shows the changes made.
   - check_repositories - removed an unused exception name.
