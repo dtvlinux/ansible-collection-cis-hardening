@@ -219,7 +219,7 @@ cis_disable_apport: ~
 cis_set_kptr_restrict: ~
 # 1.5.9 - Ensure kernel.randomize_va_space is configured
 cis_enable_aslr: ~
-# v1.0.0 1.5.3, not in v2.0.0 - Ensure core file size is configured
+# 1.5.10 - Ensure core file size is configured
 cis_set_core_hard_limit: ~
 # 1.5.11 - Ensure systemd-coredump ProcessSizeMax is configured
 cis_set_coredump_process_size_max: ~

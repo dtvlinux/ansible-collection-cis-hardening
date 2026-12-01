@@ -420,7 +420,7 @@ argument_specs:
       cis_set_core_hard_limit:
         type: bool
         description:
-          - "v1.0.0 1.5.3 (not in v2.0.0) Ensure core file size is configured."
+          - "1.5.10 Ensure core file size is configured."
           - Unset follows cis_level and cis_profile.
       cis_set_coredump_process_size_max:
         type: bool

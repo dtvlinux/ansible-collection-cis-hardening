@@ -411,10 +411,12 @@ __cis_ubuntu_2404_rules:
     type: automated
     levels: {server: 1, workstation: 1}
   - toggle: cis_set_core_hard_limit
-    id: ""
+    id: "1.5.10"
     v1_id: "1.5.3"
     title: "Ensure core file size is configured"
     type: automated
+    # Level 1/1 follows 1.5.11 and 1.5.12. The v2.0.0 PDF lists 1.5.10 in the
+    # appendix but has no body page, so the level is unconfirmed.
     levels: {server: 1, workstation: 1}
   - toggle: cis_set_coredump_process_size_max
     id: "1.5.11"

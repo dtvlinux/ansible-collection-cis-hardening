@@ -130,7 +130,7 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_disable_apport` | 1.5.7 | Ensure Automatic Error Reporting is configured | 1 | 1 |
 | `cis_set_kptr_restrict` | 1.5.8 | Ensure kernel.kptr_restrict is configured | 1 | 1 |
 | `cis_enable_aslr` | 1.5.9 | Ensure kernel.randomize_va_space is configured | 1 | 1 |
-| `cis_set_core_hard_limit` | - | Ensure core file size is configured | 1 | 1 |
+| `cis_set_core_hard_limit` | 1.5.10 | Ensure core file size is configured | 1 | 1 |
 | `cis_set_coredump_process_size_max` | 1.5.11 | Ensure systemd-coredump ProcessSizeMax is configured | 1 | 1 |
 | `cis_set_coredump_storage` | 1.5.12 | Ensure systemd-coredump Storage is configured | 1 | 1 |
 | `cis_configure_motd` | 1.6.1 | Ensure /etc/motd is configured | 1 | 1 |
@@ -206,6 +206,7 @@ Set `cis_audit_only: true` or run with `--check`. Every task runs in check mode,
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.
 - Blocking a kernel module that is in use, for example ext4 on /, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The fat module is always skipped when /boot/efi is mounted.
 - Hosts that are not Ubuntu 24.04 fail at the start.
+- The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 
 ## Migration from 0.12.x
 

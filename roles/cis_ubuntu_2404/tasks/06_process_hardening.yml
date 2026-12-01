@@ -7,11 +7,11 @@
     __cis_sysctl: "{{ __cis_ubuntu_2404_sysctl }}"
     __cis_sysctl_file: "{{ __cis_ubuntu_2404_sysctl_file }}"
 
-- name: Set the core file hard limit
+- name: Set the core file hard limit (1.5.10)
   ansible.builtin.copy:
     dest: /etc/security/limits.d/99-cis_hardening-hard_core.conf
     content: |
-      # Restrict core dumps
+      # CIS 1.5.10 - Restrict core dumps
       * hard core 0
     owner: root
     group: root
