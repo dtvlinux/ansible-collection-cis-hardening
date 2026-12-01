@@ -13,5 +13,6 @@
           - --name
           - "{{ item.name }}"
       loop: "{{ molecule_yml.platforms }}"
-      changed_when: true
-      failed_when: false
+      # The launcher exits 0 if the VM is already stopped (no run directory).
+      # ansible.builtin.command fails on any non-zero status, so a real
+      # stop error surfaces. Do not use failed_when: false.
