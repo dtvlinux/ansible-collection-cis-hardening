@@ -91,7 +91,7 @@ after a reboot. On the Ubuntu 24.04 BIOS cloud image run of 1 December
 
 This collection is provided on an as-is basis without any warranties, express or implied, and is not officially supported; however, issues logged via GitHub may be reviewed at the maintainer's sole discretion, with no guarantees of resolution, timeliness, or further assistance.
 
-If you found the roles or modules in this collection helpful, please consider showing your support with a [donation](https://buymeacoffee.com/dtvlinux).
+[Donate](https://donate.dtvlinux.com)
 
 ## Release Notes and Roadmap
 
