@@ -14,8 +14,5 @@
           - "{{ item.name }}"
       loop: "{{ molecule_yml.platforms }}"
       register: vm_stop
-      # The launcher exits 0 if the VM is already stopped (no run directory)
-      # and prints "removed ..." only when it deleted this run's files.
-      # ansible.builtin.command fails on any non-zero status, so a real
-      # stop error surfaces. Do not use failed_when: false.
+      # Launcher exits 0 if the VM is already stopped.
       changed_when: "'removed ' in (vm_stop.stdout | default(''))"

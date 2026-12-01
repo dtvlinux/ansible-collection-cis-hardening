@@ -60,33 +60,19 @@ It is worth noting that certain hardening tasks will trigger a system reboot or 
 
 ## Testing
 
-The following ansible-core versions have been tested with this collection:
+ansible-core versions tested:
 
 - ansible-core 2.20
 
-Molecule can run the ``cis_ubuntu_2404`` role against a local Ubuntu 24.04
-QEMU/KVM cloud image (BIOS boot):
+Molecule tests the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot):
 
 ```shell
 molecule test
 ```
 
-The default driver calls ``molecule/scripts/run-molecule-vm.sh``, which
-starts one VM at a time with KVM via ``sudo -n``. SSH is forwarded to
-``127.0.0.1`` on port 2230 or higher. Cloud images and per-run overlays
-live under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}`` (not in the
-git repo). Set ``MOLECULE_VMS_DIR`` to use a different work directory,
-and set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection plus
-``ansible.posix`` and ``community.general``. The script refuses to start
-unless ``MemAvailable`` is at least the VM memory plus 700 MiB, including
-when another lab VM is already using RAM.
+``molecule/scripts/run-molecule-vm.sh`` starts one VM at a time with KVM via ``sudo -n``. SSH is on ``127.0.0.1``, port 2230 or higher. Images and overlays are stored under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}``. Set ``MOLECULE_VMS_DIR`` to change the work directory. Set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection, ``ansible.posix`` and ``community.general``. The VM is not started unless ``MemAvailable`` is at least the VM memory plus 700 MiB.
 
-This first scenario covers Ubuntu 24.04 only and uses BIOS boot. A later
-UEFI scenario should be added with care: the role's fat kernel-module
-rule is enabled by default and can prevent ``/boot/efi`` from mounting
-after a reboot. On the Ubuntu 24.04 BIOS cloud image run of 1 December
-2026 (Europe/London), the role was idempotent on the second converge
-(``changed=0``).
+The scenario is Ubuntu 24.04, BIOS only. The fat kernel-module rule can prevent ``/boot/efi`` from mounting after a reboot. The Ubuntu 24.04 BIOS cloud image run on 1 December 2026 (Europe/London) was idempotent on the second converge (``changed=0``).
 ## Support
 
 This collection is provided on an as-is basis without any warranties, express or implied, and is not officially supported; however, issues logged via GitHub may be reviewed at the maintainer's sole discretion, with no guarantees of resolution, timeliness, or further assistance.

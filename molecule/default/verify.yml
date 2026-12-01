@@ -1,7 +1,6 @@
 ---
-# A handful of checks on things the role actually sets, including the
-# four 0.11.1 name fixes (overlay and ext4 blacklists, talk absent,
-# dovecot.socket masked when the unit exists).
+# 0.11.1 name fixes: overlay and ext4 blacklists, talk absent,
+# dovecot.socket masked when the unit exists.
 - name: Verify
   hosts: all
   become: true
@@ -37,16 +36,16 @@
             'install ext /bin/false' not in cis_modprobe_text
             or 'install ext4 /bin/false' in cis_modprobe_text
         fail_msg: >-
-          Expected ext4 (not the non-existent ext) to be blacklisted.
+          Expected ext4 to be blacklisted in /etc/modprobe.d/cis_hardening.conf.
           Got: {{ cis_modprobe_text }}
-        success_msg: "ext4 is blacklisted (toggle was left at the role default)"
+        success_msg: "ext4 is blacklisted"
 
     - name: Confirm a default-enabled module (cramfs) is also blacklisted
       ansible.builtin.assert:
         that:
           - "'blacklist cramfs' in cis_modprobe_text"
           - "'install cramfs /bin/false' in cis_modprobe_text"
-        fail_msg: "cramfs was not blacklisted; the kernel-module role may not have run"
+        fail_msg: "cramfs was not blacklisted"
         success_msg: "cramfs is blacklisted"
 
     - name: Check that the talk package is absent (rule 2.2.3, 0.11.1 fix)

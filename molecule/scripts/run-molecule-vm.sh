@@ -1,40 +1,26 @@
 #!/usr/bin/env bash
-# run-molecule-vm.sh
-#
-# Start or stop a single headless QEMU/KVM virtual machine used by Molecule
-# to test the cis_ubuntu_2404 role.
-#
-# Design (aligned with DTV Linux Bot's lab VMs, but isolated from them):
-#   * Plain QEMU, no libvirt or Vagrant.
-#   * Upstream Ubuntu 24.04 cloud image, cached and verified against
-#     SHA256SUMS and (when the signing key can be fetched) SHA256SUMS.gpg.
-#   * A thin qcow2 overlay per run so the base image stays pristine.
-#   * cloud-init seed ISO from cloud-localds (user-data + meta-data).
-#   * User-mode networking with SSH hostfwd on 127.0.0.1 only, ports 2230+.
-#   * Our own work dir, SSH key and ports — never /workspace/vms or its key.
-#   * KVM via `sudo -n` (approved for this bot). One VM at a time.
-#   * Memory guard: refuse to start unless MemAvailable >= memory + 700 MiB
-#     so we do not crowd out DTV Linux Bot if one of its VMs is running.
-#   * BIOS boot by default. A later UEFI scenario should be considered
-#     carefully: the role's fat-module rule is on by default and can stop
-#     /boot/efi from mounting after reboot.
+# Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
-# Work directory (outside the git repo):
-#   /workspace/molecule-vms/images/     cached cloud images and checksums
-#   /workspace/molecule-vms/keys/       SSH keypair for these VMs only
-#   /workspace/molecule-vms/runs/NAME/  overlay, seed, pid, socket, logs
+# Work directory (MOLECULE_VMS_DIR, default /workspace/molecule-vms):
+#   images/     Ubuntu 24.04 cloud image and SHA256SUMS
+#   keys/       SSH keypair
+#   runs/NAME/  overlay, seed, pid, socket, logs
+#
+# One VM at a time. KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
+# Start is refused unless MemAvailable >= memory + 700 MiB.
+# BIOS boot. The role fat-module rule can block /boot/efi after reboot.
 
 set -euo pipefail
 
 WORKDIR="${MOLECULE_VMS_DIR:-/workspace/molecule-vms}"
 IMAGE_NAME="ubuntu-24.04-server-cloudimg-amd64.img"
 IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/24.04/release"
-# UEC / Ubuntu cloud image signing key (used for SHA256SUMS.gpg).
+# Ubuntu cloud image signing key (SHA256SUMS.gpg).
 IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
 DEFAULT_PORT=2230
 DEFAULT_MEMORY=2048
@@ -43,7 +29,14 @@ SSH_USER="molecule"
 QEMU_NAME_PREFIX="mol-vm"
 
 usage() {
-  sed -n '2,32p' "$0" | sed 's/^# \?//'
+  cat <<'USAGE'
+Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
+
+Usage:
+  run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048]
+  run-molecule-vm.sh stop     --name ubuntu-2404
+  run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
+USAGE
   exit 2
 }
 
@@ -58,12 +51,11 @@ mem_available_mib() {
   awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo
 }
 
-# True if DTV Linux Bot already has a lab VM running (name prefix lp-vm).
+# qemu-system-x86_64 process named lp-vm-*.
 dtv_linux_bot_vm_running() {
   pgrep -f 'qemu-system-x86_64.*lp-vm' >/dev/null 2>&1
 }
 
-# True if one of our Molecule VMs is already running.
 our_vm_running() {
   pgrep -f "qemu-system-x86_64.*${QEMU_NAME_PREFIX}-" >/dev/null 2>&1
 }
@@ -77,7 +69,13 @@ parse_args() {
   TIMEOUT="$DEFAULT_TIMEOUT"
   while [ $# -gt 0 ]; do
     case "$1" in
-      --name) NAME="${2:-}"; shift 2 ;;
+      --name)
+        if [ $# -lt 2 ] || [ -z "${2:-}" ]; then
+          die "--name requires a value"
+        fi
+        NAME="$2"
+        shift 2
+        ;;
       --port) PORT="${2:-}"; shift 2 ;;
       --memory) MEMORY="${2:-}"; shift 2 ;;
       --timeout) TIMEOUT="${2:-}"; shift 2 ;;
@@ -87,10 +85,12 @@ parse_args() {
   done
   [ -n "$CMD" ] || usage
   [ -n "$NAME" ] || die "--name is required"
-  # Restrict --name before any path is built or any rm runs.
-  # The regex alone is not enough: '.' and '..' also match it.
+  # '.' and '..' also match the character class below.
   if [ "$NAME" = "." ] || [ "$NAME" = ".." ]; then
     die "--name must not be '.' or '..'"
+  fi
+  if [[ "$NAME" == -* ]]; then
+    die "--name must not start with '-'"
   fi
   if ! [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
     die "--name must match ^[A-Za-z0-9._-]+$ (got: $NAME)"
@@ -99,16 +99,17 @@ parse_args() {
     start|stop|wait-ssh) ;;
     *) die "unknown command: $CMD (expected start, stop or wait-ssh)" ;;
   esac
-  [[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 2230 ] || \
+  if ! [[ "$PORT" =~ ^[0-9]+$ ]] || [ "$PORT" -lt 2230 ]; then
     die "--port must be an integer >= 2230 (got: $PORT)"
-  [[ "$MEMORY" =~ ^[0-9]+$ ]] && [ "$MEMORY" -ge 1024 ] || \
+  fi
+  if ! [[ "$MEMORY" =~ ^[0-9]+$ ]] || [ "$MEMORY" -lt 1024 ]; then
     die "--memory must be an integer MiB value (got: $MEMORY)"
+  fi
 }
 
 run_dir() { printf '%s/runs/%s' "$WORKDIR" "$NAME"; }
 
-# Confirm a run directory resolves to a subdirectory of $WORKDIR/runs
-# before any sudo rm. This is a second guard if --name validation is skipped.
+# Resolved path must be a subdirectory of $WORKDIR/runs.
 assert_run_dir_safe() {
   local rdir="$1"
   local runs_root resolved
@@ -132,7 +133,7 @@ ensure_ssh_key() {
   fi
 }
 
-# Download the Ubuntu 24.04 release cloud image if needed, then verify it.
+# Download and verify the Ubuntu 24.04 cloud image if it is not already cached.
 ensure_image() {
   local imgdir="$WORKDIR/images"
   local img="$imgdir/$IMAGE_NAME"
@@ -152,8 +153,7 @@ ensure_image() {
   log "verifying SHA256 for $IMAGE_NAME"
   (cd "$imgdir" && sha256sum -c --ignore-missing SHA256SUMS)
 
-  # GPG is best-effort: we require a good signature when the key can be
-  # imported, but a keyserver outage must not block a SHA256-verified image.
+  # SHA256 is required. GPG verification is skipped if the signing key cannot be fetched.
   local gpghome="$WORKDIR/gnupg"
   mkdir -p "$gpghome"
   chmod 700 "$gpghome"
@@ -190,7 +190,7 @@ package_upgrade: false
 runcmd:
   - systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service || true
 USERDATA
-  # Change instance-id on every create so cloud-init always runs on a new overlay.
+  # New instance-id so cloud-init runs on a new overlay.
   cat > "$rdir/meta-data" <<METADATA
 instance-id: ${NAME}-$(date +%s)
 local-hostname: ${NAME}
@@ -198,8 +198,7 @@ METADATA
   cloud-localds "$rdir/seed.iso" "$rdir/user-data" "$rdir/meta-data"
 }
 
-# Graceful shutdown via the QEMU monitor, then delete only this run's files.
-# Never touches the cached base image, the SSH key, or anything under /workspace/vms.
+# Stop the VM and delete this run's files only.
 cmd_stop() {
   local rdir
   rdir=$(run_dir)
@@ -208,7 +207,7 @@ cmd_stop() {
 
   if [ -S "$sock" ]; then
     log "sending system_powerdown to $sock"
-    # The socket is created by root because qemu is started with sudo -n.
+    # Monitor socket is root-owned (qemu runs under sudo).
     printf 'system_powerdown\n' | sudo -n socat - "UNIX-CONNECT:$sock" >/dev/null 2>&1 || true
     local i=0
     while [ "$i" -lt 30 ]; do
@@ -221,7 +220,6 @@ cmd_stop() {
           continue
         fi
       fi
-      # Also exit the wait if the process is already gone.
       if ! pgrep -f "qemu-system-x86_64.*${QEMU_NAME_PREFIX}-${NAME}" >/dev/null 2>&1; then
         break
       fi
@@ -244,8 +242,6 @@ cmd_stop() {
     fi
   fi
 
-  # Remove only this run's artefacts (overlay, seed, logs, socket, pidfile).
-  # The path must resolve under $WORKDIR/runs/<name>, never $WORKDIR/runs itself.
   assert_run_dir_safe "$rdir"
   if [ -d "$rdir" ]; then
     sudo -n rm -rf -- "$rdir"
@@ -275,15 +271,14 @@ cmd_start() {
   local needed=$((MEMORY + 700))
   if [ "$avail" -lt "$needed" ]; then
     if dtv_linux_bot_vm_running; then
-      die "only ${avail} MiB available; DTV Linux Bot has a VM running and MemAvailable is below memory+700 (${needed} MiB)"
+      die "only ${avail} MiB available; an lp-vm process is running and MemAvailable is below memory+700 (${needed} MiB)"
     fi
     die "only ${avail} MiB available; need at least ${needed} MiB (memory ${MEMORY} + 700)"
   fi
   if dtv_linux_bot_vm_running; then
-    log "DTV Linux Bot VM is running; MemAvailable ${avail} MiB is enough to continue"
+    log "an lp-vm process is running; MemAvailable ${avail} MiB is enough to continue"
   fi
 
-  # Fresh run directory each start.
   cmd_stop
   local rdir
   rdir=$(run_dir)
@@ -305,8 +300,7 @@ cmd_start() {
   local pidfile="$rdir/qemu.pid"
 
   log "starting QEMU (KVM, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
-  # BIOS boot (no OVMF). KVM is required here; we do not fall back to TCG.
-  # stdin/stdout are detached so Molecule can return after wait-ssh.
+  # BIOS boot. KVM only; no TCG fallback.
   setsid nohup sudo -n qemu-system-x86_64 \
     -name "${QEMU_NAME_PREFIX}-${NAME}" \
     -accel kvm -cpu host -smp 2 -m "$MEMORY" \
