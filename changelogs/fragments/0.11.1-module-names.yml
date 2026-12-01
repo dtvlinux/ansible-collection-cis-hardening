@@ -1,0 +1,15 @@
+---
+bugfixes:
+  - >-
+    Use the kernel module name ``overlay`` instead of the non-existent
+    ``overlayfs`` for CIS rule 1.1.1.6.
+  - >-
+    Use the kernel module name ``ext4`` instead of the non-existent ``ext``
+    for CIS rule 1.1.1.10 (ext). The existing toggle variable and default
+    are unchanged.
+  - >-
+    Remove the talk client package ``talk`` for CIS rule 2.2.3 instead of
+    incorrectly removing ``rsh-client`` a second time.
+  - >-
+    Mask ``dovecot.socket`` instead of the invalid unit name
+    ``dovecot-socket`` for CIS rule 2.1.8.

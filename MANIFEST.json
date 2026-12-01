@@ -2,7 +2,7 @@
  "collection_info": {
   "namespace": "dtvlinux",
   "name": "cis_hardening",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "authors": [
    "Michael Lucraft (x.com/dtvlinux)"
   ],
