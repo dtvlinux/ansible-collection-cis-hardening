@@ -1,7 +1,6 @@
 ---
 # Molecule scenario for cis_ubuntu_2404 on Ubuntu 24.04 (BIOS).
-# Platform name is ubuntu-2404. UEFI is not included: the fat kernel-module
-# rule can block /boot/efi after reboot.
+# Platform name is ubuntu-2404. BIOS boot. UEFI is not a separate scenario.
 role_name_check: 0
 dependency:
   name: galaxy

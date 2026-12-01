@@ -38,7 +38,7 @@ These come from the ``cis_common`` role defaults.
 | `cis_continue_on_error` | `true` | Carry on with the other rules when one fails. |
 | `cis_fail_on_error` | `true` | Fail at the end of an enforce run when a rule failed. |
 | `cis_audit_fail_on_noncompliance` | `false` | Fail at the end of an audit run when a rule is not compliant. |
-| `cis_skip_rules_in_use` | `false` | Skip a kernel module rule when the module is in use. When false the rule is applied and the report shows a warning. |
+| `cis_skip_rules_in_use` | `false` | Skip a kernel module rule when the module is in use. When false the rule is applied and the report shows a warning. The fat module is always skipped when /boot/efi is mounted. |
 | `cis_report_dir` | `""` | Directory on the controller for `cis_report_<host>.json` and `.csv`. Empty means no files. |
 | `cis_report_formats` | `[json, csv]` | Report file formats. |
 
@@ -204,7 +204,7 @@ Set `cis_audit_only: true` or run with `--check`. Every task runs in check mode,
 ## Things to know
 
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.
-- Blocking a kernel module that is in use, for example ext4 on / or vfat on /boot/efi, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`.
+- Blocking a kernel module that is in use, for example ext4 on /, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The fat module is always skipped when /boot/efi is mounted.
 - Hosts that are not Ubuntu 24.04 fail at the start.
 
 ## Migration from 0.12.x

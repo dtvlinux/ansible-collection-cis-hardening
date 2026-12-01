@@ -6,7 +6,7 @@ major_changes:
   - cis_ubuntu_2404 - audit mode. Set cis_audit_only (or run with --check) to report without changing the host.
 minor_changes:
   - cis_ubuntu_2404 - a failed rule no longer stops the run. Later rules still run and the play fails at the end (cis_continue_on_error, cis_fail_on_error).
-  - cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd, or vfat on /boot/efi). The report warns, and cis_skip_rules_in_use skips those rules.
+  - cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd). The report warns, and cis_skip_rules_in_use skips those rules. The fat module is always skipped when /boot/efi is mounted.
   - cis_ubuntu_2404 - new v2.0.0 rules added (1.1.1.9, 1.5.1, 1.5.2, 1.5.5, 1.5.8, 2.1.19).
   - cis_ubuntu_2404 - manual rules now list what to review (APT keys, repositories, pending updates, listening ports) using built-in modules.
   - cis_ubuntu_2404 - role argument specs added.

@@ -164,12 +164,16 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first).warning is search('mounted on /')
         fail_msg: "ext4 row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
 
-    - name: Check the fat in-use warning when /boot/efi is vfat
+    - name: Check the fat rule is skipped when /boot/efi is mounted
       ansible.builtin.assert:
         that:
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).status == 'skipped'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).detail is search('/boot/efi')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).warning is search('/boot/efi')
+          - "'install fat /bin/false' not in cis_modprobe_text"
+          - "'blacklist fat' not in cis_modprobe_text"
         fail_msg: "fat row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
-      when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'equalto', 'vfat') | list | length > 0
+      when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'in', ['vfat', 'msdos', 'fat']) | list | length > 0
 
     - name: Audit with udf and squashfs turned on
       ansible.builtin.include_role:

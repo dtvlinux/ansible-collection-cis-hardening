@@ -7,6 +7,8 @@
 # In use: a mounted filesystem of that type, or a package that needs it (for
 # example snapd and squashfs). By default the rule is still applied and the
 # report shows a warning. With cis_skip_rules_in_use the rule is skipped.
+# The fat module is always skipped when /boot/efi is mounted, so the ESP
+# stays usable after a reboot.
 - name: Read loaded kernel modules
   ansible.builtin.slurp:
     src: /proc/modules
@@ -38,22 +40,37 @@
       {%- endfor -%}
       {{ ns.out }}
 
+- name: Work out which in-use kernel modules to skip
+  ansible.builtin.set_fact:
+    __cis_module_skip: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled and __cis_module_in_use[km.toggle] -%}
+      {%- if '/boot/efi' in __cis_module_in_use[km.toggle] -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle]
+            ~ '; skipped because /boot/efi is mounted'}) -%}
+      {%- elif cis_skip_rules_in_use | bool -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle]
+            ~ ' (cis_skip_rules_in_use is true)'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Record kernel modules that are in use
   ansible.builtin.set_fact:
     __cis_warnings: >-
       {%- set ns = namespace(out=__cis_warnings) -%}
       {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled and __cis_module_in_use[km.toggle] -%}
-      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle]
-            ~ ('; skipped' if cis_skip_rules_in_use | bool else '; applied anyway')}) -%}
+      {%- if km.toggle in __cis_module_skip -%}
+      {%- set ns.out = ns.out | combine({km.toggle: __cis_module_skip[km.toggle]}) -%}
+      {%- else -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle] ~ '; applied anyway'}) -%}
+      {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}
-      {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled and __cis_module_in_use[km.toggle] -%}
-      {%- if cis_skip_rules_in_use | bool -%}
-      {%- set ns.out = ns.out + [{'toggle': km.toggle, 'status': 'skipped',
-            'detail': 'in use: ' ~ __cis_module_in_use[km.toggle] ~ ' (cis_skip_rules_in_use is true)'}] -%}
-      {%- endif -%}
+      {%- for toggle, detail in __cis_module_skip.items() -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'skipped', 'detail': detail}] -%}
       {%- endfor -%}
       {{ ns.out }}
 
@@ -71,7 +88,7 @@
     label: "{{ item.1 }} {{ item.0.module }}"
   when:
     - __cis_rule_state[item.0.toggle].enabled
-    - not (cis_skip_rules_in_use | bool and __cis_module_in_use[item.0.toggle] | length > 0)
+    - item.0.toggle not in __cis_module_skip
   register: __cis_km_lines
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
