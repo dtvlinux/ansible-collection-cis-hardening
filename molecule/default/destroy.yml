@@ -1,0 +1,18 @@
+---
+- name: Destroy the Ubuntu 24.04 QEMU/KVM test VM
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vm_script: "{{ playbook_dir }}/../scripts/run-molecule-vm.sh"
+  tasks:
+    - name: Stop the test VM and delete this run's files
+      ansible.builtin.command:
+        argv:
+          - "{{ vm_script }}"
+          - stop
+          - --name
+          - "{{ item.name }}"
+      loop: "{{ molecule_yml.platforms }}"
+      register: vm_stop
+      # Launcher exits 0 if the VM is already stopped.
+      changed_when: "'removed ' in (vm_stop.stdout | default(''))"

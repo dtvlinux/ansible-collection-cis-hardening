@@ -1,0 +1,55 @@
+---
+# Molecule scenario for cis_ubuntu_2404 on Ubuntu 24.04 (BIOS).
+# Platform name is ubuntu-2404. UEFI is not included: the fat kernel-module
+# rule can block /boot/efi after reboot.
+role_name_check: 0
+dependency:
+  name: galaxy
+driver:
+  name: default
+platforms:
+  - name: ubuntu-2404
+    port: 2230
+    memory: 2048
+provisioner:
+  name: ansible
+  log: true
+  env:
+    # Defaults match the launcher (MOLECULE_VMS_DIR).
+    ANSIBLE_COLLECTIONS_PATH: ${ANSIBLE_COLLECTIONS_PATH:-/workspace/molecule-vms/collections}
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+  config_options:
+    defaults:
+      host_key_checking: false
+      interpreter_python: auto_silent
+      timeout: 60
+    ssh_connection:
+      pipelining: true
+  inventory:
+    host_vars:
+      ubuntu-2404:
+        ansible_host: 127.0.0.1
+        ansible_port: 2230
+        ansible_user: molecule
+        ansible_become: true
+        ansible_python_interpreter: /usr/bin/python3
+        ansible_ssh_private_key_file: ${MOLECULE_VMS_DIR:-/workspace/molecule-vms}/keys/molecule_vmkey
+        ansible_ssh_common_args: >-
+          -o StrictHostKeyChecking=no
+          -o UserKnownHostsFile=/dev/null
+          -o IdentitiesOnly=yes
+          -o ConnectTimeout=10
+        # Leave reboot off. The ext4 rule is enabled by default.
+        cis_ubuntu_2404_reboot: false
+        # Overlay rule is off by default; enable it for this scenario.
+        cis_ubuntu_2404_rule_1_1_1_6_enabled: true
+verifier:
+  name: ansible
+scenario:
+  name: default
+  test_sequence:
+    - create
+    - converge
+    - idempotence
+    - verify
+    - destroy

@@ -1,0 +1,98 @@
+---
+# 0.11.1 name fixes: overlay and ext4 blacklists, talk absent,
+# dovecot.socket masked when the unit exists.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Read the CIS kernel-module modprobe config
+      ansible.builtin.slurp:
+        src: /etc/modprobe.d/cis_hardening.conf
+      register: cis_modprobe
+
+    - name: Decode the modprobe config
+      ansible.builtin.set_fact:
+        cis_modprobe_text: "{{ cis_modprobe.content | b64decode }}"
+
+    - name: Confirm overlay is blacklisted and blocked (rule 1.1.1.6, 0.11.1 fix)
+      ansible.builtin.assert:
+        that:
+          - "'blacklist overlay' in cis_modprobe_text"
+          - "'install overlay /bin/false' in cis_modprobe_text"
+          - "'overlayfs' not in cis_modprobe_text"
+        fail_msg: >-
+          Expected overlay (not overlayfs) to be blacklisted in
+          /etc/modprobe.d/cis_hardening.conf. Got:
+          {{ cis_modprobe_text }}
+        success_msg: "overlay is blacklisted; overlayfs is not referenced"
+
+    - name: Confirm ext4 is blacklisted and blocked (rule 1.1.1.10 ext, 0.11.1 fix)
+      ansible.builtin.assert:
+        that:
+          - "'blacklist ext4' in cis_modprobe_text"
+          - "'install ext4 /bin/false' in cis_modprobe_text"
+          - >
+            'install ext /bin/false' not in cis_modprobe_text
+            or 'install ext4 /bin/false' in cis_modprobe_text
+        fail_msg: >-
+          Expected ext4 to be blacklisted in /etc/modprobe.d/cis_hardening.conf.
+          Got: {{ cis_modprobe_text }}
+        success_msg: "ext4 is blacklisted"
+
+    - name: Confirm a default-enabled module (cramfs) is also blacklisted
+      ansible.builtin.assert:
+        that:
+          - "'blacklist cramfs' in cis_modprobe_text"
+          - "'install cramfs /bin/false' in cis_modprobe_text"
+        fail_msg: "cramfs was not blacklisted"
+        success_msg: "cramfs is blacklisted"
+
+    - name: Check that the talk package is absent (rule 2.2.3, 0.11.1 fix)
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Assert talk is not installed
+      ansible.builtin.assert:
+        that:
+          - "'talk' not in ansible_facts.packages"
+        fail_msg: "Package 'talk' is still installed; rule 2.2.3 did not remove it"
+        success_msg: "talk is not installed"
+
+    - name: Assert rsh-client is not installed (rule 2.2.2, still distinct from 2.2.3)
+      ansible.builtin.assert:
+        that:
+          - "'rsh-client' not in ansible_facts.packages"
+        fail_msg: "Package 'rsh-client' is still installed"
+        success_msg: "rsh-client is not installed"
+
+    - name: Gather service facts for dovecot
+      ansible.builtin.service_facts:
+
+    - name: Assert dovecot.socket is masked when the unit exists (rule 2.1.8, 0.11.1 fix)
+      ansible.builtin.assert:
+        that:
+          - >-
+            'dovecot.socket' not in ansible_facts.services
+            or (ansible_facts.services['dovecot.socket'].status | default('') == 'masked')
+            or (ansible_facts.services['dovecot.socket'].state | default('') is search('masked'))
+        fail_msg: >-
+          dovecot.socket exists but is not masked:
+          {{ ansible_facts.services['dovecot.socket'] | default('missing') }}
+        success_msg: "dovecot.socket is masked or not present on this image"
+
+    - name: Check bootloader config permissions when /boot/grub/grub.cfg exists (rule 1.4.2)
+      ansible.builtin.stat:
+        path: /boot/grub/grub.cfg
+      register: grub_cfg
+
+    - name: Assert grub.cfg is root:root mode 0600 when present
+      ansible.builtin.assert:
+        that:
+          - grub_cfg.stat.exists
+          - grub_cfg.stat.pw_name == 'root'
+          - grub_cfg.stat.gr_name == 'root'
+          - grub_cfg.stat.mode == '0600'
+        fail_msg: "grub.cfg permissions were not hardened"
+        success_msg: "grub.cfg is root:root mode 0600"
+      when: grub_cfg.stat.exists
