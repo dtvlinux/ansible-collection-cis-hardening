@@ -83,68 +83,68 @@ __cis_ubuntu_2404_rules:
   - toggle: cis_disable_afs
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (afs)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_ceph
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (ceph)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_exfat
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (exfat)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_ext4
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (ext4)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_fat
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (fat)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_fscache
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (fscache)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_fuse
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (fuse)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_gfs2
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (gfs2)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_nfs
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (nfs)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_nfsd
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (nfsd)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_smbfs_common
     id: "1.1.1.11"
     v1_id: "1.1.1.10"
-    title: "Ensure unused filesystems kernel modules are not available (smbfs_common)"
-    type: automated
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
     levels: {server: 1, workstation: 1}
   - toggle: cis_check_tmp_partition
     id: "1.1.2.1.1"
@@ -411,7 +411,7 @@ __cis_ubuntu_2404_rules:
     type: automated
     levels: {server: 1, workstation: 1}
   - toggle: cis_set_core_hard_limit
-    id: "1.5.10"
+    id: ""
     v1_id: "1.5.3"
     title: "Ensure core file size is configured"
     type: automated
@@ -491,7 +491,7 @@ __cis_ubuntu_2404_rules:
   - toggle: cis_lock_gdm_screen_lock
     id: "1.7.3"
     v1_id: "1.7.5"
-    title: "Ensure GDM screen lock is configured (locked)"
+    title: "Ensure GDM screen lock is configured"
     type: automated
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_gdm_automount
@@ -503,7 +503,7 @@ __cis_ubuntu_2404_rules:
   - toggle: cis_lock_gdm_automount
     id: "1.7.4"
     v1_id: "1.7.7"
-    title: "Ensure GDM automount is configured (locked)"
+    title: "Ensure GDM automount is configured"
     type: automated
     levels: {server: 1, workstation: 2}
   - toggle: cis_enable_gdm_autorun_never
@@ -515,7 +515,7 @@ __cis_ubuntu_2404_rules:
   - toggle: cis_lock_gdm_autorun_never
     id: "1.7.5"
     v1_id: "1.7.9"
-    title: "Ensure GDM autorun-never is configured (locked)"
+    title: "Ensure GDM autorun-never is configured"
     type: automated
     levels: {server: 1, workstation: 1}
   - toggle: cis_disable_xdmcp

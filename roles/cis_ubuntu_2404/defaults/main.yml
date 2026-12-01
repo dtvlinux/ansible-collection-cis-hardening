@@ -99,27 +99,27 @@ cis_disable_udf: ~
 cis_disable_firewire_core: ~
 # 1.1.1.10 - Ensure usb-storage kernel module is not available
 cis_disable_usb_storage: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (afs)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_afs: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (ceph)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_ceph: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (exfat)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_exfat: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (ext4)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_ext4: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fat)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_fat: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fscache)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_fscache: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fuse)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_fuse: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (gfs2)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_gfs2: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (nfs)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_nfs: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (nfsd)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_nfsd: ~
-# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (smbfs_common)
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available
 cis_disable_smbfs_common: ~
 
 # 1.1.2 Filesystem partitions
@@ -219,7 +219,7 @@ cis_disable_apport: ~
 cis_set_kptr_restrict: ~
 # 1.5.9 - Ensure kernel.randomize_va_space is configured
 cis_enable_aslr: ~
-# 1.5.10 - Ensure core file size is configured
+# v1.0.0 1.5.3, not in v2.0.0 - Ensure core file size is configured
 cis_set_core_hard_limit: ~
 # 1.5.11 - Ensure systemd-coredump ProcessSizeMax is configured
 cis_set_coredump_process_size_max: ~
@@ -249,15 +249,15 @@ cis_configure_gdm_banner: ~
 cis_disable_gdm_user_list: ~
 # 1.7.3 - Ensure GDM screen lock is configured
 cis_configure_gdm_screen_lock: ~
-# 1.7.3 - Ensure GDM screen lock is configured (locked)
+# 1.7.3 - Ensure GDM screen lock is configured
 cis_lock_gdm_screen_lock: ~
 # 1.7.4 - Ensure GDM automount is configured
 cis_disable_gdm_automount: ~
-# 1.7.4 - Ensure GDM automount is configured (locked)
+# 1.7.4 - Ensure GDM automount is configured
 cis_lock_gdm_automount: ~
 # 1.7.5 - Ensure GDM autorun-never is configured
 cis_enable_gdm_autorun_never: ~
-# 1.7.5 - Ensure GDM autorun-never is configured (locked)
+# 1.7.5 - Ensure GDM autorun-never is configured
 cis_lock_gdm_autorun_never: ~
 # 1.7.6 - Ensure XDMCP is not enabled
 cis_disable_xdmcp: ~

@@ -75,17 +75,17 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_disable_udf` | 1.1.1.8 | Ensure udf kernel module is not available | 2 | 2 |
 | `cis_disable_firewire_core` | 1.1.1.9 | Ensure firewire-core kernel module is not available | 1 | 2 |
 | `cis_disable_usb_storage` | 1.1.1.10 | Ensure usb-storage kernel module is not available | 1 | 2 |
-| `cis_disable_afs` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (afs) | 1 | 1 |
-| `cis_disable_ceph` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (ceph) | 1 | 1 |
-| `cis_disable_exfat` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (exfat) | 1 | 1 |
-| `cis_disable_ext4` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (ext4) | 1 | 1 |
-| `cis_disable_fat` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (fat) | 1 | 1 |
-| `cis_disable_fscache` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (fscache) | 1 | 1 |
-| `cis_disable_fuse` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (fuse) | 1 | 1 |
-| `cis_disable_gfs2` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (gfs2) | 1 | 1 |
-| `cis_disable_nfs` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (nfs) | 1 | 1 |
-| `cis_disable_nfsd` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (nfsd) | 1 | 1 |
-| `cis_disable_smbfs_common` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available (smbfs_common) | 1 | 1 |
+| `cis_disable_afs` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_ceph` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_exfat` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_ext4` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_fat` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_fscache` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_fuse` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_gfs2` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_nfs` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_nfsd` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
+| `cis_disable_smbfs_common` | 1.1.1.11 | Ensure unused filesystems kernel modules are not available | 1 | 1 |
 | `cis_check_tmp_partition` | 1.1.2.1.1 | Ensure /tmp is tmpfs or a separate partition | 1 | 1 |
 | `cis_set_tmp_nodev` | 1.1.2.1.2 | Ensure nodev option set on /tmp partition | 1 | 1 |
 | `cis_set_tmp_nosuid` | 1.1.2.1.3 | Ensure nosuid option set on /tmp partition | 1 | 1 |
@@ -130,7 +130,7 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_disable_apport` | 1.5.7 | Ensure Automatic Error Reporting is configured | 1 | 1 |
 | `cis_set_kptr_restrict` | 1.5.8 | Ensure kernel.kptr_restrict is configured | 1 | 1 |
 | `cis_enable_aslr` | 1.5.9 | Ensure kernel.randomize_va_space is configured | 1 | 1 |
-| `cis_set_core_hard_limit` | 1.5.10 | Ensure core file size is configured | 1 | 1 |
+| `cis_set_core_hard_limit` | - | Ensure core file size is configured | 1 | 1 |
 | `cis_set_coredump_process_size_max` | 1.5.11 | Ensure systemd-coredump ProcessSizeMax is configured | 1 | 1 |
 | `cis_set_coredump_storage` | 1.5.12 | Ensure systemd-coredump Storage is configured | 1 | 1 |
 | `cis_configure_motd` | 1.6.1 | Ensure /etc/motd is configured | 1 | 1 |
@@ -143,11 +143,11 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_configure_gdm_banner` | 1.7.1 | Ensure GDM login banner is configured | 1 | 1 |
 | `cis_disable_gdm_user_list` | 1.7.2 | Ensure GDM disable-user-list is configured | 1 | 1 |
 | `cis_configure_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
-| `cis_lock_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured (locked) | 1 | 1 |
+| `cis_lock_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
 | `cis_disable_gdm_automount` | 1.7.4 | Ensure GDM automount is configured | 1 | 2 |
-| `cis_lock_gdm_automount` | 1.7.4 | Ensure GDM automount is configured (locked) | 1 | 2 |
+| `cis_lock_gdm_automount` | 1.7.4 | Ensure GDM automount is configured | 1 | 2 |
 | `cis_enable_gdm_autorun_never` | 1.7.5 | Ensure GDM autorun-never is configured | 1 | 1 |
-| `cis_lock_gdm_autorun_never` | 1.7.5 | Ensure GDM autorun-never is configured (locked) | 1 | 1 |
+| `cis_lock_gdm_autorun_never` | 1.7.5 | Ensure GDM autorun-never is configured | 1 | 1 |
 | `cis_disable_xdmcp` | 1.7.6 | Ensure XDMCP is not enabled | 1 | 1 |
 | `cis_disable_autofs` | 2.1.1 | Ensure autofs services are not in use | 1 | 2 |
 | `cis_configure_mta_local_only` | 2.1.2 | Ensure mail transfer agents are configured for local-only mode | 1 | 1 |

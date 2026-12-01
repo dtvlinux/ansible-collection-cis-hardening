@@ -145,57 +145,57 @@ argument_specs:
       cis_disable_afs:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (afs)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_ceph:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (ceph)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_exfat:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (exfat)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_ext4:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (ext4)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_fat:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (fat)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_fscache:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (fscache)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_fuse:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (fuse)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_gfs2:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (gfs2)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_nfs:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (nfs)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_nfsd:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (nfsd)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_disable_smbfs_common:
         type: bool
         description:
-          - "1.1.1.11 Ensure unused filesystems kernel modules are not available (smbfs_common)."
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
           - Unset follows cis_level and cis_profile.
       cis_check_tmp_partition:
         type: bool
@@ -420,7 +420,7 @@ argument_specs:
       cis_set_core_hard_limit:
         type: bool
         description:
-          - "1.5.10 Ensure core file size is configured."
+          - "v1.0.0 1.5.3 (not in v2.0.0) Ensure core file size is configured."
           - Unset follows cis_level and cis_profile.
       cis_set_coredump_process_size_max:
         type: bool
@@ -485,7 +485,7 @@ argument_specs:
       cis_lock_gdm_screen_lock:
         type: bool
         description:
-          - "1.7.3 Ensure GDM screen lock is configured (locked)."
+          - "1.7.3 Ensure GDM screen lock is configured."
           - Unset follows cis_level and cis_profile.
       cis_disable_gdm_automount:
         type: bool
@@ -495,7 +495,7 @@ argument_specs:
       cis_lock_gdm_automount:
         type: bool
         description:
-          - "1.7.4 Ensure GDM automount is configured (locked)."
+          - "1.7.4 Ensure GDM automount is configured."
           - Unset follows cis_level and cis_profile.
       cis_enable_gdm_autorun_never:
         type: bool
@@ -505,7 +505,7 @@ argument_specs:
       cis_lock_gdm_autorun_never:
         type: bool
         description:
-          - "1.7.5 Ensure GDM autorun-never is configured (locked)."
+          - "1.7.5 Ensure GDM autorun-never is configured."
           - Unset follows cis_level and cis_profile.
       cis_disable_xdmcp:
         type: bool

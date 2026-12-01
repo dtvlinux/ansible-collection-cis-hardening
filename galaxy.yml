@@ -45,3 +45,6 @@ build_ignore:
   - tests/output/**
   - changelogs/.plugin-cache.yaml
   - changelogs/fragments/.gitkeep
+  - "*.pdf"
+  - cis-benchmarks
+  - cis-benchmarks/**
