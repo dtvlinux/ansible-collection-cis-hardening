@@ -48,7 +48,7 @@
       {%- endfor -%}
       {{ ns.out }}
 
-- name: Work out which in-use kernel modules to skip
+- name: Work out whether a fat filesystem is used for the EFI system partition
   ansible.builtin.set_fact:
     __cis_esp_fat_reason: >-
       {%- set ns = namespace(reasons=[], seen=[]) -%}
@@ -69,6 +69,12 @@
       {%- endif -%}
       {%- endfor -%}
       {{ ns.reasons | unique | join(', ') }}
+  vars:
+    __cis_esp_paths: ['/boot/efi', '/efi', '/boot/firmware']
+    __cis_fat_types: ['vfat', 'msdos', 'fat']
+
+- name: Work out which in-use kernel modules to skip
+  ansible.builtin.set_fact:
     __cis_module_skip: >-
       {%- set ns = namespace(out={}) -%}
       {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled -%}
