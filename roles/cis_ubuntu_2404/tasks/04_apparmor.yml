@@ -1,0 +1,56 @@
+---
+- name: Check AppArmor in the bootloader configuration (1.3.1.2)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      grep "^\s*linux" /boot/grub/grub.cfg | grep -q "apparmor=1" && \
+      grep "^\s*linux" /boot/grub/grub.cfg | grep -q "security=apparmor"
+    executable: /bin/bash
+  register: __cis_apparmor_grub_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_enable_apparmor_bootloader'].enabled
+
+- name: Enable AppArmor in the bootloader configuration (1.3.1.2)
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^GRUB_CMDLINE_LINUX="(?![^"]*{{ item }})\s*(.*?)\s*"'
+    replace: 'GRUB_CMDLINE_LINUX="\1{% if "\1" | length > 0 %} {% endif %}{{ item }}"'
+  loop:
+    - apparmor=1
+    - security=apparmor
+  register: __cis_apparmor_grub
+  when:
+    - __cis_rule_state['cis_enable_apparmor_bootloader'].enabled
+    - __cis_apparmor_grub_check.rc | default(0) != 0
+  notify: Update GRUB
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# cis_enforce_apparmor_profiles wins over cis_set_apparmor_profile_mode.
+- name: Set AppArmor profile mode (1.3.1.3)
+  dtvlinux.cis_hardening.apparmor_mode:
+    mode: "{{ 'enforce' if __cis_rule_state['cis_enforce_apparmor_profiles'].enabled else cis_apparmor_profile_mode }}"
+  register: __cis_apparmor_mode
+  when: >-
+    __cis_rule_state['cis_enforce_apparmor_profiles'].enabled
+    or __cis_rule_state['cis_set_apparmor_profile_mode'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record AppArmor results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_apparmor_grub_check }}"
+        what: check grub.cfg
+        toggles: [cis_enable_apparmor_bootloader]
+      - result: "{{ __cis_apparmor_grub }}"
+        what: update GRUB_CMDLINE_LINUX
+        toggles: [cis_enable_apparmor_bootloader]
+      - result: "{{ __cis_apparmor_mode }}"
+        what: set the AppArmor profile mode
+        toggles: [cis_set_apparmor_profile_mode, cis_enforce_apparmor_profiles]

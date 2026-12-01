@@ -1,0 +1,80 @@
+---
+- name: Note that GDM is not installed
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle in __cis_ubuntu_2404_gdm_toggles -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'passed', 'detail': 'gdm3 is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: "'gdm3' not in ansible_facts.packages"
+
+- name: GDM rules
+  when: "'gdm3' in ansible_facts.packages"
+  block:
+    - name: Create the dconf directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /etc/dconf/profile
+        - /etc/dconf/db/gdm.d
+        - /etc/dconf/db/local.d
+        - /etc/dconf/db/local.d/locks
+      register: __cis_gdm_dirs
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set dconf settings (1.7.1 - 1.7.5)
+      ansible.builtin.lineinfile:
+        path: "{{ item.path }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        insertafter: "{{ item.insertafter }}"
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ __cis_ubuntu_2404_gdm_lines }}"
+      loop_control:
+        label: "{{ item.path }}: {{ item.line | truncate(40) }}"
+      register: __cis_gdm_lines
+      when: item.toggles | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+      notify: Dconf update
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Turn off XDMCP (1.7.6)
+      community.general.ini_file:
+        path: "{{ item }}"
+        section: xdmcp
+        option: Enable
+        state: absent
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - /etc/gdm3/custom.conf
+        - /etc/gdm/custom.conf
+        - /etc/gdm3/daemon.conf
+        - /etc/gdm/daemon.conf
+      register: __cis_gdm_xdmcp
+      when: __cis_rule_state['cis_disable_xdmcp'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Record GDM results
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: record.yml
+      vars:
+        __cis_results:
+          - result: "{{ __cis_gdm_lines }}"
+            what: update dconf
+          - result: "{{ __cis_gdm_xdmcp }}"
+            what: remove Enable from [xdmcp]
+            toggles: [cis_disable_xdmcp]

@@ -1,25 +1,9 @@
 ---
-# =============================================================================
-# CIS Ubuntu 24.04 LTS Benchmark Defaults
-# =============================================================================
+# General settings (cis_level, cis_profile, cis_audit_only, reporting) are in
+# the cis_common role defaults. They can be set here in the same way.
 
-# Hardening level:
-#   - 1: Practical security baseline for most production systems.
-#   - 2: High-security environments; may restrict certain functionalities.
-cis_ubuntu_2404_level: 1
-
-# System profile for rule filtering:
-#   - auto:        Detects profile based on presence of GUI/X11.
-#   - server:      Forces ruleset for headless/CLI-only environments.
-#   - workstation: Forces ruleset for systems with graphical interfaces.
-cis_ubuntu_2404_profile: "auto"
-
-# [Boolean] If true, allows the role to perform a reboot when configuration
-# changes require a system restart to take effect.
-cis_ubuntu_2404_reboot: false
-
-# System banner text (motd, issue, issue.net):
-cis_ubuntu_2404_cli_banner_text: |
+# Banner text for /etc/motd, /etc/issue and /etc/issue.net.
+cis_banner_text: |
   #--------------------------------------------------------------#
   #                                                              #
   #               WARNING - AUTHORIZED ACCESS ONLY               #
@@ -34,8 +18,8 @@ cis_ubuntu_2404_cli_banner_text: |
   #                                                              #
   #--------------------------------------------------------------#
 
-# System banner text (GUI) - (41 chars per line max):
-cis_ubuntu_2404_gui_banner_text: |
+# Banner text for the GDM login screen.
+cis_gdm_banner_text: |
   WARNING - AUTHORIZED ACCESS ONLY
 
   This system is intended for authorized
@@ -51,462 +35,28 @@ cis_ubuntu_2404_gui_banner_text: |
   By logging in, you consent to this
   monitoring.
 
-# Dedicated disk partitioning - *** WARNING ***
-# =============================================
-# Partitioning is a critical system architecture task that ensures resource
-# isolation and security compliance. While partitioning is ideally performed
-# during initial OS deployment, this role facilitates post-deployment
-# alignment by utilizing Logical Volume Management (LVM) on a dedicated
-# block device when cis_ubuntu_2404_dedicated_disk_partitions = true.
-# When set to false, only if a partition already exists will this role
-# apply CIS rules.
-#
-# When using the dedicated disk option, data on the existing mount point will
-# be copied into this role's LVM management framework. The declared size is for
-# initial LV creation only. If you have existing partitions outside of this VG
-# that you wish to maintain manually, set rule to false for those partitions.
-#
-# Ensure verified backups are available and execute disk changes during
-# authorized maintenance windows. When a VG, LV, filesystem or fstab entry is
-# created, a ** REBOOT ** will occur. LVM resizing is performed online.
-# ----------------------------------------------------------------------------
-cis_ubuntu_2404_dedicated_disk_partitions: false
-
-# Disk device examples:
-# Azure example where disk as per Portal is set to Lun0
-# cis_ubuntu_2404_dedicated_disk_device: /dev/disk/azure/scsi1/lun0
-
-# QEMU/KVM example where disks XML shows: <address type="pci" domain="0x0000" bus="0x04" slot="0x00" function="0x0"/>
-# cis_ubuntu_2404_dedicated_disk_device: /dev/disk/by-path/virtio-pci-0000:04:00.0
-
-# The name of the LVM volume group on the dedicated disk
-cis_ubuntu_2404_dedicated_disk_vgname: vg_hardening
-
-# Dedicated /tmp filesystem type and size
-cis_ubuntu_2404_dedicated_disk_tmp_type: ext4
-cis_ubuntu_2404_dedicated_disk_tmp_size: 4G
-
-# Dedicated /home filesystem type and size
-cis_ubuntu_2404_dedicated_disk_home_type: ext4
-cis_ubuntu_2404_dedicated_disk_home_size: 2G
-
-# Dedicated /var filesystem type and size
-cis_ubuntu_2404_dedicated_disk_var_type: ext4
-cis_ubuntu_2404_dedicated_disk_var_size: 8G
-
-# Dedicated /var/tmp filesystem type and size
-cis_ubuntu_2404_dedicated_disk_var_tmp_type: ext4
-cis_ubuntu_2404_dedicated_disk_var_tmp_size: 2G
-
-# Dedicated /var/log filesystem type and size
-cis_ubuntu_2404_dedicated_disk_var_log_type: ext4
-cis_ubuntu_2404_dedicated_disk_var_log_size: 4G
-
-# Dedicated /var/log/audit filesystem type and size
-cis_ubuntu_2404_dedicated_disk_var_log_audit_type: ext4
-cis_ubuntu_2404_dedicated_disk_var_log_audit_size: 4G
-
-# Section 1 - Initial Setup
-# -------------------------
-
-## 1.1 - Filesystem
-## ----------------
-
-### 1.1.1 - Configure Filesystem Kernel Modules
-### -------------------------------------------
-
-#### 1.1.1.1 - Ensure cramfs kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_1_enabled: true
-
-#### 1.1.1.2 - Ensure freevxfs kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_2_enabled: true
-
-#### 1.1.1.3 - Ensure hfs kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_3_enabled: true
-
-#### 1.1.1.4 - Ensure hfsplus kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_4_enabled: true
-
-#### 1.1.1.5 - Ensure jffs2 kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_5_enabled: true
-
-#### 1.1.1.6 - Ensure overlayfs kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_6_enabled: false
-
-#### 1.1.1.7 - Ensure squashfs kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_7_enabled: false
-
-#### 1.1.1.8 - Ensure udf kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_8_enabled: false
-
-#### 1.1.1.9 - Ensure usb-storage kernel module is not available
-cis_ubuntu_2404_rule_1_1_1_9_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-#### 1.1.1.10 - Ensure unused filesystems kernel modules are not available
-cis_ubuntu_2404_rule_1_1_1_10_afs_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_ceph_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_exfat_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_ext_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_fat_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_fscache_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_fuse_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_gfs2_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_nfs_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_nfsd_enabled: true
-cis_ubuntu_2404_rule_1_1_1_10_smbfs_common_enabled: true
-
-### 1.1.2 - Configure Filesystem Partitions
-
-#### 1.1.2.1 - Configure /tmp
-
-##### 1.1.2.1.1 - Ensure /tmp is a separate partition
-cis_ubuntu_2404_rule_1_1_2_1_1_enabled: true
-
-##### 1.1.2.1.2 - Ensure nodev option set on /tmp partition
-cis_ubuntu_2404_rule_1_1_2_1_2_enabled: true
-
-##### 1.1.2.1.3 - Ensure nosuid option set on /tmp partition
-cis_ubuntu_2404_rule_1_1_2_1_3_enabled: true
-
-##### 1.1.2.1.4 - Ensure noexec option set on /tmp partition
-cis_ubuntu_2404_rule_1_1_2_1_4_enabled: true
-
-#### 1.1.2.2 - Configure /dev/shm
-
-##### 1.1.2.2.1 - Ensure /dev/shm is a separate partition
-cis_ubuntu_2404_rule_1_1_2_2_1_enabled: true
-
-##### 1.1.2.2.2 - Ensure nodev option set on /dev/shm partition
-cis_ubuntu_2404_rule_1_1_2_2_2_enabled: true
-
-##### 1.1.2.2.3 - Ensure nosuid option set on /dev/shm partition
-cis_ubuntu_2404_rule_1_1_2_2_3_enabled: true
-
-##### 1.1.2.2.4 - Ensure noexec option set on /dev/shm partition
-cis_ubuntu_2404_rule_1_1_2_2_4_enabled: true
-
-#### 1.1.2.3 - Configure /home
-
-##### 1.1.2.3.1 - Ensure /home is a separate partition
-cis_ubuntu_2404_rule_1_1_2_3_1_enabled: "{{ true if cis_ubuntu_2404_dedicated_disk_partitions | bool or cis_ubuntu_2404_level == 2 else false }}"
-
-##### 1.1.2.3.2 - Ensure nodev option set on /home partition
-cis_ubuntu_2404_rule_1_1_2_3_2_enabled: true
-
-##### 1.1.2.3.3 - Ensure nosuid option set on /home partition
-cis_ubuntu_2404_rule_1_1_2_3_3_enabled: true
-
-#### 1.1.2.4 - Configure /var
-
-##### 1.1.2.4.1 - Ensure /var is a separate partition
-cis_ubuntu_2404_rule_1_1_2_4_1_enabled: "{{ true if cis_ubuntu_2404_dedicated_disk_partitions | bool or cis_ubuntu_2404_level == 2 else false }}"
-
-##### 1.1.2.4.2 - Ensure nodev option set on /var partition
-cis_ubuntu_2404_rule_1_1_2_4_2_enabled: true
-
-##### 1.1.2.4.3 - Ensure nosuid option set on /var partition
-cis_ubuntu_2404_rule_1_1_2_4_3_enabled: true
-
-#### 1.1.2.5 - Configure /var/tmp
-
-##### 1.1.2.5.1 - Ensure /var/tmp is a separate partition
-cis_ubuntu_2404_rule_1_1_2_5_1_enabled: "{{ true if cis_ubuntu_2404_dedicated_disk_partitions | bool or cis_ubuntu_2404_level == 2 else false }}"
-
-##### 1.1.2.5.2 - Ensure nodev option set on /var/tmp partition
-cis_ubuntu_2404_rule_1_1_2_5_2_enabled: true
-
-##### 1.1.2.5.3 - Ensure nosuid option set on /var/tmp partition
-cis_ubuntu_2404_rule_1_1_2_5_3_enabled: true
-
-##### 1.1.2.5.4 - Ensure noexec option set on /var/tmp partition
-cis_ubuntu_2404_rule_1_1_2_5_4_enabled: true
-
-#### 1.1.2.6 - Configure /var/log
-
-##### 1.1.2.6.1 - Ensure /var/log is a separate partition
-cis_ubuntu_2404_rule_1_1_2_6_1_enabled: "{{ true if cis_ubuntu_2404_dedicated_disk_partitions | bool or cis_ubuntu_2404_level == 2 else false }}"
-
-##### 1.1.2.6.2 - Ensure nodev option set on /var/log partition
-cis_ubuntu_2404_rule_1_1_2_6_2_enabled: true
-
-##### 1.1.2.6.3 - Ensure nosuid option set on /var/log partition
-cis_ubuntu_2404_rule_1_1_2_6_3_enabled: true
-
-##### 1.1.2.6.4 - Ensure noexec option set on /var/log partition
-cis_ubuntu_2404_rule_1_1_2_6_4_enabled: true
-
-#### 1.1.2.7 - Configure /var/log/audit
-
-##### 1.1.2.7.1 - Ensure /var/log/audit is a separate partition
-cis_ubuntu_2404_rule_1_1_2_7_1_enabled: "{{ true if cis_ubuntu_2404_dedicated_disk_partitions | bool or cis_ubuntu_2404_level == 2 else false }}"
-
-##### 1.1.2.7.2 - Ensure nodev option set on /var/log/audit partition
-cis_ubuntu_2404_rule_1_1_2_7_2_enabled: true
-
-##### 1.1.2.7.3 - Ensure nosuid option set on /var/log/audit partition
-cis_ubuntu_2404_rule_1_1_2_7_3_enabled: true
-
-##### 1.1.2.7.4 - Ensure noexec option set on /var/log/audit partition
-cis_ubuntu_2404_rule_1_1_2_7_4_enabled: true
-
-## 1.2 - Package Management
-## ------------------------
-
-### 1.2.1 - Configure Package Repositories
-### --------------------------------------
-
-#### 1.2.1.1 - Ensure GPG keys are configured (Manual)
-cis_ubuntu_2404_rule_1_2_1_1_enabled: true
-
-#### 1.2.1.2 - Ensure package manager repositories are configured (Manual)
-cis_ubuntu_2404_rule_1_2_1_2_enabled: true
-
-### 1.2.2 - Configure Package Updates
-### ---------------------------------
-
-#### 1.2.2.1 - Ensure updates, patches, and additional security software are installed (Manual)
-cis_ubuntu_2404_rule_1_2_2_1_enabled: true
-
-## 1.3 - Mandatory Access Control
-## ------------------------------
-
-### 1.3.1 - Configure AppArmor
-### --------------------------
-
-#### 1.3.1.1 - Ensure AppArmor is installed
-cis_ubuntu_2404_rule_1_3_1_1_enabled: true
-
-#### 1.3.1.2 - Ensure AppArmor is enabled in the bootloader configuration
-cis_ubuntu_2404_rule_1_3_1_2_enabled: true
-
-#### 1.3.1.3 - Ensure all AppArmor Profiles are in enforce or complain mode
-cis_ubuntu_2404_rule_1_3_1_3_enabled: "{{ true if cis_ubuntu_2404_level == 1 else false }}"
-cis_ubuntu_2404_rule_1_3_1_3_mode: complain
-
-#### 1.3.1.4 - Ensure all AppArmor Profiles are enforcing
-cis_ubuntu_2404_rule_1_3_1_4_enabled: "{{ true if cis_ubuntu_2404_level == 2 else false }}"
-
-## 1.4 - Configure bootloader
-## --------------------------
-
-### Section 1.4.1 - WARNING
-### ----------------------------------------------------------------------------
-### To create the required bootloader passwords hash, run:
-###
-###   grub-mkpasswd-pbkdf2 --iteration-count=600000 --salt=64
-###
-### The result will need storing in a vars file:
-###
-###   cis_ubuntu_2404_rule_1_4_1_password_hash: grub.pbkdf2.sha512.600000.XXX...
-###
-### For added security, use Ansible Vault to store the encrypted hash instead:
-###
-###  ansible-vault encrypt_string 'grub.pbkdf2.sha512.600000.XXX...' --name 'cis_ubuntu_2404_rule_1_4_1_password_hash'
-###
-### The actual password is not needed by this Ansible role, therefore ensure you
-### store this securely, for example, in a password manager. Failure to do so
-### could cause you to be locked out of your system(s) where you may need to boot
-### from a live USB, etc.
-
-### 1.4.1 - Ensure bootloader password is set
-cis_ubuntu_2404_rule_1_4_1_enabled: true
-cis_ubuntu_2404_rule_1_4_1_password_user: root
-cis_ubuntu_2404_rule_1_4_1_password_hash: grub.pbkdf2.sha512.600000.XXX
-cis_ubuntu_2404_rule_1_4_1_password_unrestricted_boot: true
-
-### 1.4.2 - Ensure access to bootloader config is configured
-cis_ubuntu_2404_rule_1_4_2_enabled: true
-
-## 1.5 - Configure Additional Process Hardening
-## --------------------------------------------
-
-### 1.5.1 - Ensure address space layout randomization is enabled
-cis_ubuntu_2404_rule_1_5_1_enabled: true
-
-### 1.5.2 - Ensure ptrace_scope is restricted
-cis_ubuntu_2404_rule_1_5_2_enabled: true
-### Scope values:
-###   1 (restricted ptrace)
-###   2 (admin-only attach)
-###   3 (no attach)
-cis_ubuntu_2404_rule_1_5_2_scope: 1
-
-### 1.5.3 - Ensure core dumps are restricted
-cis_ubuntu_2404_rule_1_5_3_enabled: true
-
-### 1.5.4 - Ensure prelink is not installed
-cis_ubuntu_2404_rule_1_5_4_enabled: true
-
-### 1.5.5 - Ensure Automatic Error Reporting is not enabled
-cis_ubuntu_2404_rule_1_5_5_enabled: true
-
-## 1.6 - Configure Command Line Warning Banners
-## --------------------------------------------
-
-### 1.6.1 - Ensure message of the day is configured properly
-cis_ubuntu_2404_rule_1_6_1_enabled: true
-
-### 1.6.2 - Ensure local login warning banner is configured properly
-cis_ubuntu_2404_rule_1_6_2_enabled: true
-
-### 1.6.3 - Ensure remote login warning banner is configured properly
-cis_ubuntu_2404_rule_1_6_3_enabled: true
-
-### 1.6.4 - Ensure access to /etc/motd is configured
-cis_ubuntu_2404_rule_1_6_4_enabled: true
-
-### 1.6.5 - Ensure access to /etc/issue is configured
-cis_ubuntu_2404_rule_1_6_5_enabled: true
-
-### 1.6.6 - Ensure access to /etc/issue.net is configured
-cis_ubuntu_2404_rule_1_6_6_enabled: true
-
-## 1.7 - Configure GNOME Display Manager
-## --------------------------------------------
-
-### 1.7.1 - Ensure GDM is removed
-cis_ubuntu_2404_rule_1_7_1_enabled: "{{ true if __cis_ubuntu_2404_profile == 'server' and cis_ubuntu_2404_level == 2 else false }}"
-
-### 1.7.2 - Ensure GDM login banner is configured
-cis_ubuntu_2404_rule_1_7_2_enabled: true
-
-### 1.7.3 - Ensure GDM disable-user-list option is enabled
-cis_ubuntu_2404_rule_1_7_3_enabled: true
-
-### 1.7.4 - Ensure GDM screen locks when the user is idle
-cis_ubuntu_2404_rule_1_7_4_enabled: true
-
-### 1.7.5 - Ensure GDM screen locks cannot be overridden
-cis_ubuntu_2404_rule_1_7_5_enabled: true
-
-### 1.7.6 - Ensure GDM automatic mounting of removable media is disabled
-cis_ubuntu_2404_rule_1_7_6_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-### 1.7.7 - Ensure GDM disabling automatic mounting of removable media is not overridden
-cis_ubuntu_2404_rule_1_7_7_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-### 1.7.8 - Ensure GDM autorun-never is enabled
-cis_ubuntu_2404_rule_1_7_8_enabled: true
-
-### 1.7.9 - Ensure GDM autorun-never is not overridden
-cis_ubuntu_2404_rule_1_7_9_enabled: true
-
-### 1.7.10 - Ensure XDMCP is not enabled
-cis_ubuntu_2404_rule_1_7_10_enabled: true
-
-# Section 2 - Services
-# --------------------
-
-## 2.1 - Configure Server Services
-## -------------------------------
-
-### 2.1.1 - Ensure autofs services are not in use
-cis_ubuntu_2404_rule_2_1_1_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-### 2.1.2 - Ensure avahi daemon services are not in use
-cis_ubuntu_2404_rule_2_1_2_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-### 2.1.3 - Ensure dhcp server services are not in use
-cis_ubuntu_2404_rule_2_1_3_enabled: true
-
-### 2.1.4 - Ensure dns server services are not in use
-cis_ubuntu_2404_rule_2_1_4_enabled: true
-
-### 2.1.5 - Ensure dnsmasq services are not in use
-cis_ubuntu_2404_rule_2_1_5_enabled: true
-
-### 2.1.6 - Ensure ftp server services are not in use
-cis_ubuntu_2404_rule_2_1_6_enabled: true
-
-### 2.1.7 - Ensure ldap server services are not in use
-cis_ubuntu_2404_rule_2_1_7_enabled: true
-
-### 2.1.8 - Ensure message access server services are not in use
-cis_ubuntu_2404_rule_2_1_8_enabled: true
-
-### 2.1.9 - Ensure network file system services are not in use
-cis_ubuntu_2404_rule_2_1_9_enabled: true
-
-### 2.1.10 - Ensure nis server services are not in use
-cis_ubuntu_2404_rule_2_1_10_enabled: true
-
-### 2.1.11 - Ensure print server services are not in use
-cis_ubuntu_2404_rule_2_1_11_enabled: "{{
-    true if (__cis_ubuntu_2404_profile == 'server') or (__cis_ubuntu_2404_profile == 'workstation' and cis_ubuntu_2404_level == 2) else false
-  }}"
-
-### 2.1.12 - Ensure rpcbind services are not in use
-cis_ubuntu_2404_rule_2_1_12_enabled: true
-
-### 2.1.13 - Ensure rsync services are not in use
-cis_ubuntu_2404_rule_2_1_13_enabled: true
-
-### 2.1.14 - Ensure samba file server services are not in use
-cis_ubuntu_2404_rule_2_1_14_enabled: true
-
-### 2.1.15 - Ensure snmp services are not in use
-cis_ubuntu_2404_rule_2_1_15_enabled: true
-
-### 2.1.16 - Ensure tftp server services are not in use
-cis_ubuntu_2404_rule_2_1_16_enabled: true
-
-### 2.1.17 - Ensure web proxy server services are not in use
-cis_ubuntu_2404_rule_2_1_17_enabled: true
-
-### 2.1.18 - Ensure web server services are not in use
-cis_ubuntu_2404_rule_2_1_18_enabled: true
-
-### 2.1.19 - Ensure xinetd services are not in use
-cis_ubuntu_2404_rule_2_1_19_enabled: true
-
-### 2.1.20 - Ensure X window server services are not in use
-cis_ubuntu_2404_rule_2_1_20_enabled: "{{ true if __cis_ubuntu_2404_profile == 'server' and cis_ubuntu_2404_level == 2 else false }}"
-
-### 2.1.21 - Ensure mail transfer agent is configured for local-only mode
-cis_ubuntu_2404_rule_2_1_21_enabled: true
-
-### 2.1.22 - Ensure only approved services are listening on a network interface
-cis_ubuntu_2404_rule_2_1_22_enabled: true
-
-## 2.2 - Configure Client Services
-## -------------------------------
-
-### 2.2.1 - Ensure NIS Client is not installed
-cis_ubuntu_2404_rule_2_2_1_enabled: true
-
-### 2.2.2 - Ensure rsh client is not installed
-cis_ubuntu_2404_rule_2_2_2_enabled: true
-
-### 2.2.3 - Ensure talk client is not installed
-cis_ubuntu_2404_rule_2_2_3_enabled: true
-
-### 2.2.4 - Ensure telnet client is not installed
-cis_ubuntu_2404_rule_2_2_4_enabled: true
-
-### 2.2.5 - Ensure ldap client is not installed
-cis_ubuntu_2404_rule_2_2_5_enabled: true
-
-### 2.2.6 - Ensure ftp client is not installed
-cis_ubuntu_2404_rule_2_2_6_enabled: true
-
-## 2.3 - Configure Time Synchronization
-## ------------------------------------
-
-## chrony/systemd-timesyncd
-cis_ubuntu_2404_ntp_daemon: systemd-timesyncd
-
-## options used for chrony only
-cis_ubuntu_2404_ntp_pools:
+# AppArmor profile mode for cis_set_apparmor_profile_mode: complain or
+# enforce. cis_enforce_apparmor_profiles always uses enforce.
+cis_apparmor_profile_mode: complain
+
+# GRUB superuser and password hash for cis_set_grub_password. Make the hash
+# with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
+# manual and GRUB is not changed.
+cis_grub_password_user: root
+cis_grub_password_hash: ""
+
+# Let the default boot entries start without the password. Only the GRUB
+# editor and command line need it.
+cis_grub_unrestricted_boot: true
+
+# kernel.yama.ptrace_scope value for cis_restrict_ptrace: 1, 2 or 3.
+cis_ptrace_scope: 1
+
+# Time daemon: systemd-timesyncd or chrony. The other one is removed.
+cis_ntp_daemon: systemd-timesyncd
+
+# Time sources. options are only used by chrony.
+cis_ntp_pools:
   - name: ntp.ubuntu.com
     options: iburst maxsources 4
   - name: 0.ubuntu.pool.ntp.org
@@ -518,34 +68,272 @@ cis_ubuntu_2404_ntp_pools:
   - name: 3.ubuntu.pool.ntp.org
     options: iburst maxsources 2
 
-## options used for chrony only
-cis_ubuntu_2404_ntp_servers:
+cis_ntp_servers:
   - name: time.google.com
     options: iburst
 
-### 2.3.1 Ensure time synchronization is in use
-### -------------------------------------------
+# Rule toggles. One per rule, named after what the rule does.
+#   unset (~)  follows cis_level and cis_profile
+#   true       always applied
+#   false      never applied
+# The comment above each toggle is the CIS v2.0.0 ID and title.
 
-#### 2.3.1.1 - Ensure a single time synchronization daemon is in use
-cis_ubuntu_2404_rule_2_3_1_1_enabled: true
+# 1.1.1 Filesystem kernel modules
+# 1.1.1.1 - Ensure cramfs kernel module is not available
+cis_disable_cramfs: ~
+# 1.1.1.2 - Ensure freevxfs kernel module is not available
+cis_disable_freevxfs: ~
+# 1.1.1.3 - Ensure hfs kernel module is not available
+cis_disable_hfs: ~
+# 1.1.1.4 - Ensure hfsplus kernel module is not available
+cis_disable_hfsplus: ~
+# 1.1.1.5 - Ensure jffs2 kernel module is not available
+cis_disable_jffs2: ~
+# 1.1.1.6 - Ensure overlay kernel module is not available
+cis_disable_overlay: ~
+# 1.1.1.7 - Ensure squashfs kernel module is not available
+cis_disable_squashfs: ~
+# 1.1.1.8 - Ensure udf kernel module is not available
+cis_disable_udf: ~
+# 1.1.1.9 - Ensure firewire-core kernel module is not available
+cis_disable_firewire_core: ~
+# 1.1.1.10 - Ensure usb-storage kernel module is not available
+cis_disable_usb_storage: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (afs)
+cis_disable_afs: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (ceph)
+cis_disable_ceph: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (exfat)
+cis_disable_exfat: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (ext4)
+cis_disable_ext4: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fat)
+cis_disable_fat: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fscache)
+cis_disable_fscache: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (fuse)
+cis_disable_fuse: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (gfs2)
+cis_disable_gfs2: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (nfs)
+cis_disable_nfs: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (nfsd)
+cis_disable_nfsd: ~
+# 1.1.1.11 - Ensure unused filesystems kernel modules are not available (smbfs_common)
+cis_disable_smbfs_common: ~
 
-### 2.3.2 Configure systemd-timesyncd
-### ---------------------------------
+# 1.1.2 Filesystem partitions
+# 1.1.2.1.1 - Ensure /tmp is tmpfs or a separate partition
+cis_check_tmp_partition: ~
+# 1.1.2.1.2 - Ensure nodev option set on /tmp partition
+cis_set_tmp_nodev: ~
+# 1.1.2.1.3 - Ensure nosuid option set on /tmp partition
+cis_set_tmp_nosuid: ~
+# 1.1.2.1.4 - Ensure noexec option set on /tmp partition
+cis_set_tmp_noexec: ~
+# 1.1.2.2.1 - Ensure /dev/shm is tmpfs or a separate partition
+cis_check_dev_shm_partition: ~
+# 1.1.2.2.2 - Ensure nodev option set on /dev/shm partition
+cis_set_dev_shm_nodev: ~
+# 1.1.2.2.3 - Ensure nosuid option set on /dev/shm partition
+cis_set_dev_shm_nosuid: ~
+# 1.1.2.2.4 - Ensure noexec option set on /dev/shm partition
+cis_set_dev_shm_noexec: ~
+# 1.1.2.3.1 - Ensure separate partition exists for /home
+cis_check_home_partition: ~
+# 1.1.2.3.2 - Ensure nodev option set on /home partition
+cis_set_home_nodev: ~
+# 1.1.2.3.3 - Ensure nosuid option set on /home partition
+cis_set_home_nosuid: ~
+# 1.1.2.4.1 - Ensure separate partition exists for /var
+cis_check_var_partition: ~
+# 1.1.2.4.2 - Ensure nodev option set on /var partition
+cis_set_var_nodev: ~
+# 1.1.2.4.3 - Ensure nosuid option set on /var partition
+cis_set_var_nosuid: ~
+# 1.1.2.5.1 - Ensure separate partition exists for /var/tmp
+cis_check_var_tmp_partition: ~
+# 1.1.2.5.2 - Ensure nodev option set on /var/tmp partition
+cis_set_var_tmp_nodev: ~
+# 1.1.2.5.3 - Ensure nosuid option set on /var/tmp partition
+cis_set_var_tmp_nosuid: ~
+# 1.1.2.5.4 - Ensure noexec option set on /var/tmp partition
+cis_set_var_tmp_noexec: ~
+# 1.1.2.6.1 - Ensure separate partition exists for /var/log
+cis_check_var_log_partition: ~
+# 1.1.2.6.2 - Ensure nodev option set on /var/log partition
+cis_set_var_log_nodev: ~
+# 1.1.2.6.3 - Ensure nosuid option set on /var/log partition
+cis_set_var_log_nosuid: ~
+# 1.1.2.6.4 - Ensure noexec option set on /var/log partition
+cis_set_var_log_noexec: ~
+# 1.1.2.7.1 - Ensure separate partition exists for /var/log/audit
+cis_check_var_log_audit_partition: ~
+# 1.1.2.7.2 - Ensure nodev option set on /var/log/audit partition
+cis_set_var_log_audit_nodev: ~
+# 1.1.2.7.3 - Ensure nosuid option set on /var/log/audit partition
+cis_set_var_log_audit_nosuid: ~
+# 1.1.2.7.4 - Ensure noexec option set on /var/log/audit partition
+cis_set_var_log_audit_noexec: ~
 
-#### 2.3.2.1 Ensure systemd-timesyncd configured with authorized timeserver
-cis_ubuntu_2404_rule_2_3_2_1_enabled: "{{ true if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else false }}"
+# 1.2 Package management
+# v1.0.0 1.2.1.1, not in v2.0.0 - Ensure GPG keys are configured
+cis_check_gpg_keys: ~
+# v1.0.0 1.2.1.2, not in v2.0.0 - Ensure package manager repositories are configured
+cis_check_apt_repositories: ~
+# 1.2.2.1 - Ensure updates, patches, and additional security software are installed
+cis_check_package_updates: ~
 
-#### 2.3.2.2 Ensure systemd-timesyncd is enabled and running
-cis_ubuntu_2404_rule_2_3_2_2_enabled: "{{ true if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else false }}"
+# 1.3 AppArmor
+# 1.3.1.1 - Ensure apparmor packages are installed
+cis_install_apparmor: ~
+# 1.3.1.2 - Ensure AppArmor is enabled
+cis_enable_apparmor_bootloader: ~
+# v1.0.0 1.3.1.3, not in v2.0.0 - Ensure all AppArmor Profiles are in enforce or complain mode
+cis_set_apparmor_profile_mode: ~
+# 1.3.1.3 - Ensure all AppArmor Profiles are enforcing
+cis_enforce_apparmor_profiles: ~
 
-### 2.3.3 Configure chrony
-### ---------------------------------
+# 1.4 Bootloader
+# 1.4.1 - Ensure bootloader password is set
+cis_set_grub_password: ~
+# 1.4.2 - Ensure access to bootloader config is configured
+cis_set_grub_cfg_permissions: ~
 
-#### 2.3.3.1 Ensure chrony is configured with authorized timeserver
-cis_ubuntu_2404_rule_2_3_3_1_enabled: "{{ true if cis_ubuntu_2404_ntp_daemon == 'chrony' else false }}"
+# 1.5 Additional process hardening
+# 1.5.1 - Ensure fs.protected_hardlinks is configured
+cis_set_protected_hardlinks: ~
+# 1.5.2 - Ensure fs.protected_symlinks is configured
+cis_set_protected_symlinks: ~
+# 1.5.3 - Ensure kernel.yama.ptrace_scope is configured
+cis_restrict_ptrace: ~
+# 1.5.4 - Ensure fs.suid_dumpable is configured
+cis_set_suid_dumpable: ~
+# 1.5.5 - Ensure kernel.dmesg_restrict is configured
+cis_set_dmesg_restrict: ~
+# 1.5.6 - Ensure prelink is not installed
+cis_remove_prelink: ~
+# 1.5.7 - Ensure Automatic Error Reporting is configured
+cis_disable_apport: ~
+# 1.5.8 - Ensure kernel.kptr_restrict is configured
+cis_set_kptr_restrict: ~
+# 1.5.9 - Ensure kernel.randomize_va_space is configured
+cis_enable_aslr: ~
+# 1.5.10 - Ensure core file size is configured
+cis_set_core_hard_limit: ~
+# 1.5.11 - Ensure systemd-coredump ProcessSizeMax is configured
+cis_set_coredump_process_size_max: ~
+# 1.5.12 - Ensure systemd-coredump Storage is configured
+cis_set_coredump_storage: ~
 
-#### 2.3.3.2 Ensure chrony is running as user _chrony
-cis_ubuntu_2404_rule_2_3_3_2_enabled: "{{ true if cis_ubuntu_2404_ntp_daemon == 'chrony' else false }}"
+# 1.6 Command line warning banners
+# 1.6.1 - Ensure /etc/motd is configured
+cis_configure_motd: ~
+# 1.6.2 - Ensure /etc/issue is configured
+cis_configure_issue: ~
+# 1.6.3 - Ensure /etc/issue.net is configured
+cis_configure_issue_net: ~
+# 1.6.6 - Ensure access to /etc/motd is configured
+cis_set_motd_permissions: ~
+# 1.6.7 - Ensure access to /etc/issue is configured
+cis_set_issue_permissions: ~
+# 1.6.8 - Ensure access to /etc/issue.net is configured
+cis_set_issue_net_permissions: ~
 
-#### 2.3.3.3 Ensure chrony is enabled and running
-cis_ubuntu_2404_rule_2_3_3_3_enabled: "{{ true if cis_ubuntu_2404_ntp_daemon == 'chrony' else false }}"
+# 1.7 GNOME Display Manager
+# v1.0.0 1.7.1, not in v2.0.0 - Ensure GDM is removed
+cis_remove_gdm: ~
+# 1.7.1 - Ensure GDM login banner is configured
+cis_configure_gdm_banner: ~
+# 1.7.2 - Ensure GDM disable-user-list is configured
+cis_disable_gdm_user_list: ~
+# 1.7.3 - Ensure GDM screen lock is configured
+cis_configure_gdm_screen_lock: ~
+# 1.7.3 - Ensure GDM screen lock is configured (locked)
+cis_lock_gdm_screen_lock: ~
+# 1.7.4 - Ensure GDM automount is configured
+cis_disable_gdm_automount: ~
+# 1.7.4 - Ensure GDM automount is configured (locked)
+cis_lock_gdm_automount: ~
+# 1.7.5 - Ensure GDM autorun-never is configured
+cis_enable_gdm_autorun_never: ~
+# 1.7.5 - Ensure GDM autorun-never is configured (locked)
+cis_lock_gdm_autorun_never: ~
+# 1.7.6 - Ensure XDMCP is not enabled
+cis_disable_xdmcp: ~
+
+# 2.1 Server services
+# 2.1.1 - Ensure autofs services are not in use
+cis_disable_autofs: ~
+# 2.1.2 - Ensure mail transfer agents are configured for local-only mode
+cis_configure_mta_local_only: ~
+# 2.1.3 - Ensure avahi daemon services are not in use
+cis_disable_avahi: ~
+# 2.1.4 - Ensure only approved services are listening on a network interface
+cis_check_listening_services: ~
+# 2.1.5 - Ensure dhcp server services are not in use
+cis_disable_dhcp_server: ~
+# 2.1.6 - Ensure web server services are not in use
+cis_disable_web_server: ~
+# 2.1.7 - Ensure dns server services are not in use
+cis_disable_dns_server: ~
+# 2.1.8 - Ensure ftp server services are not in use
+cis_disable_ftp_server: ~
+# 2.1.9 - Ensure dnsmasq services are not in use
+cis_disable_dnsmasq: ~
+# 2.1.10 - Ensure ldap server services are not in use
+cis_disable_ldap_server: ~
+# 2.1.11 - Ensure message access server services are not in use
+cis_disable_mail_access_server: ~
+# 2.1.12 - Ensure network file system services are not in use
+cis_disable_nfs_server: ~
+# 2.1.13 - Ensure nis server services are not in use
+cis_disable_nis_server: ~
+# 2.1.14 - Ensure print server services are not in use
+cis_disable_print_server: ~
+# 2.1.15 - Ensure rpcbind services are not in use
+cis_disable_rpcbind: ~
+# 2.1.16 - Ensure rsync services are not in use
+cis_disable_rsync: ~
+# 2.1.17 - Ensure samba file server services are not in use
+cis_disable_samba: ~
+# 2.1.18 - Ensure snmp services are not in use
+cis_disable_snmp: ~
+# 2.1.19 - Ensure telnet server services are not in use
+cis_disable_telnet_server: ~
+# 2.1.20 - Ensure tftp server services are not in use
+cis_disable_tftp_server: ~
+# 2.1.21 - Ensure web proxy server services are not in use
+cis_disable_web_proxy: ~
+# 2.1.22 - Ensure xinetd services are not in use
+cis_disable_xinetd: ~
+# 2.1.23 - Ensure X window server services are not in use
+cis_remove_xserver: ~
+
+# 2.2 Client services
+# 2.2.1 - Ensure nis client is not installed
+cis_remove_nis_client: ~
+# 2.2.2 - Ensure rsh client is not installed
+cis_remove_rsh_client: ~
+# 2.2.3 - Ensure talk client is not installed
+cis_remove_talk_client: ~
+# 2.2.4 - Ensure telnet client is not installed
+cis_remove_telnet_client: ~
+# 2.2.5 - Ensure ldap client is not installed
+cis_remove_ldap_client: ~
+# 2.2.6 - Ensure ftp client is not installed
+cis_remove_ftp_client: ~
+
+# 2.3 Time synchronization
+# 2.3.1.1 - Ensure a single time synchronization daemon is in use
+cis_use_single_time_daemon: ~
+# 2.3.2.1 - Ensure systemd-timesyncd configured with authorized timeserver
+cis_configure_timesyncd: ~
+# 2.3.2.2 - Ensure systemd-timesyncd is enabled and running
+cis_enable_timesyncd: ~
+# 2.3.3.1 - Ensure chrony is configured
+cis_configure_chrony: ~
+# 2.3.3.2 - Ensure chrony is running as user _chrony
+cis_run_chrony_as_chrony_user: ~
+# 2.3.3.3 - Ensure chrony is enabled and running
+cis_enable_chrony: ~

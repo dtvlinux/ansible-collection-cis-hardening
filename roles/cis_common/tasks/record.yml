@@ -1,0 +1,56 @@
+---
+# Turn task results into report rows.
+#
+# __cis_results is a list of entries:
+#   result:  the registered task result (a loop result is fine)
+#   what:    short text for the report, for example "update /etc/motd"
+#   toggles: optional list of toggles the task belongs to. Without it the
+#            toggle comes from the loop item (item.toggle or item.toggles).
+#
+# Status per row: skipped task = skipped, failed task = failed, changed task =
+# changed (failed in audit mode, as the host is not compliant), else passed.
+# Rows are only kept for rules that are on.
+- name: Record rule results
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(rows=__cis_rows) -%}
+      {%- for entry in __cis_results -%}
+      {%- set res = entry.result | default({'skipped': true}, true) -%}
+      {%- for r in (res.results if res.results is defined else [res]) -%}
+      {%- set it = r.item | default({}) -%}
+      {%- if it is sequence and it is not string and it is not mapping -%}
+      {%- set it = it[0] -%}
+      {%- endif -%}
+      {%- if entry.toggles is defined -%}
+      {%- set toggles = entry.toggles -%}
+      {%- elif it is mapping and it.toggles is defined -%}
+      {%- set toggles = it.toggles -%}
+      {%- elif it is mapping and it.toggle is defined -%}
+      {%- set toggles = [it.toggle] -%}
+      {%- else -%}
+      {%- set toggles = [] -%}
+      {%- endif -%}
+      {%- set label = r._ansible_item_label | default('') | string -%}
+      {%- set what = entry.what ~ ((' (' ~ label ~ ')') if label | length > 0 else '') -%}
+      {%- if r.skipped | default(false) -%}
+      {%- set status = 'skipped' -%}
+      {%- set detail = '' -%}
+      {%- elif r.failed | default(false) -%}
+      {%- set status = 'failed' -%}
+      {%- set detail = what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300)) -%}
+      {%- elif r.changed | default(false) and __cis_audit -%}
+      {%- set status = 'failed' -%}
+      {%- set detail = 'not compliant, would ' ~ what -%}
+      {%- elif r.changed | default(false) -%}
+      {%- set status = 'changed' -%}
+      {%- set detail = what -%}
+      {%- else -%}
+      {%- set status = 'passed' -%}
+      {%- set detail = '' -%}
+      {%- endif -%}
+      {%- for toggle in toggles if __cis_rule_state[toggle].enabled | default(false) -%}
+      {%- set ns.rows = ns.rows + [{'toggle': toggle, 'status': status, 'detail': detail}] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.rows }}

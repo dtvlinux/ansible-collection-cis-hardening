@@ -1,0 +1,27 @@
+---
+# Set systemd units. Needs __cis_services, a list of:
+#   toggle, units (list), state, enabled, masked
+# A unit that does not exist is fine, there is nothing to turn off.
+- name: Set systemd units
+  ansible.builtin.systemd_service:
+    name: "{{ item.1 }}"
+    state: "{{ item.0.state }}"
+    enabled: "{{ item.0.enabled }}"
+    masked: "{{ item.0.masked }}"
+  loop: "{{ __cis_services | subelements('units') }}"
+  loop_control:
+    label: "{{ item.1 }}"
+  when: __cis_rule_state[item.0.toggle].enabled
+  register: __cis_svc_results
+  failed_when:
+    - __cis_svc_results is failed
+    - "'Could not find the requested service' not in __cis_svc_results.msg | default('')"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record service results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_svc_results }}"
+        what: change the unit

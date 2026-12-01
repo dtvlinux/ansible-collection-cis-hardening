@@ -1,0 +1,34 @@
+---
+# Hardening level: 1 or 2. Level 2 includes level 1.
+cis_level: 1
+
+# Profile: auto, server or workstation. auto picks workstation when a desktop
+# package is installed (see the OS role), otherwise server.
+cis_profile: auto
+
+# Report only. Nothing on the host is changed. Running with --check does the
+# same.
+cis_audit_only: false
+
+# Carry on with the other rules when one fails. The failure is in the report.
+cis_continue_on_error: true
+
+# Fail the play at the end of the run when a rule failed. Enforce runs only.
+cis_fail_on_error: true
+
+# Fail the play at the end of an audit run when a rule is not compliant.
+cis_audit_fail_on_noncompliance: false
+
+# Skip a rule when something on the host still uses it, for example squashfs
+# while snapd is installed. When false the rule is applied and the report
+# shows a warning.
+cis_skip_rules_in_use: false
+
+# Directory on the controller for the report files, one set per host.
+# Empty means no files, the report is only shown in the play output.
+cis_report_dir: ""
+
+# Report file formats written to cis_report_dir: json and/or csv.
+cis_report_formats:
+  - json
+  - csv

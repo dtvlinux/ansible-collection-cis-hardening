@@ -1,506 +1,1248 @@
 ---
-__cis_ubuntu_2404_profile: >-
-  {%- if cis_ubuntu_2404_profile != "auto" -%}
-    {{ cis_ubuntu_2404_profile }}
-  {%- elif ansible_facts.packages is defined and
-           ('ubuntu-desktop' in ansible_facts.packages or
-            'gdm3' in ansible_facts.packages or
-            'ubuntu-session' in ansible_facts.packages) -%}
-    workstation
-  {%- else -%}
-    server
-  {%- endif -%}
+# Rule data for CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0.
+# toggle is the stable key and the user variable. id and title are CIS
+# metadata; id is empty for v1.0.0 rules that v2.0.0 dropped. v1_id is the
+# v1.0.0 ID, kept for migration.
 
-__cis_ubuntu_2404_ntp_addrs: "{{ (cis_ubuntu_2404_ntp_pools + cis_ubuntu_2404_ntp_servers) | map(attribute='name') | join(' ') }}"
+__cis_ubuntu_2404_os:
+  name: CIS Ubuntu 24.04
+  distribution: Ubuntu
+  release: noble
+  benchmark: CIS Ubuntu Linux 24.04 LTS Benchmark
+  benchmark_version: v2.0.0
+  legacy_prefix: cis_ubuntu_2404_
+  desktop_packages:
+    - ubuntu-desktop
+    - gdm3
+    - ubuntu-session
 
-cis_ubuntu_2404_kernel_modules:
-  - name: cramfs
-    rule: "1_1_1_1"
-  - name: freevxfs
-    rule: "1_1_1_2"
-  - name: hfs
-    rule: "1_1_1_3"
-  - name: hfsplus
-    rule: "1_1_1_4"
-  - name: jffs2
-    rule: "1_1_1_5"
-  - name: overlay
-    rule: "1_1_1_6"
-  - name: squashfs
-    rule: "1_1_1_7"
-  - name: udf
-    rule: "1_1_1_8"
-  - name: usb-storage
-    rule: "1_1_1_9"
-  - name: afs
-    rule: 1_1_1_10_afs
-  - name: ceph
-    rule: 1_1_1_10_ceph
-  - name: exfat
-    rule: 1_1_1_10_exfat
-  - name: ext4
-    rule: 1_1_1_10_ext
-  - name: fat
-    rule: 1_1_1_10_fat
-  - name: fscache
-    rule: 1_1_1_10_fscache
-  - name: fuse
-    rule: 1_1_1_10_fuse
-  - name: gfs2
-    rule: 1_1_1_10_gfs2
-  - name: nfs
-    rule: 1_1_1_10_nfs
-  - name: nfsd
-    rule: 1_1_1_10_nfsd
-  - name: smbfs_common
-    rule: 1_1_1_10_smbfs_common
+__cis_ubuntu_2404_modprobe_file: /etc/modprobe.d/cis_hardening.conf
+__cis_ubuntu_2404_sysctl_file: /etc/sysctl.d/99-cis_hardening.conf
 
-cis_ubuntu_2404_disk_partitions:
+__cis_ubuntu_2404_rules:
+  - toggle: cis_disable_cramfs
+    id: "1.1.1.1"
+    v1_id: "1.1.1.1"
+    title: "Ensure cramfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_freevxfs
+    id: "1.1.1.2"
+    v1_id: "1.1.1.2"
+    title: "Ensure freevxfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_hfs
+    id: "1.1.1.3"
+    v1_id: "1.1.1.3"
+    title: "Ensure hfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_hfsplus
+    id: "1.1.1.4"
+    v1_id: "1.1.1.4"
+    title: "Ensure hfsplus kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_jffs2
+    id: "1.1.1.5"
+    v1_id: "1.1.1.5"
+    title: "Ensure jffs2 kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_overlay
+    id: "1.1.1.6"
+    v1_id: "1.1.1.6"
+    title: "Ensure overlay kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_squashfs
+    id: "1.1.1.7"
+    v1_id: "1.1.1.7"
+    title: "Ensure squashfs kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_udf
+    id: "1.1.1.8"
+    v1_id: "1.1.1.8"
+    title: "Ensure udf kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_firewire_core
+    id: "1.1.1.9"
+    v1_id: ""
+    title: "Ensure firewire-core kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_usb_storage
+    id: "1.1.1.10"
+    v1_id: "1.1.1.9"
+    title: "Ensure usb-storage kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_afs
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (afs)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ceph
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (ceph)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_exfat
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (exfat)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ext4
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (ext4)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fat
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (fat)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fscache
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (fscache)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fuse
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (fuse)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gfs2
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (gfs2)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfs
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (nfs)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfsd
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (nfsd)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_smbfs_common
+    id: "1.1.1.11"
+    v1_id: "1.1.1.10"
+    title: "Ensure unused filesystems kernel modules are not available (smbfs_common)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_tmp_partition
+    id: "1.1.2.1.1"
+    v1_id: "1.1.2.1.1"
+    title: "Ensure /tmp is tmpfs or a separate partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_nodev
+    id: "1.1.2.1.2"
+    v1_id: "1.1.2.1.2"
+    title: "Ensure nodev option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_nosuid
+    id: "1.1.2.1.3"
+    v1_id: "1.1.2.1.3"
+    title: "Ensure nosuid option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_noexec
+    id: "1.1.2.1.4"
+    v1_id: "1.1.2.1.4"
+    title: "Ensure noexec option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_dev_shm_partition
+    id: "1.1.2.2.1"
+    v1_id: "1.1.2.2.1"
+    title: "Ensure /dev/shm is tmpfs or a separate partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_nodev
+    id: "1.1.2.2.2"
+    v1_id: "1.1.2.2.2"
+    title: "Ensure nodev option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_nosuid
+    id: "1.1.2.2.3"
+    v1_id: "1.1.2.2.3"
+    title: "Ensure nosuid option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_noexec
+    id: "1.1.2.2.4"
+    v1_id: "1.1.2.2.4"
+    title: "Ensure noexec option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_home_partition
+    id: "1.1.2.3.1"
+    v1_id: "1.1.2.3.1"
+    title: "Ensure separate partition exists for /home"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_home_nodev
+    id: "1.1.2.3.2"
+    v1_id: "1.1.2.3.2"
+    title: "Ensure nodev option set on /home partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_home_nosuid
+    id: "1.1.2.3.3"
+    v1_id: "1.1.2.3.3"
+    title: "Ensure nosuid option set on /home partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_partition
+    id: "1.1.2.4.1"
+    v1_id: "1.1.2.4.1"
+    title: "Ensure separate partition exists for /var"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_nodev
+    id: "1.1.2.4.2"
+    v1_id: "1.1.2.4.2"
+    title: "Ensure nodev option set on /var partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_nosuid
+    id: "1.1.2.4.3"
+    v1_id: "1.1.2.4.3"
+    title: "Ensure nosuid option set on /var partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_tmp_partition
+    id: "1.1.2.5.1"
+    v1_id: "1.1.2.5.1"
+    title: "Ensure separate partition exists for /var/tmp"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_tmp_nodev
+    id: "1.1.2.5.2"
+    v1_id: "1.1.2.5.2"
+    title: "Ensure nodev option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_tmp_nosuid
+    id: "1.1.2.5.3"
+    v1_id: "1.1.2.5.3"
+    title: "Ensure nosuid option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_tmp_noexec
+    id: "1.1.2.5.4"
+    v1_id: "1.1.2.5.4"
+    title: "Ensure noexec option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_log_partition
+    id: "1.1.2.6.1"
+    v1_id: "1.1.2.6.1"
+    title: "Ensure separate partition exists for /var/log"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_log_nodev
+    id: "1.1.2.6.2"
+    v1_id: "1.1.2.6.2"
+    title: "Ensure nodev option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_nosuid
+    id: "1.1.2.6.3"
+    v1_id: "1.1.2.6.3"
+    title: "Ensure nosuid option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_noexec
+    id: "1.1.2.6.4"
+    v1_id: "1.1.2.6.4"
+    title: "Ensure noexec option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_log_audit_partition
+    id: "1.1.2.7.1"
+    v1_id: "1.1.2.7.1"
+    title: "Ensure separate partition exists for /var/log/audit"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_log_audit_nodev
+    id: "1.1.2.7.2"
+    v1_id: "1.1.2.7.2"
+    title: "Ensure nodev option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_audit_nosuid
+    id: "1.1.2.7.3"
+    v1_id: "1.1.2.7.3"
+    title: "Ensure nosuid option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_audit_noexec
+    id: "1.1.2.7.4"
+    v1_id: "1.1.2.7.4"
+    title: "Ensure noexec option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_gpg_keys
+    id: ""
+    v1_id: "1.2.1.1"
+    title: "Ensure GPG keys are configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_apt_repositories
+    id: ""
+    v1_id: "1.2.1.2"
+    title: "Ensure package manager repositories are configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_package_updates
+    id: "1.2.2.1"
+    v1_id: "1.2.2.1"
+    title: "Ensure updates, patches, and additional security software are installed"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_apparmor
+    id: "1.3.1.1"
+    v1_id: "1.3.1.1"
+    title: "Ensure apparmor packages are installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_apparmor_bootloader
+    id: "1.3.1.2"
+    v1_id: "1.3.1.2"
+    title: "Ensure AppArmor is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apparmor_profile_mode
+    id: ""
+    v1_id: "1.3.1.3"
+    title: "Ensure all AppArmor Profiles are in enforce or complain mode"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enforce_apparmor_profiles
+    id: "1.3.1.3"
+    v1_id: "1.3.1.4"
+    title: "Ensure all AppArmor Profiles are enforcing"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_grub_password
+    id: "1.4.1"
+    v1_id: "1.4.1"
+    title: "Ensure bootloader password is set"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_grub_cfg_permissions
+    id: "1.4.2"
+    v1_id: "1.4.2"
+    title: "Ensure access to bootloader config is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_protected_hardlinks
+    id: "1.5.1"
+    v1_id: ""
+    title: "Ensure fs.protected_hardlinks is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_protected_symlinks
+    id: "1.5.2"
+    v1_id: ""
+    title: "Ensure fs.protected_symlinks is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_restrict_ptrace
+    id: "1.5.3"
+    v1_id: "1.5.2"
+    title: "Ensure kernel.yama.ptrace_scope is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_suid_dumpable
+    id: "1.5.4"
+    v1_id: "1.5.3"
+    title: "Ensure fs.suid_dumpable is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dmesg_restrict
+    id: "1.5.5"
+    v1_id: ""
+    title: "Ensure kernel.dmesg_restrict is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_prelink
+    id: "1.5.6"
+    v1_id: "1.5.4"
+    title: "Ensure prelink is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apport
+    id: "1.5.7"
+    v1_id: "1.5.5"
+    title: "Ensure Automatic Error Reporting is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_kptr_restrict
+    id: "1.5.8"
+    v1_id: ""
+    title: "Ensure kernel.kptr_restrict is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_aslr
+    id: "1.5.9"
+    v1_id: "1.5.1"
+    title: "Ensure kernel.randomize_va_space is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_core_hard_limit
+    id: "1.5.10"
+    v1_id: "1.5.3"
+    title: "Ensure core file size is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_coredump_process_size_max
+    id: "1.5.11"
+    v1_id: "1.5.3"
+    title: "Ensure systemd-coredump ProcessSizeMax is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_coredump_storage
+    id: "1.5.12"
+    v1_id: "1.5.3"
+    title: "Ensure systemd-coredump Storage is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_motd
+    id: "1.6.1"
+    v1_id: "1.6.1"
+    title: "Ensure /etc/motd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_issue
+    id: "1.6.2"
+    v1_id: "1.6.2"
+    title: "Ensure /etc/issue is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_issue_net
+    id: "1.6.3"
+    v1_id: "1.6.3"
+    title: "Ensure /etc/issue.net is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_motd_permissions
+    id: "1.6.6"
+    v1_id: "1.6.4"
+    title: "Ensure access to /etc/motd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_issue_permissions
+    id: "1.6.7"
+    v1_id: "1.6.5"
+    title: "Ensure access to /etc/issue is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_issue_net_permissions
+    id: "1.6.8"
+    v1_id: "1.6.6"
+    title: "Ensure access to /etc/issue.net is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_gdm
+    id: ""
+    v1_id: "1.7.1"
+    title: "Ensure GDM is removed"
+    type: automated
+    levels: {server: 2, workstation: ~}
+  - toggle: cis_configure_gdm_banner
+    id: "1.7.1"
+    v1_id: "1.7.2"
+    title: "Ensure GDM login banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gdm_user_list
+    id: "1.7.2"
+    v1_id: "1.7.3"
+    title: "Ensure GDM disable-user-list is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_gdm_screen_lock
+    id: "1.7.3"
+    v1_id: "1.7.4"
+    title: "Ensure GDM screen lock is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_screen_lock
+    id: "1.7.3"
+    v1_id: "1.7.5"
+    title: "Ensure GDM screen lock is configured (locked)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gdm_automount
+    id: "1.7.4"
+    v1_id: "1.7.6"
+    title: "Ensure GDM automount is configured"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_lock_gdm_automount
+    id: "1.7.4"
+    v1_id: "1.7.7"
+    title: "Ensure GDM automount is configured (locked)"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_enable_gdm_autorun_never
+    id: "1.7.5"
+    v1_id: "1.7.8"
+    title: "Ensure GDM autorun-never is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_autorun_never
+    id: "1.7.5"
+    v1_id: "1.7.9"
+    title: "Ensure GDM autorun-never is configured (locked)"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_xdmcp
+    id: "1.7.6"
+    v1_id: "1.7.10"
+    title: "Ensure XDMCP is not enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_autofs
+    id: "2.1.1"
+    v1_id: "2.1.1"
+    title: "Ensure autofs services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_configure_mta_local_only
+    id: "2.1.2"
+    v1_id: "2.1.21"
+    title: "Ensure mail transfer agents are configured for local-only mode"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_avahi
+    id: "2.1.3"
+    v1_id: "2.1.2"
+    title: "Ensure avahi daemon services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_check_listening_services
+    id: "2.1.4"
+    v1_id: "2.1.22"
+    title: "Ensure only approved services are listening on a network interface"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dhcp_server
+    id: "2.1.5"
+    v1_id: "2.1.3"
+    title: "Ensure dhcp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_web_server
+    id: "2.1.6"
+    v1_id: "2.1.18"
+    title: "Ensure web server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dns_server
+    id: "2.1.7"
+    v1_id: "2.1.4"
+    title: "Ensure dns server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ftp_server
+    id: "2.1.8"
+    v1_id: "2.1.6"
+    title: "Ensure ftp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dnsmasq
+    id: "2.1.9"
+    v1_id: "2.1.5"
+    title: "Ensure dnsmasq services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ldap_server
+    id: "2.1.10"
+    v1_id: "2.1.7"
+    title: "Ensure ldap server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_mail_access_server
+    id: "2.1.11"
+    v1_id: "2.1.8"
+    title: "Ensure message access server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfs_server
+    id: "2.1.12"
+    v1_id: "2.1.9"
+    title: "Ensure network file system services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nis_server
+    id: "2.1.13"
+    v1_id: "2.1.10"
+    title: "Ensure nis server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_print_server
+    id: "2.1.14"
+    v1_id: "2.1.11"
+    title: "Ensure print server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_rpcbind
+    id: "2.1.15"
+    v1_id: "2.1.12"
+    title: "Ensure rpcbind services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_rsync
+    id: "2.1.16"
+    v1_id: "2.1.13"
+    title: "Ensure rsync services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_samba
+    id: "2.1.17"
+    v1_id: "2.1.14"
+    title: "Ensure samba file server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_snmp
+    id: "2.1.18"
+    v1_id: "2.1.15"
+    title: "Ensure snmp services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_telnet_server
+    id: "2.1.19"
+    v1_id: ""
+    title: "Ensure telnet server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_tftp_server
+    id: "2.1.20"
+    v1_id: "2.1.16"
+    title: "Ensure tftp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_web_proxy
+    id: "2.1.21"
+    v1_id: "2.1.17"
+    title: "Ensure web proxy server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_xinetd
+    id: "2.1.22"
+    v1_id: "2.1.19"
+    title: "Ensure xinetd services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_xserver
+    id: "2.1.23"
+    v1_id: "2.1.20"
+    title: "Ensure X window server services are not in use"
+    type: automated
+    levels: {server: 2, workstation: ~}
+  - toggle: cis_remove_nis_client
+    id: "2.2.1"
+    v1_id: "2.2.1"
+    title: "Ensure nis client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_rsh_client
+    id: "2.2.2"
+    v1_id: "2.2.2"
+    title: "Ensure rsh client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_talk_client
+    id: "2.2.3"
+    v1_id: "2.2.3"
+    title: "Ensure talk client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_telnet_client
+    id: "2.2.4"
+    v1_id: "2.2.4"
+    title: "Ensure telnet client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_ldap_client
+    id: "2.2.5"
+    v1_id: "2.2.5"
+    title: "Ensure ldap client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_ftp_client
+    id: "2.2.6"
+    v1_id: "2.2.6"
+    title: "Ensure ftp client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_use_single_time_daemon
+    id: "2.3.1.1"
+    v1_id: "2.3.1.1"
+    title: "Ensure a single time synchronization daemon is in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_timesyncd
+    id: "2.3.2.1"
+    v1_id: "2.3.2.1"
+    title: "Ensure systemd-timesyncd configured with authorized timeserver"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'systemd-timesyncd' }}"
+    not_applies_reason: cis_ntp_daemon is not systemd-timesyncd
+  - toggle: cis_enable_timesyncd
+    id: "2.3.2.2"
+    v1_id: "2.3.2.2"
+    title: "Ensure systemd-timesyncd is enabled and running"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'systemd-timesyncd' }}"
+    not_applies_reason: cis_ntp_daemon is not systemd-timesyncd
+  - toggle: cis_configure_chrony
+    id: "2.3.3.1"
+    v1_id: "2.3.3.1"
+    title: "Ensure chrony is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+  - toggle: cis_run_chrony_as_chrony_user
+    id: "2.3.3.2"
+    v1_id: "2.3.3.2"
+    title: "Ensure chrony is running as user _chrony"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+  - toggle: cis_enable_chrony
+    id: "2.3.3.3"
+    v1_id: "2.3.3.3"
+    title: "Ensure chrony is enabled and running"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+
+__cis_ubuntu_2404_kernel_modules:
+  - toggle: cis_disable_cramfs
+    module: cramfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_freevxfs
+    module: freevxfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_hfs
+    module: hfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_hfsplus
+    module: hfsplus
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_jffs2
+    module: jffs2
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_overlay
+    module: overlay
+    fstypes: [overlay]
+    in_use_packages: []
+  - toggle: cis_disable_squashfs
+    module: squashfs
+    fstypes: [squashfs]
+    in_use_packages: [snapd]
+  - toggle: cis_disable_udf
+    module: udf
+    fstypes: [udf]
+    in_use_packages: []
+  - toggle: cis_disable_firewire_core
+    module: firewire-core
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_usb_storage
+    module: usb-storage
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_afs
+    module: afs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_ceph
+    module: ceph
+    fstypes: [ceph]
+    in_use_packages: []
+  - toggle: cis_disable_exfat
+    module: exfat
+    fstypes: [exfat]
+    in_use_packages: []
+  - toggle: cis_disable_ext4
+    module: ext4
+    fstypes: [ext4, ext3, ext2]
+    in_use_packages: []
+  - toggle: cis_disable_fat
+    module: fat
+    fstypes: [vfat, msdos, fat]
+    in_use_packages: []
+  - toggle: cis_disable_fscache
+    module: fscache
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_fuse
+    module: fuse
+    fstypes: [fuse, fuseblk]
+    in_use_packages: []
+  - toggle: cis_disable_gfs2
+    module: gfs2
+    fstypes: [gfs2]
+    in_use_packages: []
+  - toggle: cis_disable_nfs
+    module: nfs
+    fstypes: [nfs, nfs4]
+    in_use_packages: []
+  - toggle: cis_disable_nfsd
+    module: nfsd
+    fstypes: [nfsd]
+    in_use_packages: []
+  - toggle: cis_disable_smbfs_common
+    module: smbfs_common
+    fstypes: [cifs, smb3]
+    in_use_packages: []
+
+__cis_ubuntu_2404_partitions:
   - path: /tmp
-    rule: "1_1_2_1"
-    lvol: lv_tmp
-    size: "{{ cis_ubuntu_2404_dedicated_disk_tmp_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_tmp_type }}"
-    sync: false
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_1_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_1_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_1_3_enabled | bool }}"
-    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_1_4_enabled | bool }}"
+    toggle: cis_check_tmp_partition
+    options:
+      - {option: nodev, toggle: cis_set_tmp_nodev}
+      - {option: nosuid, toggle: cis_set_tmp_nosuid}
+      - {option: noexec, toggle: cis_set_tmp_noexec}
+  - path: /dev/shm
+    toggle: cis_check_dev_shm_partition
+    options:
+      - {option: nodev, toggle: cis_set_dev_shm_nodev}
+      - {option: nosuid, toggle: cis_set_dev_shm_nosuid}
+      - {option: noexec, toggle: cis_set_dev_shm_noexec}
   - path: /home
-    rule: "1_1_2_3"
-    lvol: lv_home
-    size: "{{ cis_ubuntu_2404_dedicated_disk_home_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_home_type }}"
-    sync: true
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_3_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_3_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_3_3_enabled | bool }}"
-    noexec: false
+    toggle: cis_check_home_partition
+    options:
+      - {option: nodev, toggle: cis_set_home_nodev}
+      - {option: nosuid, toggle: cis_set_home_nosuid}
   - path: /var
-    rule: "1_1_2_4"
-    lvol: lv_var
-    size: "{{ cis_ubuntu_2404_dedicated_disk_var_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_type }}"
-    sync: true
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_4_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_4_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_4_3_enabled | bool }}"
-    noexec: false
+    toggle: cis_check_var_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_nodev}
+      - {option: nosuid, toggle: cis_set_var_nosuid}
   - path: /var/tmp
-    rule: "1_1_2_5"
-    lvol: lv_var_tmp
-    size: "{{ cis_ubuntu_2404_dedicated_disk_var_tmp_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_tmp_type }}"
-    sync: true
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_5_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_5_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_5_3_enabled | bool }}"
-    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_5_4_enabled | bool }}"
+    toggle: cis_check_var_tmp_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_tmp_nodev}
+      - {option: nosuid, toggle: cis_set_var_tmp_nosuid}
+      - {option: noexec, toggle: cis_set_var_tmp_noexec}
   - path: /var/log
-    rule: "1_1_2_6"
-    lvol: lv_var_log
-    size: "{{ cis_ubuntu_2404_dedicated_disk_var_log_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_log_type }}"
-    sync: true
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_6_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_6_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_6_3_enabled | bool }}"
-    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_6_4_enabled | bool }}"
+    toggle: cis_check_var_log_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_log_nodev}
+      - {option: nosuid, toggle: cis_set_var_log_nosuid}
+      - {option: noexec, toggle: cis_set_var_log_noexec}
   - path: /var/log/audit
-    rule: "1_1_2_7"
-    lvol: lv_var_log_audit
-    size: "{{ cis_ubuntu_2404_dedicated_disk_var_log_audit_size }}"
-    fstype: "{{ cis_ubuntu_2404_dedicated_disk_var_log_audit_type }}"
-    sync: true
-    partition: "{{ cis_ubuntu_2404_rule_1_1_2_7_1_enabled | bool }}"
-    nodev: "{{ cis_ubuntu_2404_rule_1_1_2_7_2_enabled | bool }}"
-    nosuid: "{{ cis_ubuntu_2404_rule_1_1_2_7_3_enabled | bool }}"
-    noexec: "{{ cis_ubuntu_2404_rule_1_1_2_7_4_enabled | bool }}"
+    toggle: cis_check_var_log_audit_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_log_audit_nodev}
+      - {option: nosuid, toggle: cis_set_var_log_audit_nosuid}
+      - {option: noexec, toggle: cis_set_var_log_audit_noexec}
 
-cis_ubuntu_2404_required_bytes: >-
-  {{ cis_ubuntu_2404_disk_partitions
-     | selectattr('partition', 'sameas', true)
-     | map(attribute='size')
-     | map('ansible.builtin.human_to_bytes')
-     | sum(start=0) }}
-
-cis_ubuntu_2404_packages:
-  - name:
-      - apparmor
-      - apparmor-utils
+__cis_ubuntu_2404_packages:
+  - toggle: cis_install_apparmor
+    packages: [apparmor, apparmor-utils]
     state: present
-    rule: "1_3_1_1"
-  - name: prelink
+  - toggle: cis_remove_prelink
+    packages: [prelink]
     state: absent
     purge: true
-    rule: "1_5_4"
-  - name: apport
+  - toggle: cis_disable_apport
+    packages: [apport]
     state: absent
     purge: true
-    rule: "1_5_5"
-  - name: gdm3
-    state: absent
-    purge: true
-    autoremove: true
-    rule: "1_7_1"
-  - name: xserver-common
+  - toggle: cis_remove_gdm
+    packages: [gdm3]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_1_20"
-  - name: nis
+  - toggle: cis_remove_xserver
+    packages: [xserver-common]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_1"
-  - name: rsh-client
+  - toggle: cis_remove_nis_client
+    packages: [nis]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_2"
-  - name: talk
+  - toggle: cis_remove_rsh_client
+    packages: [rsh-client]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_3"
-  - name:
-      - inetutils-telnet
-      - telnet
+  - toggle: cis_remove_talk_client
+    packages: [talk, inetutils-talk]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_4"
-  - name: ldap-utils
+  - toggle: cis_remove_telnet_client
+    packages: [inetutils-telnet, telnet]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_5"
-  - name:
-      - ftp
-      - tnftp
+  - toggle: cis_remove_ldap_client
+    packages: [ldap-utils]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_2_6"
-  - name: chrony
-    state: "{{ 'present' if cis_ubuntu_2404_ntp_daemon == 'chrony' else 'absent' }}"
-    purge: "{{ false if cis_ubuntu_2404_ntp_daemon == 'chrony' else true }}"
-    autoremove: "{{ false if cis_ubuntu_2404_ntp_daemon == 'chrony' else true }}"
-    rule: "2_3_1_1"
-  - name: systemd-timesyncd
-    state: "{{ 'present' if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else 'absent' }}"
-    purge: "{{ false if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else true }}"
-    autoremove: "{{ false if cis_ubuntu_2404_ntp_daemon == 'systemd-timesyncd' else true }}"
-    rule: "2_3_1_1"
-  - name: ntp
+  - toggle: cis_remove_ftp_client
+    packages: [ftp, tnftp]
     state: absent
     purge: true
     autoremove: true
-    rule: "2_3_1_1"
+  - toggle: cis_use_single_time_daemon
+    packages: [chrony]
+    state: "{{ 'present' if cis_ntp_daemon == 'chrony' else 'absent' }}"
+    purge: "{{ cis_ntp_daemon != 'chrony' }}"
+    autoremove: "{{ cis_ntp_daemon != 'chrony' }}"
+  - toggle: cis_use_single_time_daemon
+    packages: [systemd-timesyncd]
+    state: "{{ 'present' if cis_ntp_daemon == 'systemd-timesyncd' else 'absent' }}"
+    purge: "{{ cis_ntp_daemon != 'systemd-timesyncd' }}"
+    autoremove: "{{ cis_ntp_daemon != 'systemd-timesyncd' }}"
+  - toggle: cis_use_single_time_daemon
+    packages: [ntp]
+    state: absent
+    purge: true
+    autoremove: true
 
-cis_ubuntu_2404_package_diverts:
-  - path: /etc/issue
-    rule: "1_6_2"
-  - path: /etc/issue.net
-    rule: "1_6_3"
+__cis_ubuntu_2404_services:
+  - toggle: cis_disable_autofs
+    units: [autofs]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_avahi
+    units: [avahi-daemon.service, avahi-daemon.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dhcp_server
+    units: [isc-dhcp-server, isc-dhcp-server6, kea-dhcp4-server, kea-dhcp6-server, kea-dhcp-ddns-server]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_server
+    units: [apache2.service, apache2.socket, nginx]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dns_server
+    units: [named]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_ftp_server
+    units: [vsftpd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dnsmasq
+    units: [dnsmasq]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_ldap_server
+    units: [slapd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_mail_access_server
+    units: [dovecot.service, dovecot.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_nfs_server
+    units: [nfs-kernel-server]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_nis_server
+    units: [ypserv]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_print_server
+    units: [cups.service, cups.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rpcbind
+    units: [rpcbind.service, rpcbind.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rsync
+    units: [rsync]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_samba
+    units: [smbd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_snmp
+    units: [snmpd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_telnet_server
+    units: [inetutils-inetd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_tftp_server
+    units: [tftpd-hpa]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_proxy
+    units: [squid]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_xinetd
+    units: [xinetd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_timesyncd
+    units: [systemd-timesyncd]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_timesyncd
+    units: [chrony]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_chrony
+    units: [chrony]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_chrony
+    units: [systemd-timesyncd]
+    state: stopped
+    enabled: false
+    masked: true
 
-cis_ubuntu_2404_sysctl:
-  - name: kernel.randomize_va_space
-    value: "2"
-    state: present
-    rule: "1_5_1"
-  - name: kernel.yama.ptrace_scope
-    value: "{{ cis_ubuntu_2404_rule_1_5_2_scope }}"
-    state: present
-    rule: "1_5_2"
-  - name: fs.suid_dumpable
+__cis_ubuntu_2404_sysctl:
+  - toggle: cis_set_protected_hardlinks
+    key: fs.protected_hardlinks
+    value: "1"
+  - toggle: cis_set_protected_symlinks
+    key: fs.protected_symlinks
+    value: "1"
+  - toggle: cis_restrict_ptrace
+    key: kernel.yama.ptrace_scope
+    value: "{{ cis_ptrace_scope }}"
+  - toggle: cis_set_suid_dumpable
+    key: fs.suid_dumpable
     value: "0"
-    state: present
-    rule: "1_5_3"
+  - toggle: cis_set_dmesg_restrict
+    key: kernel.dmesg_restrict
+    value: "1"
+  - toggle: cis_set_kptr_restrict
+    key: kernel.kptr_restrict
+    value: "1"
+  - toggle: cis_enable_aslr
+    key: kernel.randomize_va_space
+    value: "2"
 
-cis_ubuntu_2404_banners:
-  - file: motd
-    update_contents: "{{ cis_ubuntu_2404_rule_1_6_1_enabled | bool }}"
-    contents_rule: "1.6.1"
-    update_access: "{{ cis_ubuntu_2404_rule_1_6_4_enabled | bool }}"
-    update_rule: "1.6.4"
-  - file: issue
-    update_contents: "{{ cis_ubuntu_2404_rule_1_6_2_enabled | bool }}"
-    contents_rule: "1.6.2"
-    update_access: "{{ cis_ubuntu_2404_rule_1_6_5_enabled | bool }}"
-    update_rule: "1.6.5"
-  - file: issue.net
-    update_contents: "{{ cis_ubuntu_2404_rule_1_6_3_enabled | bool }}"
-    contents_rule: "1.6.3"
-    update_access: "{{ cis_ubuntu_2404_rule_1_6_6_enabled | bool }}"
-    update_rule: "1.6.6"
+__cis_ubuntu_2404_ntp_addrs: "{{ (cis_ntp_pools + cis_ntp_servers) | map(attribute='name') | join(' ') }}"
 
-cis_ubuntu_2404_gdm_lines:
-  - path: /etc/dconf/db/gdm.d/01-banner-message
-    regexp: ^\[org\/gnome\/login-screen\]
-    line: '[org/gnome/login-screen]'
-    insertafter: EOF
-    rules: 1.7.2
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
-  - path: /etc/dconf/db/gdm.d/01-banner-message
-    regexp: ^banner-message-enable
-    line: banner-message-enable=true
-    insertafter: '\[org\/gnome\/login-screen\]'
-    rules: 1.7.2
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
-  - path: /etc/dconf/db/gdm.d/01-banner-message
-    regexp: ^banner-message-text
-    line: banner-message-text={{ cis_ubuntu_2404_gui_banner_text | to_json }}
-    insertafter: banner-message-enable=true
-    rules: 1.7.2
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool }}"
+__cis_ubuntu_2404_banner_files:
+  - {file: motd, toggle: cis_configure_motd}
+  - {file: issue, toggle: cis_configure_issue}
+  - {file: issue.net, toggle: cis_configure_issue_net}
 
+__cis_ubuntu_2404_banner_access:
+  - {file: motd, toggle: cis_set_motd_permissions}
+  - {file: issue, toggle: cis_set_issue_permissions}
+  - {file: issue.net, toggle: cis_set_issue_net_permissions}
+
+# Stop base-files updates from replacing the banners.
+__cis_ubuntu_2404_banner_diverts:
+  - {path: /etc/issue, toggle: cis_configure_issue}
+  - {path: /etc/issue.net, toggle: cis_configure_issue_net}
+
+__cis_ubuntu_2404_gdm_toggles:
+  - cis_configure_gdm_banner
+  - cis_disable_gdm_user_list
+  - cis_configure_gdm_screen_lock
+  - cis_lock_gdm_screen_lock
+  - cis_disable_gdm_automount
+  - cis_lock_gdm_automount
+  - cis_enable_gdm_autorun_never
+  - cis_lock_gdm_autorun_never
+  - cis_disable_xdmcp
+
+# dconf lines for the GDM rules. A line is written when any of its toggles
+# is on.
+__cis_ubuntu_2404_gdm_lines:
   - path: /etc/dconf/profile/gdm
     regexp: ^user-db:user
     line: user-db:user
     insertafter: EOF
-    rules: [1.7.2, 1.7.3]
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
   - path: /etc/dconf/profile/gdm
     regexp: ^system-db:gdm
     line: system-db:gdm
     insertafter: user-db:user
-    rules: [1.7.2, 1.7.3]
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
   - path: /etc/dconf/profile/gdm
     regexp: ^file-db:/usr/share/gdm/greeter-dconf-defaults
     line: file-db:/usr/share/gdm/greeter-dconf-defaults
     insertafter: system-db:gdm
-    rules: [1.7.2, 1.7.3]
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_2_enabled | bool or cis_ubuntu_2404_rule_1_7_3_enabled | bool }}"
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
+
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-enable
+    line: banner-message-enable=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-text
+    line: banner-message-text={{ cis_gdm_banner_text | to_json }}
+    insertafter: banner-message-enable=true
+    toggles: [cis_configure_gdm_banner]
+
+  - path: /etc/dconf/db/gdm.d/00-login-screen
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_disable_gdm_user_list]
+  - path: /etc/dconf/db/gdm.d/00-login-screen
+    regexp: ^disable-user-list=
+    line: disable-user-list=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_disable_gdm_user_list]
 
   - path: /etc/dconf/profile/local
     regexp: ^user-db:user
     line: user-db:user
     insertafter: EOF
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock, cis_disable_gdm_automount, cis_enable_gdm_autorun_never]
   - path: /etc/dconf/profile/local
     regexp: ^system-db:local
     line: system-db:local
     insertafter: user-db:user
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock, cis_disable_gdm_automount, cis_enable_gdm_autorun_never]
+
   - path: /etc/dconf/db/local.d/00-screensaver
     regexp: ^\[org\/gnome\/desktop\/session\]
     line: '[org/gnome/desktop/session]'
     insertafter: EOF
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock]
   - path: /etc/dconf/db/local.d/00-screensaver
     regexp: ^idle-delay=
     line: idle-delay=uint32 180
     insertafter: '\[org\/gnome\/desktop\/session]'
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock]
   - path: /etc/dconf/db/local.d/00-screensaver
     regexp: ^\[org\/gnome\/desktop\/screensaver]
     line: '[org/gnome/desktop/screensaver]'
     insertafter: idle-delay=uint32 180
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock]
   - path: /etc/dconf/db/local.d/00-screensaver
     regexp: ^lock-delay=
     line: lock-delay=uint32 0
     insertafter: '\[org\/gnome\/desktop\/screensaver]'
-    rules: 1.7.4
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_4_enabled | bool }}"
+    toggles: [cis_configure_gdm_screen_lock]
 
   - path: /etc/dconf/db/local.d/locks/00-screensaver
     regexp: ^/org/gnome/desktop/session/idle-delay
     line: /org/gnome/desktop/session/idle-delay
     insertafter: EOF
-    rules: 1.7.5
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_5_enabled | bool }}"
+    toggles: [cis_lock_gdm_screen_lock]
   - path: /etc/dconf/db/local.d/locks/00-screensaver
     regexp: ^/org/gnome/desktop/screensaver/lock-delay
     line: /org/gnome/desktop/screensaver/lock-delay
     insertafter: /org/gnome/desktop/session/idle-delay
-    rules: 1.7.5
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_5_enabled | bool }}"
+    toggles: [cis_lock_gdm_screen_lock]
 
   - path: /etc/dconf/db/local.d/00-media-automount
     regexp: ^\[org\/gnome\/desktop\/media-handling\]
     line: '[org/gnome/desktop/media-handling]'
     insertafter: EOF
-    rules: 1.7.6
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+    toggles: [cis_disable_gdm_automount]
   - path: /etc/dconf/db/local.d/00-media-automount
     regexp: ^automount=
     line: automount=false
     insertafter: '\[org\/gnome\/desktop\/media-handling\]'
-    rules: 1.7.6
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+    toggles: [cis_disable_gdm_automount]
   - path: /etc/dconf/db/local.d/00-media-automount
     regexp: ^automount-open=
     line: automount-open=false
     insertafter: automount=false
-    rules: 1.7.6
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_6_enabled | bool }}"
+    toggles: [cis_disable_gdm_automount]
 
   - path: /etc/dconf/db/local.d/locks/00-media-automount
-    regexp: ^\[org\/gnome\/desktop\/media-handling\]
-    line: '[org/gnome/desktop/media-handling]'
+    regexp: ^/org/gnome/desktop/media-handling/automount$
+    line: /org/gnome/desktop/media-handling/automount
     insertafter: EOF
-    rules: 1.7.7
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
+    toggles: [cis_lock_gdm_automount]
   - path: /etc/dconf/db/local.d/locks/00-media-automount
-    regexp: ^automount=
-    line: automount=false
-    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
-    rules: 1.7.7
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
-  - path: /etc/dconf/db/local.d/locks/00-media-automount
-    regexp: ^automount-open=
-    line: automount-open=false
-    insertafter: automount=false
-    rules: 1.7.7
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_7_enabled | bool }}"
+    regexp: ^/org/gnome/desktop/media-handling/automount-open
+    line: /org/gnome/desktop/media-handling/automount-open
+    insertafter: /org/gnome/desktop/media-handling/automount
+    toggles: [cis_lock_gdm_automount]
 
   - path: /etc/dconf/db/local.d/00-media-autorun
     regexp: ^\[org\/gnome\/desktop\/media-handling\]
     line: '[org/gnome/desktop/media-handling]'
     insertafter: EOF
-    rules: 1.7.8
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_8_enabled | bool }}"
+    toggles: [cis_enable_gdm_autorun_never]
   - path: /etc/dconf/db/local.d/00-media-autorun
     regexp: ^autorun-never=
     line: autorun-never=true
     insertafter: '\[org\/gnome\/desktop\/media-handling\]'
-    rules: 1.7.8
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_8_enabled | bool }}"
+    toggles: [cis_enable_gdm_autorun_never]
 
   - path: /etc/dconf/db/local.d/locks/00-media-autorun
-    regexp: ^\[org\/gnome\/desktop\/media-handling\]
-    line: '[org/gnome/desktop/media-handling]'
+    regexp: ^/org/gnome/desktop/media-handling/autorun-never
+    line: /org/gnome/desktop/media-handling/autorun-never
     insertafter: EOF
-    rules: 1.7.9
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_9_enabled | bool }}"
-  - path: /etc/dconf/db/local.d/locks/00-media-autorun
-    regexp: ^autorun-never=
-    line: autorun-never=true
-    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
-    rules: 1.7.9
-    enabled: "{{ cis_ubuntu_2404_rule_1_7_9_enabled | bool }}"
-
-cis_ubuntu_2404_services:
-  - name: [autofs]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_1"
-  - name: [avahi-daemon.service, avahi-daemon.socket]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_2"
-  - name: [isc-dhcp-server, isc-dhcp-server6]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_3"
-  - name: [named]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_4"
-  - name: [dnsmasq]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_5"
-  - name: [vsftpd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_6"
-  - name: [slapd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_7"
-  - name: [dovecot.service, dovecot.socket]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_8"
-  - name: [nfs-kernel-server]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_9"
-  - name: [ypserv]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_10"
-  - name: [cups.service, cups.socket]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_11"
-  - name: [rpcbind.service, rpcbind.socket]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_12"
-  - name: [rsync]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_13"
-  - name: [smbd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_14"
-  - name: [snmpd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_15"
-  - name: [tftpd-hpa]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_16"
-  - name: [squid]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_17"
-  - name: [apache2.service, apache2.socket, nginx]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_18"
-  - name: [xinetd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_1_19"
-  - name: [chrony]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_3_2_2"
-  - name: [systemd-timesyncd]
-    state: started
-    enabled: true
-    masked: false
-    rule: "2_3_2_2"
-  - name: [chrony]
-    state: started
-    enabled: true
-    masked: false
-    rule: "2_3_3_3"
-  - name: [systemd-timesyncd]
-    state: stopped
-    enabled: false
-    masked: true
-    rule: "2_3_3_3"
+    toggles: [cis_lock_gdm_autorun_never]

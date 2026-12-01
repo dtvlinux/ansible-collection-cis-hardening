@@ -1,2 +1,6 @@
 exclude_paths:
   - changelogs/
+
+# User variables use the shared cis_ prefix so they work for every OS role.
+skip_list:
+  - var-naming[no-role-prefix]

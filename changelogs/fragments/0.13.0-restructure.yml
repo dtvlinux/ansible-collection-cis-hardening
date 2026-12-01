@@ -1,0 +1,27 @@
+---
+major_changes:
+  - New cis_common role with the shared tasks. The OS roles import it, so new OS roles can reuse the rule, report and audit logic.
+  - cis_ubuntu_2404 - rules aligned to CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 for the sections already covered. Each rule keeps its CIS ID and title as metadata.
+  - cis_ubuntu_2404 - end of run report with the status of every rule (passed, changed, failed, manual, skipped). Set cis_report_dir to also write JSON and CSV files on the controller.
+  - cis_ubuntu_2404 - audit mode. Set cis_audit_only (or run with --check) to report without changing the host.
+minor_changes:
+  - cis_ubuntu_2404 - a failed rule no longer stops the run. Later rules still run and the play fails at the end (cis_continue_on_error, cis_fail_on_error).
+  - cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd, or vfat on /boot/efi). The report warns, and cis_skip_rules_in_use skips those rules.
+  - cis_ubuntu_2404 - new v2.0.0 rules added (1.1.1.9, 1.5.1, 1.5.2, 1.5.5, 1.5.8, 2.1.19).
+  - cis_ubuntu_2404 - manual rules now list what to review (APT keys, repositories, pending updates, listening ports) using built-in modules.
+  - cis_ubuntu_2404 - role argument specs added.
+  - Molecule scenario runs an audit before converge and checks the report files.
+breaking_changes:
+  - cis_ubuntu_2404 - all variables renamed. Rule toggles are now named after what they do, for example cis_disable_cramfs instead of cis_ubuntu_2404_rule_1_1_1_1_enabled. Old names are ignored with a warning. See the migration table in the role README.
+  - cis_ubuntu_2404 - cis_ubuntu_2404_level and cis_ubuntu_2404_profile are now cis_level and cis_profile.
+  - cis_ubuntu_2404 - the role no longer creates partitions on a dedicated disk, and the reboot option is gone. A missing partition is reported as manual.
+  - cis_ubuntu_2404 - the role now fails on hosts that are not Ubuntu 24.04 instead of skipping them.
+  - cis_ubuntu_2404 - cis_grub_password_hash is empty by default. The bootloader password rule is reported as manual until it is set.
+deprecated_features:
+  - The check_gpg_keys, check_repositories, check_package_updates, check_listening_services, disable_modules and dedicated_disk_partition modules, and the current_mount_options and dedicated_disk_size filters, are no longer used by the roles and will be removed in a later release.
+bugfixes:
+  - cis_ubuntu_2404 - GDM rules now set disable-user-list, and the dconf lock files list the locked keys.
+  - cis_ubuntu_2404 - DHCP server rule also covers the kea services.
+  - cis_ubuntu_2404 - package facts are gathered again after packages are removed, so later rules see the current state.
+  - disable_modules - final message shows the changes made.
+  - check_repositories - removed an unused exception name.

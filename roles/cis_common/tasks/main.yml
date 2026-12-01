@@ -1,0 +1,6 @@
+---
+# This role is not run on its own. The OS roles import its task files with
+# ansible.builtin.import_role and tasks_from.
+- name: Explain how this role is used
+  ansible.builtin.fail:
+    msg: cis_common is used by the OS roles, for example dtvlinux.cis_hardening.cis_ubuntu_2404. Run that role instead.
