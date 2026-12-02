@@ -428,9 +428,6 @@ __cis_ubuntu_2404_rules:
     title: "Ensure kernel.dmesg_restrict is configured"
     type: automated
     levels: {server: 1, workstation: 1}
-  - toggle: cis_install_ufw
-    packages: [ufw]
-    state: present
   - toggle: cis_remove_prelink
     id: "1.5.6"
     v1_id: "1.5.4"
@@ -1245,6 +1242,9 @@ __cis_ubuntu_2404_partitions:
       - {option: noexec, toggle: cis_set_var_log_audit_noexec}
 
 __cis_ubuntu_2404_packages:
+  - toggle: cis_install_ufw
+    packages: [ufw]
+    state: present
   - toggle: cis_install_apparmor
     packages: [apparmor, apparmor-utils]
     state: present
