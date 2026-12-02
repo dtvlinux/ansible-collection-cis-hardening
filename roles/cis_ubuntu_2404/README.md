@@ -48,7 +48,6 @@ These come from the ``cis_common`` role defaults.
 |---|---|---|
 | `cis_banner_text` | warning text | Text for /etc/motd, /etc/issue and /etc/issue.net. |
 | `cis_gdm_banner_text` | warning text | Text for the GDM login screen. |
-| `cis_apparmor_profile_mode` | `complain` | Mode for `cis_set_apparmor_profile_mode`. `cis_enforce_apparmor_profiles` always uses enforce. |
 | `cis_grub_password_user` | `root` | GRUB superuser. |
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
@@ -112,12 +111,9 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_set_var_log_audit_nodev` | 1.1.2.7.2 | Ensure nodev option set on /var/log/audit partition | 1 | 1 |
 | `cis_set_var_log_audit_nosuid` | 1.1.2.7.3 | Ensure nosuid option set on /var/log/audit partition | 1 | 1 |
 | `cis_set_var_log_audit_noexec` | 1.1.2.7.4 | Ensure noexec option set on /var/log/audit partition | 1 | 1 |
-| `cis_check_gpg_keys` | - | Ensure GPG keys are configured | 1 | 1 |
-| `cis_check_apt_repositories` | - | Ensure package manager repositories are configured | 1 | 1 |
 | `cis_check_package_updates` | 1.2.2.1 | Ensure updates, patches, and additional security software are installed | 1 | 1 |
 | `cis_install_apparmor` | 1.3.1.1 | Ensure apparmor packages are installed | 1 | 1 |
 | `cis_enable_apparmor_bootloader` | 1.3.1.2 | Ensure AppArmor is enabled | 1 | 1 |
-| `cis_set_apparmor_profile_mode` | - | Ensure all AppArmor Profiles are in enforce or complain mode | 1 | 1 |
 | `cis_enforce_apparmor_profiles` | 1.3.1.3 | Ensure all AppArmor Profiles are enforcing | 2 | 2 |
 | `cis_set_grub_password` | 1.4.1 | Ensure bootloader password is set | 1 | 1 |
 | `cis_set_grub_cfg_permissions` | 1.4.2 | Ensure access to bootloader config is configured | 1 | 1 |
@@ -139,7 +135,6 @@ Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
 | `cis_set_motd_permissions` | 1.6.6 | Ensure access to /etc/motd is configured | 1 | 1 |
 | `cis_set_issue_permissions` | 1.6.7 | Ensure access to /etc/issue is configured | 1 | 1 |
 | `cis_set_issue_net_permissions` | 1.6.8 | Ensure access to /etc/issue.net is configured | 1 | 1 |
-| `cis_remove_gdm` | - | Ensure GDM is removed | 2 | - |
 | `cis_configure_gdm_banner` | 1.7.1 | Ensure GDM login banner is configured | 1 | 1 |
 | `cis_disable_gdm_user_list` | 1.7.2 | Ensure GDM disable-user-list is configured | 1 | 1 |
 | `cis_configure_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
@@ -218,7 +213,7 @@ All variables were renamed in 0.13.0. Old names are ignored and listed in a warn
 | `cis_ubuntu_2404_profile` | `cis_profile` |
 | `cis_ubuntu_2404_cli_banner_text` | `cis_banner_text` |
 | `cis_ubuntu_2404_gui_banner_text` | `cis_gdm_banner_text` |
-| `cis_ubuntu_2404_rule_1_3_1_3_mode` | `cis_apparmor_profile_mode` |
+| `cis_ubuntu_2404_rule_1_3_1_3_mode` | removed, not in v2.0.0 |
 | `cis_ubuntu_2404_rule_1_4_1_password_user` | `cis_grub_password_user` |
 | `cis_ubuntu_2404_rule_1_4_1_password_hash` | `cis_grub_password_hash` |
 | `cis_ubuntu_2404_rule_1_4_1_password_unrestricted_boot` | `cis_grub_unrestricted_boot` |
@@ -279,12 +274,12 @@ Rule toggles:
 | `cis_ubuntu_2404_rule_1_1_2_7_2_enabled` | `cis_set_var_log_audit_nodev` |
 | `cis_ubuntu_2404_rule_1_1_2_7_3_enabled` | `cis_set_var_log_audit_nosuid` |
 | `cis_ubuntu_2404_rule_1_1_2_7_4_enabled` | `cis_set_var_log_audit_noexec` |
-| `cis_ubuntu_2404_rule_1_2_1_1_enabled` | `cis_check_gpg_keys` |
-| `cis_ubuntu_2404_rule_1_2_1_2_enabled` | `cis_check_apt_repositories` |
+| `cis_ubuntu_2404_rule_1_2_1_1_enabled` | removed, not in v2.0.0 |
+| `cis_ubuntu_2404_rule_1_2_1_2_enabled` | removed, not in v2.0.0 |
 | `cis_ubuntu_2404_rule_1_2_2_1_enabled` | `cis_check_package_updates` |
 | `cis_ubuntu_2404_rule_1_3_1_1_enabled` | `cis_install_apparmor` |
 | `cis_ubuntu_2404_rule_1_3_1_2_enabled` | `cis_enable_apparmor_bootloader` |
-| `cis_ubuntu_2404_rule_1_3_1_3_enabled` | `cis_set_apparmor_profile_mode` |
+| `cis_ubuntu_2404_rule_1_3_1_3_enabled` | removed, not in v2.0.0 |
 | `cis_ubuntu_2404_rule_1_3_1_4_enabled` | `cis_enforce_apparmor_profiles` |
 | `cis_ubuntu_2404_rule_1_4_1_enabled` | `cis_set_grub_password` |
 | `cis_ubuntu_2404_rule_1_4_2_enabled` | `cis_set_grub_cfg_permissions` |
@@ -299,7 +294,7 @@ Rule toggles:
 | `cis_ubuntu_2404_rule_1_6_4_enabled` | `cis_set_motd_permissions` |
 | `cis_ubuntu_2404_rule_1_6_5_enabled` | `cis_set_issue_permissions` |
 | `cis_ubuntu_2404_rule_1_6_6_enabled` | `cis_set_issue_net_permissions` |
-| `cis_ubuntu_2404_rule_1_7_1_enabled` | `cis_remove_gdm` |
+| `cis_ubuntu_2404_rule_1_7_1_enabled` | removed, not in v2.0.0 |
 | `cis_ubuntu_2404_rule_1_7_2_enabled` | `cis_configure_gdm_banner` |
 | `cis_ubuntu_2404_rule_1_7_3_enabled` | `cis_disable_gdm_user_list` |
 | `cis_ubuntu_2404_rule_1_7_4_enabled` | `cis_configure_gdm_screen_lock` |

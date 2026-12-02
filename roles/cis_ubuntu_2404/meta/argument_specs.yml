@@ -57,11 +57,6 @@ argument_specs:
       cis_gdm_banner_text:
         type: str
         description: Banner text for the GDM login screen.
-      cis_apparmor_profile_mode:
-        type: str
-        choices: [complain, enforce]
-        default: complain
-        description: AppArmor profile mode for cis_set_apparmor_profile_mode.
       cis_grub_password_user:
         type: str
         default: root
@@ -329,16 +324,6 @@ argument_specs:
         description:
           - "1.1.2.7.4 Ensure noexec option set on /var/log/audit partition."
           - Unset follows cis_level and cis_profile.
-      cis_check_gpg_keys:
-        type: bool
-        description:
-          - "v1.0.0 1.2.1.1 (not in v2.0.0) Ensure GPG keys are configured."
-          - Unset follows cis_level and cis_profile.
-      cis_check_apt_repositories:
-        type: bool
-        description:
-          - "v1.0.0 1.2.1.2 (not in v2.0.0) Ensure package manager repositories are configured."
-          - Unset follows cis_level and cis_profile.
       cis_check_package_updates:
         type: bool
         description:
@@ -353,11 +338,6 @@ argument_specs:
         type: bool
         description:
           - "1.3.1.2 Ensure AppArmor is enabled."
-          - Unset follows cis_level and cis_profile.
-      cis_set_apparmor_profile_mode:
-        type: bool
-        description:
-          - "v1.0.0 1.3.1.3 (not in v2.0.0) Ensure all AppArmor Profiles are in enforce or complain mode."
           - Unset follows cis_level and cis_profile.
       cis_enforce_apparmor_profiles:
         type: bool
@@ -463,11 +443,6 @@ argument_specs:
         type: bool
         description:
           - "1.6.8 Ensure access to /etc/issue.net is configured."
-          - Unset follows cis_level and cis_profile.
-      cis_remove_gdm:
-        type: bool
-        description:
-          - "v1.0.0 1.7.1 (not in v2.0.0) Ensure GDM is removed."
           - Unset follows cis_level and cis_profile.
       cis_configure_gdm_banner:
         type: bool

@@ -302,18 +302,6 @@ __cis_ubuntu_2404_rules:
     title: "Ensure noexec option set on /var/log/audit partition"
     type: automated
     levels: {server: 1, workstation: 1}
-  - toggle: cis_check_gpg_keys
-    id: ""
-    v1_id: "1.2.1.1"
-    title: "Ensure GPG keys are configured"
-    type: manual
-    levels: {server: 1, workstation: 1}
-  - toggle: cis_check_apt_repositories
-    id: ""
-    v1_id: "1.2.1.2"
-    title: "Ensure package manager repositories are configured"
-    type: manual
-    levels: {server: 1, workstation: 1}
   - toggle: cis_check_package_updates
     id: "1.2.2.1"
     v1_id: "1.2.2.1"
@@ -330,12 +318,6 @@ __cis_ubuntu_2404_rules:
     id: "1.3.1.2"
     v1_id: "1.3.1.2"
     title: "Ensure AppArmor is enabled"
-    type: automated
-    levels: {server: 1, workstation: 1}
-  - toggle: cis_set_apparmor_profile_mode
-    id: ""
-    v1_id: "1.3.1.3"
-    title: "Ensure all AppArmor Profiles are in enforce or complain mode"
     type: automated
     levels: {server: 1, workstation: 1}
   - toggle: cis_enforce_apparmor_profiles
@@ -466,12 +448,6 @@ __cis_ubuntu_2404_rules:
     title: "Ensure access to /etc/issue.net is configured"
     type: automated
     levels: {server: 1, workstation: 1}
-  - toggle: cis_remove_gdm
-    id: ""
-    v1_id: "1.7.1"
-    title: "Ensure GDM is removed"
-    type: automated
-    levels: {server: 2, workstation: ~}
   - toggle: cis_configure_gdm_banner
     id: "1.7.1"
     v1_id: "1.7.2"
@@ -887,11 +863,6 @@ __cis_ubuntu_2404_packages:
     packages: [apport]
     state: absent
     purge: true
-  - toggle: cis_remove_gdm
-    packages: [gdm3]
-    state: absent
-    purge: true
-    autoremove: true
   - toggle: cis_remove_xserver
     packages: [xserver-common]
     state: absent

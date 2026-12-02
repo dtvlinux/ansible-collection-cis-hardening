@@ -35,10 +35,6 @@ cis_gdm_banner_text: |
   By logging in, you consent to this
   monitoring.
 
-# AppArmor profile mode for cis_set_apparmor_profile_mode: complain or
-# enforce. cis_enforce_apparmor_profiles always uses enforce.
-cis_apparmor_profile_mode: complain
-
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
@@ -177,10 +173,6 @@ cis_set_var_log_audit_nosuid: ~
 cis_set_var_log_audit_noexec: ~
 
 # 1.2 Package management
-# v1.0.0 1.2.1.1, not in v2.0.0 - Ensure GPG keys are configured
-cis_check_gpg_keys: ~
-# v1.0.0 1.2.1.2, not in v2.0.0 - Ensure package manager repositories are configured
-cis_check_apt_repositories: ~
 # 1.2.2.1 - Ensure updates, patches, and additional security software are installed
 cis_check_package_updates: ~
 
@@ -189,8 +181,6 @@ cis_check_package_updates: ~
 cis_install_apparmor: ~
 # 1.3.1.2 - Ensure AppArmor is enabled
 cis_enable_apparmor_bootloader: ~
-# v1.0.0 1.3.1.3, not in v2.0.0 - Ensure all AppArmor Profiles are in enforce or complain mode
-cis_set_apparmor_profile_mode: ~
 # 1.3.1.3 - Ensure all AppArmor Profiles are enforcing
 cis_enforce_apparmor_profiles: ~
 
@@ -241,8 +231,6 @@ cis_set_issue_permissions: ~
 cis_set_issue_net_permissions: ~
 
 # 1.7 GNOME Display Manager
-# v1.0.0 1.7.1, not in v2.0.0 - Ensure GDM is removed
-cis_remove_gdm: ~
 # 1.7.1 - Ensure GDM login banner is configured
 cis_configure_gdm_banner: ~
 # 1.7.2 - Ensure GDM disable-user-list is configured

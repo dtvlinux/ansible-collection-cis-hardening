@@ -7,28 +7,6 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-# 1.2.1.1 and 1.2.1.2 need a person to check them. The report lists what is
-# configured so it can be reviewed.
-- name: List APT key files (v1 1.2.1.1)
-  ansible.builtin.find:
-    paths:
-      - /etc/apt/trusted.gpg.d
-      - /etc/apt/keyrings
-      - /usr/share/keyrings
-    patterns:
-      - "*.gpg"
-      - "*.asc"
-  register: __cis_apt_keys
-  when: __cis_rule_state['cis_check_gpg_keys'].enabled
-
-- name: List APT repositories (v1 1.2.1.2)
-  ansible.builtin.command:
-    cmd: apt-cache policy
-  register: __cis_apt_policy
-  changed_when: false
-  check_mode: false
-  when: __cis_rule_state['cis_check_apt_repositories'].enabled
-
 # The apt module has no dry-run list of upgrades.
 - name: List pending updates (1.2.2.1)
   ansible.builtin.command: # noqa command-instead-of-module
@@ -42,21 +20,6 @@
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}
-      {%- if __cis_rule_state['cis_check_gpg_keys'].enabled -%}
-      {%- set keys = __cis_apt_keys.files | default([]) | map(attribute='path') | sort -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_check_gpg_keys', 'status': 'manual',
-            'detail': 'review the APT keys: ' ~ (keys | join(', ') if keys else 'none found')}] -%}
-      {%- endif -%}
-      {%- if __cis_rule_state['cis_check_apt_repositories'].enabled -%}
-      {%- if __cis_apt_policy is failed -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_check_apt_repositories', 'status': 'failed',
-            'detail': 'apt-cache policy failed: ' ~ __cis_apt_policy.stderr | default('')}] -%}
-      {%- else -%}
-      {%- set repos = __cis_apt_policy.stdout | regex_findall('\\d+ (https?://\\S+ \\S+)') | unique | sort -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_check_apt_repositories', 'status': 'manual',
-            'detail': 'review the APT repositories: ' ~ (repos | join(', ') if repos else 'none found')}] -%}
-      {%- endif -%}
-      {%- endif -%}
       {%- if __cis_rule_state['cis_check_package_updates'].enabled -%}
       {%- set pending = __cis_apt_upgrade.stdout | default('') | regex_findall('(?m)^Inst (\\S+)') -%}
       {%- set stale = ' The update list may be stale; audit mode does not refresh the APT cache.' if __cis_audit else '' -%}
