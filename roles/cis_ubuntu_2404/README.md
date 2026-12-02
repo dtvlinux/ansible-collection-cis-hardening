@@ -60,7 +60,7 @@ These come from the ``cis_common`` role defaults.
 
 Every rule has a toggle. Leave it unset to follow `cis_level` and `cis_profile`, or set it to `true` or `false`. The Server and Workstation columns show the CIS level, `-` means the rule is not part of that profile.
 
-Rules with no v2.0.0 ID were in v1.0.0 and are kept so nothing is dropped.
+Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed.
 
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
