@@ -12,7 +12,7 @@
 #   runs/NAME/  overlay, seed, pid, socket, logs
 #
 # One VM per name. Use another name and port for a second run at the same
-# time (MOLECULE_VM_SUFFIX and MOLECULE_SSH_PORT in molecule.yml).
+# time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
 # KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
 # BIOS boot.
