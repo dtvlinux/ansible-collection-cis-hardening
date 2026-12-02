@@ -80,6 +80,31 @@ argument_specs:
         choices: [1, 2, 3]
         default: 1
         description: kernel.yama.ptrace_scope value for cis_restrict_ptrace.
+      cis_ufw_allow_ssh:
+        type: bool
+        default: true
+        description: Allow the SSH ports from sshd -T in ufw before it is enabled.
+      cis_ufw_allow_in:
+        type: list
+        elements: dict
+        default: []
+        description: Extra incoming ufw rules (port, proto, from_ip, comment).
+      cis_ufw_allow_out:
+        type: list
+        elements: dict
+        description:
+          - Outgoing ufw rules (port, proto, to_ip, comment).
+          - Used only when cis_set_ufw_default_outgoing is on.
+      cis_ufw_default_incoming:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description: Default ufw policy for incoming traffic.
+      cis_ufw_default_outgoing:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description: Default ufw policy for outgoing traffic.
       cis_ntp_daemon:
         type: str
         choices: [systemd-timesyncd, chrony]
@@ -967,4 +992,29 @@ argument_specs:
         type: bool
         description:
           - "3.3.2.8 Ensure net.ipv6.conf.default.accept_ra is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_ufw:
+        type: bool
+        description:
+          - "4.1.1 Ensure ufw is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ufw:
+        type: bool
+        description:
+          - "4.1.2 Ensure ufw service is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_incoming:
+        type: bool
+        description:
+          - "4.1.3 Ensure ufw incoming default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_outgoing:
+        type: bool
+        description:
+          - "4.1.4 Ensure ufw outgoing default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_routed:
+        type: bool
+        description:
+          - "4.1.5 Ensure ufw routed default is configured."
           - Unset follows cis_level and cis_profile.

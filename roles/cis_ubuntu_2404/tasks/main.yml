@@ -63,6 +63,10 @@
       ansible.builtin.import_tasks: 13_network.yml
       tags: cis_ubuntu_2404_network
 
+    - name: Firewall (4.1)
+      ansible.builtin.import_tasks: 14_firewall.yml
+      tags: cis_ubuntu_2404_firewall
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

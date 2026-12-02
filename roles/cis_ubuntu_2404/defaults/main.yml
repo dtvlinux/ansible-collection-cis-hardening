@@ -51,6 +51,23 @@ cis_grub_unrestricted_boot: true
 # kernel.yama.ptrace_scope value for cis_restrict_ptrace: 1, 2 or 3.
 cis_ptrace_scope: 1
 
+# ufw (4.1). The SSH ports from sshd -T are allowed before ufw is enabled.
+# Turn this off only if cis_ufw_allow_in already lets you in.
+cis_ufw_allow_ssh: true
+# Extra incoming rules, as community.general.ufw options: port, proto,
+# from_ip, comment. Example: {port: "443", proto: tcp}
+cis_ufw_allow_in: []
+# Outgoing rules, used only when cis_set_ufw_default_outgoing is on.
+cis_ufw_allow_out:
+  - {port: "53", proto: any, comment: DNS}
+  - {port: "67", proto: udp, comment: DHCP}
+  - {port: "80", proto: tcp, comment: HTTP}
+  - {port: "123", proto: udp, comment: NTP}
+  - {port: "443", proto: tcp, comment: HTTPS}
+# Default policies: deny or reject.
+cis_ufw_default_incoming: deny
+cis_ufw_default_outgoing: deny
+
 # Time daemon: systemd-timesyncd or chrony. The other one is removed.
 cis_ntp_daemon: systemd-timesyncd
 
@@ -448,3 +465,13 @@ cis_disable_ipv6_default_source_route: ~
 cis_disable_ipv6_all_accept_ra: ~
 # 3.3.2.8 - Ensure net.ipv6.conf.default.accept_ra is configured
 cis_disable_ipv6_default_accept_ra: ~
+# 4.1.1 - Ensure ufw is installed
+cis_install_ufw: ~
+# 4.1.2 - Ensure ufw service is configured
+cis_enable_ufw: ~
+# 4.1.3 - Ensure ufw incoming default is configured
+cis_set_ufw_default_incoming: ~
+# 4.1.4 - Ensure ufw outgoing default is configured
+cis_set_ufw_default_outgoing: ~
+# 4.1.5 - Ensure ufw routed default is configured
+cis_set_ufw_default_routed: ~

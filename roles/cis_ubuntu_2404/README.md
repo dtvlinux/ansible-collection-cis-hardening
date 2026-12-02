@@ -2,7 +2,7 @@
 
 Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.04 (noble).
 
-The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4) and network (3.1 to 3.3).
+The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3) and the ufw firewall (4.1).
 
 ## Requirements
 
@@ -53,6 +53,11 @@ These come from the ``cis_common`` role defaults.
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
 | `cis_ptrace_scope` | `1` | kernel.yama.ptrace_scope value. |
+| `cis_ufw_allow_ssh` | `true` | Allow the SSH ports from `sshd -T` in ufw before it is enabled. |
+| `cis_ufw_allow_in` | `[]` | Extra incoming ufw rules: `port`, `proto`, `from_ip`, `comment`. |
+| `cis_ufw_allow_out` | DNS, DHCP, HTTP, NTP, HTTPS | Outgoing ufw rules, used only when `cis_set_ufw_default_outgoing` is on. |
+| `cis_ufw_default_incoming` | `deny` | `deny` or `reject`. |
+| `cis_ufw_default_outgoing` | `deny` | `deny` or `reject`. |
 | `cis_ntp_daemon` | `systemd-timesyncd` | `systemd-timesyncd` or `chrony`. The other one is removed. |
 | `cis_ntp_pools` | Ubuntu pools | Time pools, each with `name` and `options`. |
 | `cis_ntp_servers` | time.google.com | Time servers, each with `name` and `options`. |
@@ -240,6 +245,11 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_disable_ipv6_default_source_route` | 3.3.2.6 | Ensure net.ipv6.conf.default.accept_source_route is configured | 1 | 1 |
 | `cis_disable_ipv6_all_accept_ra` | 3.3.2.7 | Ensure net.ipv6.conf.all.accept_ra is configured | 1 | 1 |
 | `cis_disable_ipv6_default_accept_ra` | 3.3.2.8 | Ensure net.ipv6.conf.default.accept_ra is configured | 1 | 1 |
+| `cis_install_ufw` | 4.1.1 | Ensure ufw is installed | 1 | 1 |
+| `cis_enable_ufw` | 4.1.2 | Ensure ufw service is configured | 1 | 1 |
+| `cis_set_ufw_default_incoming` | 4.1.3 | Ensure ufw incoming default is configured | 1 | 1 |
+| `cis_set_ufw_default_outgoing` | 4.1.4 | Ensure ufw outgoing default is configured | 2 | 2 |
+| `cis_set_ufw_default_routed` | 4.1.5 | Ensure ufw routed default is configured | 1 | 1 |
 
 ## Report
 
@@ -266,6 +276,7 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
 - `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
+- The ufw rules (4.1) can lock you out. The SSH ports from `sshd -T` are allowed before ufw is enabled (`cis_ufw_allow_ssh`), but anything else the host serves needs a rule in `cis_ufw_allow_in` first. `cis_set_ufw_default_outgoing` (level 2) blocks all outgoing traffic except `cis_ufw_allow_out`, so check that list covers DNS, DHCP, NTP, package mirrors and anything else the host talks to. Test on a host with console access first.
 - Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.
 - `cis_disable_wireless` (3.1.2) blocks the driver modules of wireless interfaces found on the host. A loaded driver is unloaded only when nothing uses it, otherwise it is blocked from the next boot. `cis_disable_bluetooth` (3.1.3) stops and masks bluetooth.service.

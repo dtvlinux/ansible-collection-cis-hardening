@@ -1,0 +1,133 @@
+---
+# ufw (4.1). Order matters: allow rules first, then default policies, then
+# enable ufw, so the SSH session is never cut off.
+- name: Set ufw facts (4.1)
+  ansible.builtin.set_fact:
+    __cis_ufw_toggles: [cis_enable_ufw, cis_set_ufw_default_incoming, cis_set_ufw_default_outgoing, cis_set_ufw_default_routed]
+    __cis_ufw_installed: "{{ 'ufw' in ansible_facts.packages }}"
+
+- name: Set ufw on flag (4.1)
+  ansible.builtin.set_fact:
+    __cis_ufw_on: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for t in __cis_ufw_toggles if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [t] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Report that ufw is not installed (4.1.2 - 4.1.5)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for t in __cis_ufw_on -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'ufw is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: not __cis_ufw_installed
+
+- name: Firewall rules
+  when:
+    - __cis_ufw_installed
+    - __cis_ufw_on | length > 0
+  block:
+    - name: Read the SSH ports (4.1.2)
+      ansible.builtin.shell:
+        cmd: set -o pipefail; sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u
+        executable: /bin/bash
+      register: __cis_sshd_ports
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - cis_ufw_allow_ssh | bool
+        - "'openssh-server' in ansible_facts.packages"
+
+    - name: Allow incoming SSH and cis_ufw_allow_in in ufw (4.1.2)
+      community.general.ufw:
+        rule: allow
+        direction: in
+        port: "{{ item.port | default(omit) }}"
+        proto: "{{ item.proto | default(omit) }}"
+        from_ip: "{{ item.from_ip | default(omit) }}"
+        comment: "{{ item.comment | default(omit) }}"
+      loop: >-
+        {{ ((__cis_sshd_ports.stdout_lines | default([]) | select | list or ['22'])
+            | map('community.general.dict_kv', 'port') | map('combine', {'proto': 'tcp', 'comment': 'SSH'}) | list
+            if cis_ufw_allow_ssh | bool and 'openssh-server' in ansible_facts.packages else [])
+           + cis_ufw_allow_in }}
+      loop_control:
+        label: "{{ item.port | default('any') }}/{{ item.proto | default('any') }}"
+      register: __cis_ufw_in
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Allow outgoing cis_ufw_allow_out in ufw (4.1.4)
+      community.general.ufw:
+        rule: allow
+        direction: out
+        port: "{{ item.port | default(omit) }}"
+        proto: "{{ item.proto | default(omit) }}"
+        to_ip: "{{ item.to_ip | default(omit) }}"
+        comment: "{{ item.comment | default(omit) }}"
+      loop: "{{ cis_ufw_allow_out }}"
+      loop_control:
+        label: "{{ item.port | default('any') }}/{{ item.proto | default('any') }}"
+      when: __cis_rule_state['cis_set_ufw_default_outgoing'].enabled
+      register: __cis_ufw_out
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set ufw default policies (4.1.3 - 4.1.5)
+      community.general.ufw:
+        default: "{{ item.policy }}"
+        direction: "{{ item.direction }}"
+      loop:
+        - {toggle: cis_set_ufw_default_incoming, direction: incoming, policy: "{{ cis_ufw_default_incoming }}"}
+        - {toggle: cis_set_ufw_default_outgoing, direction: outgoing, policy: "{{ cis_ufw_default_outgoing }}"}
+        - {toggle: cis_set_ufw_default_routed, direction: routed, policy: deny}
+      loop_control:
+        label: "{{ item.policy }} {{ item.direction }}"
+      when: __cis_rule_state[item.toggle].enabled
+      register: __cis_ufw_defaults
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Enable ufw (4.1.2)
+      community.general.ufw:
+        state: enabled
+      register: __cis_ufw_enable
+      when: __cis_rule_state['cis_enable_ufw'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Start and enable ufw.service (4.1.2)
+      ansible.builtin.systemd_service:
+        name: ufw.service
+        state: started
+        enabled: true
+        masked: false
+      register: __cis_ufw_service
+      when: __cis_rule_state['cis_enable_ufw'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Record ufw results (4.1.2 - 4.1.5)
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: record.yml
+      vars:
+        __cis_results:
+          - result: "{{ __cis_ufw_in }}"
+            what: allow incoming
+            toggles: [cis_enable_ufw]
+          - result: "{{ __cis_ufw_out }}"
+            what: allow outgoing
+            toggles: [cis_set_ufw_default_outgoing]
+          - result: "{{ __cis_ufw_defaults }}"
+            what: set the ufw default policy
+          - result: "{{ __cis_ufw_enable }}"
+            what: enable ufw
+            toggles: [cis_enable_ufw]
+          - result: "{{ __cis_ufw_service }}"
+            what: start and enable ufw.service
+            toggles: [cis_enable_ufw]

@@ -178,6 +178,21 @@
           - "'install /bin/false' in sctp_load.stdout"
         fail_msg: "modprobe -n -v sctp: {{ sctp_load.stdout }}"
 
+    - name: Read ufw status (4.1)
+      ansible.builtin.command:
+        cmd: ufw status verbose
+      register: ufw_status
+      changed_when: false
+
+    - name: Assert ufw is active with SSH allowed and default deny (4.1.2, 4.1.3, 4.1.5)
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in ufw_status.stdout"
+          - ufw_status.stdout is search('deny \\(incoming\\)')
+          - ufw_status.stdout is search('(deny|disabled) \\(routed\\)')
+          - ufw_status.stdout is search('22/tcp\\s+ALLOW IN')
+        fail_msg: "{{ ufw_status.stdout }}"
+
     - name: Read /dev/shm mount options (1.1.2.2)
       ansible.builtin.command:
         cmd: findmnt -no OPTIONS /dev/shm
@@ -247,6 +262,10 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ip_forward') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ipv4_all_log_martians') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ipv6_all_accept_ra') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_install_ufw') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ufw') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_incoming') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_routed') | first).status == 'passed'
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 
