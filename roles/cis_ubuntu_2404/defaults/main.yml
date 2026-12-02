@@ -469,6 +469,8 @@ cis_disable_ipv6_default_source_route: ~
 cis_disable_ipv6_all_accept_ra: ~
 # 3.3.2.8 - Ensure net.ipv6.conf.default.accept_ra is configured
 cis_disable_ipv6_default_accept_ra: ~
+
+# 4 Host based firewall
 # 4.1.1 - Ensure ufw is installed
 cis_install_ufw: ~
 # 4.1.2 - Ensure ufw service is configured
