@@ -38,8 +38,12 @@ provisioner:
           -o UserKnownHostsFile=/dev/null
           -o IdentitiesOnly=yes
           -o ConnectTimeout=10
-        # Overlay is a level 2 rule; turn it on for this scenario.
+        # Level 2 rules turned on for this scenario.
         cis_disable_overlay: true
+        cis_disable_apt_weak_dependencies: true
+        cis_set_apt_key_permissions: true
+        cis_set_apt_sources_dir_permissions: true
+        cis_set_apt_sources_permissions: true
 verifier:
   name: ansible
 scenario:
