@@ -150,6 +150,34 @@
           - "'APT::Install-Recommends \"0\";' in (weak_deps.content | b64decode)"
           - "'APT::Install-Suggests \"0\";' in (weak_deps.content | b64decode)"
 
+    - name: Read network kernel parameters (3.3)
+      ansible.builtin.command:
+        cmd: >-
+          sysctl -n net.ipv4.ip_forward net.ipv4.conf.all.send_redirects
+          net.ipv4.conf.all.log_martians net.ipv4.tcp_syncookies
+          net.ipv6.conf.all.accept_redirects net.ipv6.conf.all.accept_ra
+      register: net_sysctl
+      changed_when: false
+
+    - name: Assert network kernel parameters (3.3)
+      ansible.builtin.assert:
+        that:
+          - net_sysctl.stdout_lines == ['0', '0', '1', '1', '0', '0']
+        fail_msg: "network sysctl values: {{ net_sysctl.stdout_lines }}"
+
+    - name: Check how sctp would load (3.2.5)
+      ansible.builtin.command:
+        cmd: modprobe -n -v sctp
+      register: sctp_load
+      changed_when: false
+      failed_when: false
+
+    - name: Assert sctp is blocked (3.2.5)
+      ansible.builtin.assert:
+        that:
+          - "'install /bin/false' in sctp_load.stdout"
+        fail_msg: "modprobe -n -v sctp: {{ sctp_load.stdout }}"
+
     - name: Read /dev/shm mount options (1.1.2.2)
       ansible.builtin.command:
         cmd: findmnt -no OPTIONS /dev/shm
@@ -213,6 +241,12 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_cron') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status in ['passed', 'manual']
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_ipv6_status') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_wireless') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_bluetooth') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ip_forward') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ipv4_all_log_martians') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ipv6_all_accept_ra') | first).status == 'passed'
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 

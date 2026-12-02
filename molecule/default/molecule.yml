@@ -44,6 +44,7 @@ provisioner:
         cis_set_apt_key_permissions: true
         cis_set_apt_sources_dir_permissions: true
         cis_set_apt_sources_permissions: true
+        cis_disable_ip_forward: true
 verifier:
   name: ansible
 scenario:

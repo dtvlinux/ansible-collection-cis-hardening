@@ -59,6 +59,10 @@
       ansible.builtin.import_tasks: 12_cron.yml
       tags: cis_ubuntu_2404_cron
 
+    - name: Network (3.1 to 3.3)
+      ansible.builtin.import_tasks: 13_network.yml
+      tags: cis_ubuntu_2404_network
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

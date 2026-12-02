@@ -2,7 +2,7 @@
 
 Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.04 (noble).
 
-The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3) and job schedulers (2.4).
+The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4) and network (3.1 to 3.3).
 
 ## Requirements
 
@@ -205,6 +205,41 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_set_cron_d_permissions` | 2.4.1.8 | Ensure access to /etc/cron.d is configured | 1 | 1 |
 | `cis_restrict_crontab` | 2.4.1.9 | Ensure access to crontab is configured | 1 | 1 |
 | `cis_restrict_at` | 2.4.2.1 | Ensure access to at is configured | 1 | 1 |
+| `cis_check_ipv6_status` | 3.1.1 | Ensure IPv6 status is identified | 1 | 1 |
+| `cis_disable_wireless` | 3.1.2 | Ensure wireless interfaces are not available | 1 | - |
+| `cis_disable_bluetooth` | 3.1.3 | Ensure bluetooth services are not in use | 1 | 2 |
+| `cis_disable_atm` | 3.2.1 | Ensure atm kernel module is not available | 1 | 1 |
+| `cis_disable_can` | 3.2.2 | Ensure can kernel module is not available | 1 | 1 |
+| `cis_disable_dccp` | 3.2.3 | Ensure dccp kernel module is not available | 1 | 1 |
+| `cis_disable_rds` | 3.2.4 | Ensure rds kernel module is not available | 1 | 1 |
+| `cis_disable_sctp` | 3.2.5 | Ensure sctp kernel module is not available | 1 | 1 |
+| `cis_disable_tipc` | 3.2.6 | Ensure tipc kernel module is not available | 1 | 1 |
+| `cis_disable_ip_forward` | 3.3.1.1 | Ensure net.ipv4.ip_forward is configured | 2 | 1 |
+| `cis_disable_ipv4_all_forwarding` | 3.3.1.2 | Ensure net.ipv4.conf.all.forwarding is configured | 1 | 1 |
+| `cis_disable_ipv4_default_forwarding` | 3.3.1.3 | Ensure net.ipv4.conf.default.forwarding is configured | 1 | 1 |
+| `cis_disable_ipv4_all_send_redirects` | 3.3.1.4 | Ensure net.ipv4.conf.all.send_redirects is configured | 1 | 1 |
+| `cis_disable_ipv4_default_send_redirects` | 3.3.1.5 | Ensure net.ipv4.conf.default.send_redirects is configured | 1 | 1 |
+| `cis_ignore_bogus_icmp_responses` | 3.3.1.6 | Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured | 1 | 1 |
+| `cis_ignore_icmp_broadcasts` | 3.3.1.7 | Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured | 1 | 1 |
+| `cis_disable_ipv4_all_accept_redirects` | 3.3.1.8 | Ensure net.ipv4.conf.all.accept_redirects is configured | 1 | 1 |
+| `cis_disable_ipv4_default_accept_redirects` | 3.3.1.9 | Ensure net.ipv4.conf.default.accept_redirects is configured | 1 | 1 |
+| `cis_disable_ipv4_all_secure_redirects` | 3.3.1.10 | Ensure net.ipv4.conf.all.secure_redirects is configured | 1 | 1 |
+| `cis_disable_ipv4_default_secure_redirects` | 3.3.1.11 | Ensure net.ipv4.conf.default.secure_redirects is configured | 1 | 1 |
+| `cis_enable_ipv4_all_rp_filter` | 3.3.1.12 | Ensure net.ipv4.conf.all.rp_filter is configured | 1 | 1 |
+| `cis_enable_ipv4_default_rp_filter` | 3.3.1.13 | Ensure net.ipv4.conf.default.rp_filter is configured | 1 | 1 |
+| `cis_disable_ipv4_all_source_route` | 3.3.1.14 | Ensure net.ipv4.conf.all.accept_source_route is configured | 1 | 1 |
+| `cis_disable_ipv4_default_source_route` | 3.3.1.15 | Ensure net.ipv4.conf.default.accept_source_route is configured | 1 | 1 |
+| `cis_enable_ipv4_all_log_martians` | 3.3.1.16 | Ensure net.ipv4.conf.all.log_martians is configured | 1 | 1 |
+| `cis_enable_ipv4_default_log_martians` | 3.3.1.17 | Ensure net.ipv4.conf.default.log_martians is configured | 1 | 1 |
+| `cis_enable_tcp_syncookies` | 3.3.1.18 | Ensure net.ipv4.tcp_syncookies is configured | 1 | 1 |
+| `cis_disable_ipv6_all_forwarding` | 3.3.2.1 | Ensure net.ipv6.conf.all.forwarding is configured | 1 | 1 |
+| `cis_disable_ipv6_default_forwarding` | 3.3.2.2 | Ensure net.ipv6.conf.default.forwarding is configured | 1 | 1 |
+| `cis_disable_ipv6_all_accept_redirects` | 3.3.2.3 | Ensure net.ipv6.conf.all.accept_redirects is configured | 1 | 1 |
+| `cis_disable_ipv6_default_accept_redirects` | 3.3.2.4 | Ensure net.ipv6.conf.default.accept_redirects is configured | 1 | 1 |
+| `cis_disable_ipv6_all_source_route` | 3.3.2.5 | Ensure net.ipv6.conf.all.accept_source_route is configured | 1 | 1 |
+| `cis_disable_ipv6_default_source_route` | 3.3.2.6 | Ensure net.ipv6.conf.default.accept_source_route is configured | 1 | 1 |
+| `cis_disable_ipv6_all_accept_ra` | 3.3.2.7 | Ensure net.ipv6.conf.all.accept_ra is configured | 1 | 1 |
+| `cis_disable_ipv6_default_accept_ra` | 3.3.2.8 | Ensure net.ipv6.conf.default.accept_ra is configured | 1 | 1 |
 
 ## Report
 
@@ -231,6 +266,10 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
 - `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
+- Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
+- If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.
+- `cis_disable_wireless` (3.1.2) blocks the driver modules of wireless interfaces found on the host. A loaded driver is unloaded only when nothing uses it, otherwise it is blocked from the next boot. `cis_disable_bluetooth` (3.1.3) stops and masks bluetooth.service.
+- IPv6 rules (3.3.2) pass with a note when IPv6 is disabled in the kernel. `cis_check_ipv6_status` (3.1.1) is always manual.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 
 ## Migration from 0.12.x

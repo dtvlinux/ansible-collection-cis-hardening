@@ -793,3 +793,178 @@ argument_specs:
         description:
           - "2.4.2.1 Ensure access to at is configured."
           - Unset follows cis_level and cis_profile.
+      cis_check_ipv6_status:
+        type: bool
+        description:
+          - "3.1.1 Ensure IPv6 status is identified."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_wireless:
+        type: bool
+        description:
+          - "3.1.2 Ensure wireless interfaces are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_bluetooth:
+        type: bool
+        description:
+          - "3.1.3 Ensure bluetooth services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_atm:
+        type: bool
+        description:
+          - "3.2.1 Ensure atm kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_can:
+        type: bool
+        description:
+          - "3.2.2 Ensure can kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_dccp:
+        type: bool
+        description:
+          - "3.2.3 Ensure dccp kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_rds:
+        type: bool
+        description:
+          - "3.2.4 Ensure rds kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sctp:
+        type: bool
+        description:
+          - "3.2.5 Ensure sctp kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_tipc:
+        type: bool
+        description:
+          - "3.2.6 Ensure tipc kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ip_forward:
+        type: bool
+        description:
+          - "3.3.1.1 Ensure net.ipv4.ip_forward is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_forwarding:
+        type: bool
+        description:
+          - "3.3.1.2 Ensure net.ipv4.conf.all.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_forwarding:
+        type: bool
+        description:
+          - "3.3.1.3 Ensure net.ipv4.conf.default.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.4 Ensure net.ipv4.conf.all.send_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.5 Ensure net.ipv4.conf.default.send_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_ignore_bogus_icmp_responses:
+        type: bool
+        description:
+          - "3.3.1.6 Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_ignore_icmp_broadcasts:
+        type: bool
+        description:
+          - "3.3.1.7 Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.8 Ensure net.ipv4.conf.all.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.9 Ensure net.ipv4.conf.default.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.10 Ensure net.ipv4.conf.all.secure_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.11 Ensure net.ipv4.conf.default.secure_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_all_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.12 Ensure net.ipv4.conf.all.rp_filter is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_default_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.13 Ensure net.ipv4.conf.default.rp_filter is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_source_route:
+        type: bool
+        description:
+          - "3.3.1.14 Ensure net.ipv4.conf.all.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_source_route:
+        type: bool
+        description:
+          - "3.3.1.15 Ensure net.ipv4.conf.default.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_all_log_martians:
+        type: bool
+        description:
+          - "3.3.1.16 Ensure net.ipv4.conf.all.log_martians is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_default_log_martians:
+        type: bool
+        description:
+          - "3.3.1.17 Ensure net.ipv4.conf.default.log_martians is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_tcp_syncookies:
+        type: bool
+        description:
+          - "3.3.1.18 Ensure net.ipv4.tcp_syncookies is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_forwarding:
+        type: bool
+        description:
+          - "3.3.2.1 Ensure net.ipv6.conf.all.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_forwarding:
+        type: bool
+        description:
+          - "3.3.2.2 Ensure net.ipv6.conf.default.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.3 Ensure net.ipv6.conf.all.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.4 Ensure net.ipv6.conf.default.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_source_route:
+        type: bool
+        description:
+          - "3.3.2.5 Ensure net.ipv6.conf.all.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_source_route:
+        type: bool
+        description:
+          - "3.3.2.6 Ensure net.ipv6.conf.default.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.7 Ensure net.ipv6.conf.all.accept_ra is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.8 Ensure net.ipv6.conf.default.accept_ra is configured."
+          - Unset follows cis_level and cis_profile.
