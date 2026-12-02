@@ -37,3 +37,9 @@
     state: restarted
   changed_when: false
   when: not __cis_audit
+
+- name: Reload sshd
+  ansible.builtin.shell:
+    cmd: sshd -t && systemctl try-reload-or-restart ssh
+  changed_when: false
+  when: not __cis_audit

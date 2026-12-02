@@ -2,7 +2,7 @@
 
 Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.04 (noble).
 
-The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2) and time synchronization (2.3).
+The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3) and job schedulers (2.4).
 
 ## Requirements
 
@@ -48,6 +48,7 @@ These come from the ``cis_common`` role defaults.
 |---|---|---|
 | `cis_banner_text` | warning text | Text for /etc/motd, /etc/issue and /etc/issue.net. |
 | `cis_gdm_banner_text` | warning text | Text for the GDM login screen. |
+| `cis_sshd_banner_file` | `/etc/issue.net` | Banner file for the SSH `Banner` option. |
 | `cis_grub_password_user` | `root` | GRUB superuser. |
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
@@ -111,10 +112,20 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_set_var_log_audit_nodev` | 1.1.2.7.2 | Ensure nodev option set on /var/log/audit partition | 1 | 1 |
 | `cis_set_var_log_audit_nosuid` | 1.1.2.7.3 | Ensure nosuid option set on /var/log/audit partition | 1 | 1 |
 | `cis_set_var_log_audit_noexec` | 1.1.2.7.4 | Ensure noexec option set on /var/log/audit partition | 1 | 1 |
+| `cis_check_apt_signed_by` | 1.2.1.1 | Ensure the source.list and .source files use the Signed-By option | 1 | 1 |
+| `cis_disable_apt_weak_dependencies` | 1.2.1.2 | Ensure weak dependencies are configured | 2 | 2 |
+| `cis_set_apt_key_permissions` | 1.2.1.3 | Ensure access to gpg key files are configured | 2 | - |
+| `cis_set_apt_trusted_gpg_dir_permissions` | 1.2.1.4 | Ensure access to /etc/apt/trusted.gpg.d directory is configured | 2 | - |
+| `cis_set_apt_auth_conf_dir_permissions` | 1.2.1.5 | Ensure access to /etc/apt/auth.conf.d directory is configured | 2 | - |
+| `cis_set_apt_auth_conf_permissions` | 1.2.1.6 | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured | 1 | 1 |
+| `cis_set_keyrings_dir_permissions` | 1.2.1.7 | Ensure access to /usr/share/keyrings directory is configured | 2 | - |
+| `cis_set_apt_sources_dir_permissions` | 1.2.1.8 | Ensure access to /etc/apt/sources.list.d directory is configured | 2 | - |
+| `cis_set_apt_sources_permissions` | 1.2.1.9 | Ensure access to files in /etc/apt/sources.list.d are configured | 2 | - |
 | `cis_check_package_updates` | 1.2.2.1 | Ensure updates, patches, and additional security software are installed | 1 | 1 |
 | `cis_install_apparmor` | 1.3.1.1 | Ensure apparmor packages are installed | 1 | 1 |
 | `cis_enable_apparmor_bootloader` | 1.3.1.2 | Ensure AppArmor is enabled | 1 | 1 |
 | `cis_enforce_apparmor_profiles` | 1.3.1.3 | Ensure all AppArmor Profiles are enforcing | 2 | 2 |
+| `cis_restrict_unprivileged_unconfined` | 1.3.1.4 | Ensure apparmor_restrict_unprivileged_unconfined is enabled | 1 | 1 |
 | `cis_set_grub_password` | 1.4.1 | Ensure bootloader password is set | 1 | 1 |
 | `cis_set_grub_cfg_permissions` | 1.4.2 | Ensure access to bootloader config is configured | 1 | 1 |
 | `cis_set_protected_hardlinks` | 1.5.1 | Ensure fs.protected_hardlinks is configured | 1 | 1 |
@@ -132,9 +143,13 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_configure_motd` | 1.6.1 | Ensure /etc/motd is configured | 1 | 1 |
 | `cis_configure_issue` | 1.6.2 | Ensure /etc/issue is configured | 1 | 1 |
 | `cis_configure_issue_net` | 1.6.3 | Ensure /etc/issue.net is configured | 1 | 1 |
+| `cis_check_pam_motd` | 1.6.4 | Ensure pam_motd is configured | 1 | 1 |
+| `cis_configure_sshd_banner` | 1.6.5 | Ensure sshd warning Banner is configured | 1 | 1 |
 | `cis_set_motd_permissions` | 1.6.6 | Ensure access to /etc/motd is configured | 1 | 1 |
 | `cis_set_issue_permissions` | 1.6.7 | Ensure access to /etc/issue is configured | 1 | 1 |
 | `cis_set_issue_net_permissions` | 1.6.8 | Ensure access to /etc/issue.net is configured | 1 | 1 |
+| `cis_set_pam_motd_permissions` | 1.6.9 | Ensure access to pam_motd file is configured | 1 | 1 |
+| `cis_set_sshd_banner_permissions` | 1.6.10 | Ensure access to sshd warning banner is configured | 1 | 1 |
 | `cis_configure_gdm_banner` | 1.7.1 | Ensure GDM login banner is configured | 1 | 1 |
 | `cis_disable_gdm_user_list` | 1.7.2 | Ensure GDM disable-user-list is configured | 1 | 1 |
 | `cis_configure_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
@@ -144,6 +159,7 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_enable_gdm_autorun_never` | 1.7.5 | Ensure GDM autorun-never is configured | 1 | 1 |
 | `cis_lock_gdm_autorun_never` | 1.7.5 | Ensure GDM autorun-never is configured | 1 | 1 |
 | `cis_disable_xdmcp` | 1.7.6 | Ensure XDMCP is not enabled | 1 | 1 |
+| `cis_disable_xwayland` | 1.7.7 | Ensure Xwayland is configured | 2 | 2 |
 | `cis_disable_autofs` | 2.1.1 | Ensure autofs services are not in use | 1 | 2 |
 | `cis_configure_mta_local_only` | 2.1.2 | Ensure mail transfer agents are configured for local-only mode | 1 | 1 |
 | `cis_disable_avahi` | 2.1.3 | Ensure avahi daemon services are not in use | 1 | 2 |
@@ -179,6 +195,16 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_configure_chrony` | 2.3.3.1 | Ensure chrony is configured | 1 | 1 |
 | `cis_run_chrony_as_chrony_user` | 2.3.3.2 | Ensure chrony is running as user _chrony | 1 | 1 |
 | `cis_enable_chrony` | 2.3.3.3 | Ensure chrony is enabled and running | 1 | 1 |
+| `cis_enable_cron` | 2.4.1.1 | Ensure cron daemon is enabled and active | 1 | 1 |
+| `cis_set_crontab_permissions` | 2.4.1.2 | Ensure access to /etc/crontab is configured | 1 | 1 |
+| `cis_set_cron_hourly_permissions` | 2.4.1.3 | Ensure access to /etc/cron.hourly is configured | 1 | 1 |
+| `cis_set_cron_daily_permissions` | 2.4.1.4 | Ensure access to /etc/cron.daily is configured | 1 | 1 |
+| `cis_set_cron_weekly_permissions` | 2.4.1.5 | Ensure access to /etc/cron.weekly is configured | 1 | 1 |
+| `cis_set_cron_monthly_permissions` | 2.4.1.6 | Ensure access to /etc/cron.monthly is configured | 1 | 1 |
+| `cis_set_cron_yearly_permissions` | 2.4.1.7 | Ensure access to /etc/cron.yearly is configured | 1 | 1 |
+| `cis_set_cron_d_permissions` | 2.4.1.8 | Ensure access to /etc/cron.d is configured | 1 | 1 |
+| `cis_restrict_crontab` | 2.4.1.9 | Ensure access to crontab is configured | 1 | 1 |
+| `cis_restrict_at` | 2.4.2.1 | Ensure access to at is configured | 1 | 1 |
 
 ## Report
 
@@ -201,6 +227,10 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.
 - Blocking a kernel module that is in use, for example ext4 on /, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
 - Hosts that are not Ubuntu 24.04 fail at the start.
+- `cis_restrict_crontab` (2.4.1.9) and `cis_restrict_at` (2.4.2.1) create /etc/cron.allow and /etc/at.allow. After that only root and the users listed in those files can use crontab and at. Add the users first.
+- `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
+- `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
+- `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 
 ## Migration from 0.12.x

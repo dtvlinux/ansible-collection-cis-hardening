@@ -35,6 +35,9 @@ cis_gdm_banner_text: |
   By logging in, you consent to this
   monitoring.
 
+# Banner file for the SSH Banner option (1.6.5, 1.6.10).
+cis_sshd_banner_file: /etc/issue.net
+
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
@@ -173,6 +176,24 @@ cis_set_var_log_audit_nosuid: ~
 cis_set_var_log_audit_noexec: ~
 
 # 1.2 Package management
+# 1.2.1.1 - Ensure the source.list and .source files use the Signed-By option
+cis_check_apt_signed_by: ~
+# 1.2.1.2 - Ensure weak dependencies are configured
+cis_disable_apt_weak_dependencies: ~
+# 1.2.1.3 - Ensure access to gpg key files are configured
+cis_set_apt_key_permissions: ~
+# 1.2.1.4 - Ensure access to /etc/apt/trusted.gpg.d directory is configured
+cis_set_apt_trusted_gpg_dir_permissions: ~
+# 1.2.1.5 - Ensure access to /etc/apt/auth.conf.d directory is configured
+cis_set_apt_auth_conf_dir_permissions: ~
+# 1.2.1.6 - Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured
+cis_set_apt_auth_conf_permissions: ~
+# 1.2.1.7 - Ensure access to /usr/share/keyrings directory is configured
+cis_set_keyrings_dir_permissions: ~
+# 1.2.1.8 - Ensure access to /etc/apt/sources.list.d directory is configured
+cis_set_apt_sources_dir_permissions: ~
+# 1.2.1.9 - Ensure access to files in /etc/apt/sources.list.d are configured
+cis_set_apt_sources_permissions: ~
 # 1.2.2.1 - Ensure updates, patches, and additional security software are installed
 cis_check_package_updates: ~
 
@@ -185,6 +206,8 @@ cis_enable_apparmor_bootloader: ~
 cis_enforce_apparmor_profiles: ~
 
 # 1.4 Bootloader
+# 1.3.1.4 - Ensure apparmor_restrict_unprivileged_unconfined is enabled
+cis_restrict_unprivileged_unconfined: ~
 # 1.4.1 - Ensure bootloader password is set
 cis_set_grub_password: ~
 # 1.4.2 - Ensure access to bootloader config is configured
@@ -223,6 +246,10 @@ cis_configure_motd: ~
 cis_configure_issue: ~
 # 1.6.3 - Ensure /etc/issue.net is configured
 cis_configure_issue_net: ~
+# 1.6.4 - Ensure pam_motd is configured
+cis_check_pam_motd: ~
+# 1.6.5 - Ensure sshd warning Banner is configured
+cis_configure_sshd_banner: ~
 # 1.6.6 - Ensure access to /etc/motd is configured
 cis_set_motd_permissions: ~
 # 1.6.7 - Ensure access to /etc/issue is configured
@@ -231,6 +258,10 @@ cis_set_issue_permissions: ~
 cis_set_issue_net_permissions: ~
 
 # 1.7 GNOME Display Manager
+# 1.6.9 - Ensure access to pam_motd file is configured
+cis_set_pam_motd_permissions: ~
+# 1.6.10 - Ensure access to sshd warning banner is configured
+cis_set_sshd_banner_permissions: ~
 # 1.7.1 - Ensure GDM login banner is configured
 cis_configure_gdm_banner: ~
 # 1.7.2 - Ensure GDM disable-user-list is configured
@@ -251,6 +282,8 @@ cis_lock_gdm_autorun_never: ~
 cis_disable_xdmcp: ~
 
 # 2.1 Server services
+# 1.7.7 - Ensure Xwayland is configured
+cis_disable_xwayland: ~
 # 2.1.1 - Ensure autofs services are not in use
 cis_disable_autofs: ~
 # 2.1.2 - Ensure mail transfer agents are configured for local-only mode
@@ -325,3 +358,23 @@ cis_configure_chrony: ~
 cis_run_chrony_as_chrony_user: ~
 # 2.3.3.3 - Ensure chrony is enabled and running
 cis_enable_chrony: ~
+# 2.4.1.1 - Ensure cron daemon is enabled and active
+cis_enable_cron: ~
+# 2.4.1.2 - Ensure access to /etc/crontab is configured
+cis_set_crontab_permissions: ~
+# 2.4.1.3 - Ensure access to /etc/cron.hourly is configured
+cis_set_cron_hourly_permissions: ~
+# 2.4.1.4 - Ensure access to /etc/cron.daily is configured
+cis_set_cron_daily_permissions: ~
+# 2.4.1.5 - Ensure access to /etc/cron.weekly is configured
+cis_set_cron_weekly_permissions: ~
+# 2.4.1.6 - Ensure access to /etc/cron.monthly is configured
+cis_set_cron_monthly_permissions: ~
+# 2.4.1.7 - Ensure access to /etc/cron.yearly is configured
+cis_set_cron_yearly_permissions: ~
+# 2.4.1.8 - Ensure access to /etc/cron.d is configured
+cis_set_cron_d_permissions: ~
+# 2.4.1.9 - Ensure access to crontab is configured
+cis_restrict_crontab: ~
+# 2.4.2.1 - Ensure access to at is configured
+cis_restrict_at: ~

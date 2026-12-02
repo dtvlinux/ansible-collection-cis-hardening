@@ -57,6 +57,10 @@ argument_specs:
       cis_gdm_banner_text:
         type: str
         description: Banner text for the GDM login screen.
+      cis_sshd_banner_file:
+        type: path
+        default: /etc/issue.net
+        description: Banner file for the SSH Banner option.
       cis_grub_password_user:
         type: str
         default: root
@@ -324,6 +328,51 @@ argument_specs:
         description:
           - "1.1.2.7.4 Ensure noexec option set on /var/log/audit partition."
           - Unset follows cis_level and cis_profile.
+      cis_check_apt_signed_by:
+        type: bool
+        description:
+          - "1.2.1.1 Ensure the source.list and .source files use the Signed-By option."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_apt_weak_dependencies:
+        type: bool
+        description:
+          - "1.2.1.2 Ensure weak dependencies are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_key_permissions:
+        type: bool
+        description:
+          - "1.2.1.3 Ensure access to gpg key files are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_trusted_gpg_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.4 Ensure access to /etc/apt/trusted.gpg.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_auth_conf_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.5 Ensure access to /etc/apt/auth.conf.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_auth_conf_permissions:
+        type: bool
+        description:
+          - "1.2.1.6 Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_keyrings_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.7 Ensure access to /usr/share/keyrings directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_sources_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.8 Ensure access to /etc/apt/sources.list.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_sources_permissions:
+        type: bool
+        description:
+          - "1.2.1.9 Ensure access to files in /etc/apt/sources.list.d are configured."
+          - Unset follows cis_level and cis_profile.
       cis_check_package_updates:
         type: bool
         description:
@@ -343,6 +392,11 @@ argument_specs:
         type: bool
         description:
           - "1.3.1.3 Ensure all AppArmor Profiles are enforcing."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_unprivileged_unconfined:
+        type: bool
+        description:
+          - "1.3.1.4 Ensure apparmor_restrict_unprivileged_unconfined is enabled."
           - Unset follows cis_level and cis_profile.
       cis_set_grub_password:
         type: bool
@@ -429,6 +483,16 @@ argument_specs:
         description:
           - "1.6.3 Ensure /etc/issue.net is configured."
           - Unset follows cis_level and cis_profile.
+      cis_check_pam_motd:
+        type: bool
+        description:
+          - "1.6.4 Ensure pam_motd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_sshd_banner:
+        type: bool
+        description:
+          - "1.6.5 Ensure sshd warning Banner is configured."
+          - Unset follows cis_level and cis_profile.
       cis_set_motd_permissions:
         type: bool
         description:
@@ -443,6 +507,16 @@ argument_specs:
         type: bool
         description:
           - "1.6.8 Ensure access to /etc/issue.net is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_motd_permissions:
+        type: bool
+        description:
+          - "1.6.9 Ensure access to pam_motd file is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_banner_permissions:
+        type: bool
+        description:
+          - "1.6.10 Ensure access to sshd warning banner is configured."
           - Unset follows cis_level and cis_profile.
       cis_configure_gdm_banner:
         type: bool
@@ -488,6 +562,11 @@ argument_specs:
         type: bool
         description:
           - "1.7.6 Ensure XDMCP is not enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_xwayland:
+        type: bool
+        description:
+          - "1.7.7 Ensure Xwayland is configured."
           - Unset follows cis_level and cis_profile.
       cis_disable_autofs:
         type: bool
@@ -663,4 +742,54 @@ argument_specs:
         type: bool
         description:
           - "2.3.3.3 Ensure chrony is enabled and running."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_cron:
+        type: bool
+        description:
+          - "2.4.1.1 Ensure cron daemon is enabled and active."
+          - Unset follows cis_level and cis_profile.
+      cis_set_crontab_permissions:
+        type: bool
+        description:
+          - "2.4.1.2 Ensure access to /etc/crontab is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_hourly_permissions:
+        type: bool
+        description:
+          - "2.4.1.3 Ensure access to /etc/cron.hourly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_daily_permissions:
+        type: bool
+        description:
+          - "2.4.1.4 Ensure access to /etc/cron.daily is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_weekly_permissions:
+        type: bool
+        description:
+          - "2.4.1.5 Ensure access to /etc/cron.weekly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_monthly_permissions:
+        type: bool
+        description:
+          - "2.4.1.6 Ensure access to /etc/cron.monthly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_yearly_permissions:
+        type: bool
+        description:
+          - "2.4.1.7 Ensure access to /etc/cron.yearly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_d_permissions:
+        type: bool
+        description:
+          - "2.4.1.8 Ensure access to /etc/cron.d is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_crontab:
+        type: bool
+        description:
+          - "2.4.1.9 Ensure access to crontab is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_at:
+        type: bool
+        description:
+          - "2.4.2.1 Ensure access to at is configured."
           - Unset follows cis_level and cis_profile.

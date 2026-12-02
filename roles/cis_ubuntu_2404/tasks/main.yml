@@ -55,6 +55,10 @@
       ansible.builtin.import_tasks: 11_time_sync.yml
       tags: cis_ubuntu_2404_ntp
 
+    - name: Job schedulers (2.4)
+      ansible.builtin.import_tasks: 12_cron.yml
+      tags: cis_ubuntu_2404_cron
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

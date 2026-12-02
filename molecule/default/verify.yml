@@ -98,6 +98,58 @@
         success_msg: "grub.cfg is root:root mode 0600"
       when: grub_cfg.stat.exists
 
+    - name: Check cron and at files (2.4.1.2, 2.4.1.8, 2.4.1.9)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/crontab, /etc/cron.d, /etc/cron.allow]
+      register: cron_stat
+
+    - name: Assert cron files are root owned and closed to others
+      ansible.builtin.assert:
+        that:
+          - cron_stat.results[0].stat.mode == '0600'
+          - cron_stat.results[1].stat.mode == '0700'
+          - cron_stat.results[2].stat.exists
+          - cron_stat.results[2].stat.pw_name == 'root'
+          - cron_stat.results[2].stat.gr_name in ['crontab', 'root']
+          - cron_stat.results[2].stat.mode == '0640'
+        fail_msg: "{{ cron_stat.results | map(attribute='stat') | map(attribute='mode', default='missing') | list }}"
+
+    - name: Read the effective SSH banner (1.6.5)
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: sshd_t
+      changed_when: false
+
+    - name: Assert the SSH banner is /etc/issue.net
+      ansible.builtin.assert:
+        that:
+          - "'banner /etc/issue.net' in sshd_t.stdout_lines"
+        fail_msg: "sshd -T has no banner /etc/issue.net"
+
+    - name: Read kernel.apparmor_restrict_unprivileged_unconfined (1.3.1.4)
+      ansible.builtin.command:
+        cmd: sysctl -n kernel.apparmor_restrict_unprivileged_unconfined
+      register: aa_unconfined
+      changed_when: false
+
+    - name: Assert apparmor_restrict_unprivileged_unconfined is 1 (1.3.1.4)
+      ansible.builtin.assert:
+        that:
+          - aa_unconfined.stdout == '1'
+        fail_msg: "apparmor_restrict_unprivileged_unconfined is {{ aa_unconfined.stdout }}"
+
+    - name: Check the weak dependency file (1.2.1.2)
+      ansible.builtin.slurp:
+        src: /etc/apt/apt.conf.d/60-no-weak-dependencies
+      register: weak_deps
+
+    - name: Assert weak dependencies are off
+      ansible.builtin.assert:
+        that:
+          - "'APT::Install-Recommends \"0\";' in (weak_deps.content | b64decode)"
+          - "'APT::Install-Suggests \"0\";' in (weak_deps.content | b64decode)"
+
     - name: Read /dev/shm mount options (1.1.2.2)
       ansible.builtin.command:
         cmd: findmnt -no OPTIONS /dev/shm
@@ -155,6 +207,12 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_grub_password') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_dev_shm_partition') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_dev_shm_noexec') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_crontab') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_banner') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_apt_sources_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_cron') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status in ['passed', 'manual']
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 

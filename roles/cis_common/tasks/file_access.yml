@@ -1,0 +1,105 @@
+---
+# Owner, group and mode of files and directories. Needs __cis_file_access,
+# a list of:
+#   toggle:   rule toggle
+#   path:     file or directory
+#   owner:    owner, default root
+#   group:    group, or a list of groups where the first that exists is used
+#   mode:     mode, symbolic is fine, for example "u-x,go-wx"
+#   contents: true to set the files in the directory instead of the directory
+#   create:   true to create an empty file when it does not exist
+#   package:  only check when this package is installed
+# A path that does not exist is compliant, unless create is set.
+- name: Read the groups
+  ansible.builtin.getent:
+    database: group
+  check_mode: false
+
+- name: Check the access paths
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop: "{{ __cis_file_access }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_fa_stat
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - item.package is not defined or item.package in ansible_facts.packages
+  check_mode: false
+
+- name: Find the files in the access directories
+  ansible.builtin.find:
+    paths: "{{ item.item.path }}"
+    file_type: file
+    hidden: true
+  loop: "{{ __cis_fa_stat.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+  register: __cis_fa_find
+  when:
+    - not item.skipped | default(false)
+    - item.item.contents | default(false)
+    - item.stat.isdir | default(false)
+  check_mode: false
+
+# One flat list of paths to set, with the group worked out.
+- name: Work out the file access targets
+  ansible.builtin.set_fact:
+    __cis_fa_targets: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for res in __cis_fa_stat.results if not res.skipped | default(false) -%}
+      {%- set it = res.item -%}
+      {%- set groups = [it.group | default('root')] | flatten -%}
+      {%- set grp = (groups | select('in', ansible_facts.getent_group) | first) | default('root', true) -%}
+      {%- set base = {'toggle': it.toggle, 'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode} -%}
+      {%- if it.contents | default(false) -%}
+      {%- for f in (__cis_fa_find.results | selectattr('files', 'defined') | selectattr('item.item.path', 'equalto', it.path)
+            | map(attribute='files') | first | default([], true)) -%}
+      {%- set ns.out = ns.out + [base | combine({'path': f.path, 'state': 'file'})] -%}
+      {%- endfor -%}
+      {%- elif res.stat.exists -%}
+      {%- set ns.out = ns.out + [base | combine({'path': it.path, 'state': 'directory' if res.stat.isdir else 'file'})] -%}
+      {%- elif it.create | default(false) -%}
+      {%- set ns.out = ns.out + [base | combine({'path': it.path, 'state': 'touch'})] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for it in __cis_file_access if __cis_rule_state[it.toggle].enabled -%}
+      {%- if it.package is defined and it.package not in ansible_facts.packages -%}
+      {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': 'passed', 'detail': it.package ~ ' is not installed'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for res in __cis_fa_stat.results if not res.skipped | default(false) and not res.stat.exists
+            and not res.item.create | default(false) -%}
+      {%- set ns.out = ns.out + [{'toggle': res.item.toggle, 'status': 'passed', 'detail': res.item.path ~ ' does not exist'}] -%}
+      {%- endfor -%}
+      {%- for res in __cis_fa_find.results | selectattr('files', 'defined') if res.files | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': res.item.item.toggle, 'status': 'passed', 'detail': 'no files in ' ~ res.item.item.path}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+# touch keeps the times so a second run is not a change.
+- name: Set file access
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: "{{ item.state }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+    modification_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
+    access_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
+  loop: "{{ __cis_fa_targets }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_fa_results
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record file access results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_fa_results }}"
+        what: set owner, group and mode

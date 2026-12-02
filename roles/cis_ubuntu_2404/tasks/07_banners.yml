@@ -73,3 +73,103 @@
         what: update the banner
       - result: "{{ __cis_banner_access }}"
         what: set root:root 0644
+
+# The MOTD files PAM shows, from motd= in the PAM service files.
+- name: Read the PAM service files (1.6.4, 1.6.9)
+  ansible.builtin.slurp:
+    src: "/etc/pam.d/{{ item }}"
+  loop: "{{ __cis_ubuntu_2404_pam_motd_services }}"
+  register: __cis_pam_motd_pam
+  failed_when: false
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+  check_mode: false
+
+- name: Work out the pam_motd files (1.6.4, 1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for res in __cis_pam_motd_pam.results | default([]) if res.content is defined -%}
+      {%- for line in (res.content | b64decode).splitlines() if line is search('^\\s*session\\s.*pam_motd\\.so') -%}
+      {%- set ns.out = ns.out + (line | regex_findall('motd=["\']?([^"\'\\s]+)')) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.out | unique }}
+
+- name: Look for OS details in the pam_motd files (1.6.4)
+  ansible.builtin.command:
+    argv: "{{ ['grep', '-Pil', __cis_os_pattern, '--'] + __cis_pam_motd_files }}"
+  vars:
+    # A literal \v, \r, \m or \s, or the OS name.
+    __cis_os_pattern: '(\\v|\\r|\\m|\\s|\b{{ ansible_facts.distribution | lower }}\b)'
+  register: __cis_pam_motd_grep
+  changed_when: false
+  failed_when: __cis_pam_motd_grep.rc > 2
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd_files | length > 0
+  check_mode: false
+
+# The text is site policy, so files with OS details are listed for review.
+- name: Record the pam_motd check (1.6.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set hits = __cis_pam_motd_grep.stdout_lines | default([]) -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_pam_motd',
+         'status': 'manual' if hits else 'passed',
+         'detail': ('review, OS details in: ' ~ hits | join(', ')) if hits
+                   else ('' if __cis_pam_motd_files else 'pam_motd is not used')}] }}
+  when: __cis_rule_state['cis_check_pam_motd'].enabled
+
+- name: Report that pam_motd is not used (1.6.9)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_set_pam_motd_permissions', 'status': 'passed', 'detail': 'pam_motd is not used'}] }}"
+  when:
+    - __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+    - __cis_pam_motd_files | length == 0
+
+- name: Set the SSH banner (1.6.5)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+    regexp: '^\s*Banner\s'
+    line: "Banner {{ cis_sshd_banner_file }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_sshd_banner
+  when:
+    - __cis_rule_state['cis_configure_sshd_banner'].enabled
+    - "'openssh-server' in ansible_facts.packages"
+  notify: Reload sshd
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that openssh-server is not installed (1.6.5)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_configure_sshd_banner', 'status': 'passed', 'detail': 'openssh-server is not installed'}] }}"
+  when:
+    - __cis_rule_state['cis_configure_sshd_banner'].enabled
+    - "'openssh-server' not in ansible_facts.packages"
+
+- name: Record SSH banner results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_sshd_banner }}"
+        what: set Banner in /etc/ssh/sshd_config.d/00-cis_hardening.conf
+        toggles: [cis_configure_sshd_banner]
+
+- name: Banner file access (1.6.9, 1.6.10)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: >-
+      {{ __cis_pam_motd_files | map('community.general.dict_kv', 'path')
+         | map('combine', {'toggle': 'cis_set_pam_motd_permissions', 'mode': 'u-x,go-wx'}) | list
+         + [{'toggle': 'cis_set_sshd_banner_permissions', 'path': cis_sshd_banner_file,
+             'mode': 'u-x,go-wx', 'package': 'openssh-server'}] }}
