@@ -256,12 +256,12 @@ cis_set_motd_permissions: ~
 cis_set_issue_permissions: ~
 # 1.6.8 - Ensure access to /etc/issue.net is configured
 cis_set_issue_net_permissions: ~
-
-# 1.7 GNOME Display Manager
 # 1.6.9 - Ensure access to pam_motd file is configured
 cis_set_pam_motd_permissions: ~
 # 1.6.10 - Ensure access to sshd warning banner is configured
 cis_set_sshd_banner_permissions: ~
+
+# 1.7 GNOME Display Manager
 # 1.7.1 - Ensure GDM login banner is configured
 cis_configure_gdm_banner: ~
 # 1.7.2 - Ensure GDM disable-user-list is configured
@@ -280,10 +280,10 @@ cis_enable_gdm_autorun_never: ~
 cis_lock_gdm_autorun_never: ~
 # 1.7.6 - Ensure XDMCP is not enabled
 cis_disable_xdmcp: ~
-
-# 2.1 Server services
 # 1.7.7 - Ensure Xwayland is configured
 cis_disable_xwayland: ~
+
+# 2.1 Server services
 # 2.1.1 - Ensure autofs services are not in use
 cis_disable_autofs: ~
 # 2.1.2 - Ensure mail transfer agents are configured for local-only mode
@@ -358,6 +358,8 @@ cis_configure_chrony: ~
 cis_run_chrony_as_chrony_user: ~
 # 2.3.3.3 - Ensure chrony is enabled and running
 cis_enable_chrony: ~
+
+# 2.4 Job schedulers
 # 2.4.1.1 - Ensure cron daemon is enabled and active
 cis_enable_cron: ~
 # 2.4.1.2 - Ensure access to /etc/crontab is configured

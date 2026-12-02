@@ -61,7 +61,7 @@ These come from the ``cis_common`` role defaults.
 
 Every rule has a toggle. Leave it unset to follow `cis_level` and `cis_profile`, or set it to `true` or `false`. The Server and Workstation columns show the CIS level, `-` means the rule is not part of that profile.
 
-Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed.
+Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed. The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is also unconfirmed, see below.
 
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
@@ -231,6 +231,8 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
 - `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
+- The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is unconfirmed. The v2.0.0 PDF lists both Level 1 and Level 2 Server for them and no workstation level. The role uses server 2 and no workstation level until this is confirmed.
+- `cis_disable_xwayland` (1.7.7, level 2) turns off Wayland in GDM with `WaylandEnable=false` in /etc/gdm3/custom.conf, the Ubuntu path (the benchmark text says /etc/gdm/custom.conf). Desktops then use Xorg.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 
 ## Migration from 0.12.x
