@@ -358,7 +358,6 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pwquality_complexity') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pass_max_days') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_root_access') | first).status == 'passed'
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_root_path') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_system_account_shells') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
@@ -383,13 +382,19 @@
         fail_msg: "fat row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
       when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'in', ['vfat', 'msdos', 'fat']) | list | length > 0
 
-    - name: Audit with udf and squashfs turned on
+    - name: Check for /snap/bin
+      ansible.builtin.stat:
+        path: /snap/bin
+      register: snap_bin
+
+    - name: Audit with udf, squashfs and root PATH turned on
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404
       vars:
         cis_audit_only: true
         cis_disable_udf: true
         cis_disable_squashfs: true
+        cis_check_root_path: true
         cis_skip_rules_in_use: true
         cis_report_dir: "{{ report_root }}/verify-audit"
 
@@ -402,12 +407,13 @@
         src: /etc/modprobe.d/cis_hardening.conf
       register: audit_modprobe_file
 
-    - name: Check the audit flagged udf, skipped squashfs and changed nothing
+    - name: Check the audit flagged udf and root PATH, skipped squashfs and changed nothing
       ansible.builtin.assert:
         that:
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
-          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list == ['cis_disable_udf']
+          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | sort
+            == (['cis_disable_udf'] + ([] if snap_bin.stat.exists else ['cis_check_root_path'])) | sort
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
