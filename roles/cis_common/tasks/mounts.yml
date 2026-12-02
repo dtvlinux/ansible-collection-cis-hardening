@@ -1,0 +1,111 @@
+---
+# Separate partitions and their mount options. Needs __cis_partitions:
+#   path, toggle (separate partition rule), options (list of option, toggle)
+#
+# This role does not create partitions. A path that is not a separate mount
+# is reported as manual and its option rules are skipped.
+#
+# /proc/mounts is read directly as the mount facts leave out /dev/shm.
+# An existing fstab line keeps its device (UUID= or LABEL=) and its dump
+# and passno fields. Only the mount options are changed.
+- name: Read current mounts
+  ansible.builtin.slurp:
+    src: /proc/mounts
+  register: __cis_proc_mounts
+  check_mode: false
+
+- name: Read fstab
+  ansible.builtin.slurp:
+    src: /etc/fstab
+  register: __cis_fstab
+  check_mode: false
+
+- name: Work out which partitions exist
+  ansible.builtin.set_fact:
+    __cis_mount_plan: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for part in __cis_partitions -%}
+      {%- set found = namespace(mnt={}, fstab={}) -%}
+      {%- for line in (__cis_proc_mounts.content | b64decode).splitlines() -%}
+      {%- set f = line.split() -%}
+      {%- if f | length > 3 and f[1] == part.path -%}
+      {%- set found.mnt = {'device': f[0], 'fstype': f[2], 'options': f[3]} -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for line in (__cis_fstab.content | b64decode).splitlines() -%}
+      {%- set raw = line.strip() -%}
+      {%- if raw and not raw.startswith('#') -%}
+      {%- set f = raw.split() -%}
+      {%- if f | length >= 4 and f[1] == part.path -%}
+      {%- set found.fstab = {
+            'device': f[0],
+            'fstype': f[2],
+            'options': f[3],
+            'dump': (f[4] if f | length > 4 else '0'),
+            'passno': (f[5] if f | length > 5 else '0')} -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- set mnt = found.mnt -%}
+      {%- set tab = found.fstab -%}
+      {%- set wanted = part.options | selectattr('toggle', 'in', on_toggles) | list -%}
+      {%- set ns.out = ns.out + [{
+            'path': part.path,
+            'toggle': part.toggle,
+            'mounted': mnt | length > 0,
+            'device': tab.device | default(mnt.device | default('')),
+            'fstype': tab.fstype | default(mnt.fstype | default('')),
+            'current': (tab.options | default(mnt.options | default(''))).split(',') | select | list,
+            'wanted': wanted | map(attribute='option') | list,
+            'toggles': wanted | map(attribute='toggle') | list,
+            'dump': (tab.dump | default('0')) | int,
+            'passno': (tab.passno | default('0')) | int}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  vars:
+    on_toggles: "{{ __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+
+- name: Report partitions
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for part in __cis_mount_plan -%}
+      {%- if part.mounted -%}
+      {%- set ns.out = ns.out + [{'toggle': part.toggle, 'status': 'passed', 'detail': ''}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': part.toggle, 'status': 'manual',
+            'detail': part.path ~ ' is not a separate partition, this role does not create partitions'}] -%}
+      {%- for toggle in part.toggles -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'skipped',
+            'detail': 'needs ' ~ part.path ~ ' to be a separate partition (' ~ part.toggle ~ ')'}] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Set mount options
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: "{{ item.device }}"
+    fstype: "{{ item.fstype }}"
+    opts: "{{ (item.current + item.wanted) | unique | sort | join(',') }}"
+    dump: "{{ item.dump }}"
+    passno: "{{ item.passno }}"
+    state: mounted
+    backup: true
+  loop: "{{ __cis_mount_plan }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when:
+    - item.mounted
+    - item.toggles | length > 0
+  register: __cis_mount_results
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record mount option results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_mount_results }}"
+        what: set the mount options

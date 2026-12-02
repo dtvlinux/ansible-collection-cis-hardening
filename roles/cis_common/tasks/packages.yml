@@ -1,0 +1,27 @@
+---
+# Install or remove packages. Needs __cis_packages, a list of:
+#   toggle, packages (list), state (present/absent), purge, autoremove
+- name: Install or remove packages
+  ansible.builtin.apt:
+    name: "{{ item.packages }}"
+    state: "{{ item.state }}"
+    purge: "{{ item.purge | default(false) | bool }}"
+    autoremove: "{{ item.autoremove | default(false) | bool }}"
+  loop: "{{ __cis_packages }}"
+  loop_control:
+    label: "{{ item.state }} {{ item.packages | join(', ') }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pkg_results
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record package results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_pkg_results }}"
+        what: change packages
+
+- name: Refresh package facts
+  ansible.builtin.package_facts:
+    manager: auto

@@ -1,0 +1,666 @@
+---
+argument_specs:
+  main:
+    short_description: Apply or audit the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0
+    description:
+      - Applies the CIS rules this collection supports, or audits them with I(cis_audit_only).
+      - Ends with a report of every rule and its status.
+    options:
+      cis_level:
+        type: int
+        choices: [1, 2]
+        default: 1
+        description: Hardening level. Level 2 includes level 1.
+      cis_profile:
+        type: str
+        choices: [auto, server, workstation]
+        default: auto
+        description: CIS profile. C(auto) picks workstation when a desktop package is installed.
+      cis_audit_only:
+        type: bool
+        default: false
+        description: Report only, nothing on the host is changed. C(--check) does the same.
+      cis_continue_on_error:
+        type: bool
+        default: true
+        description: Carry on with the other rules when one fails.
+      cis_fail_on_error:
+        type: bool
+        default: true
+        description: Fail at the end of an enforce run when a rule failed.
+      cis_audit_fail_on_noncompliance:
+        type: bool
+        default: false
+        description: Fail at the end of an audit run when a rule is not compliant.
+      cis_skip_rules_in_use:
+        type: bool
+        default: false
+        description:
+          - Skip a kernel module rule when the module is in use, for example squashfs while snapd is installed.
+          - When false the rule is applied and the report shows a warning.
+          - The fat module is always skipped when a fat filesystem is used
+            for an EFI system partition (/boot/efi, /efi or /boot/firmware),
+            including a vfat fstab entry that is not mounted.
+      cis_report_dir:
+        type: str
+        default: ""
+        description: Directory on the controller for the report files. Empty means no files.
+      cis_report_formats:
+        type: list
+        elements: str
+        choices: [json, csv]
+        default: [json, csv]
+        description: Report file formats.
+      cis_banner_text:
+        type: str
+        description: Banner text for /etc/motd, /etc/issue and /etc/issue.net.
+      cis_gdm_banner_text:
+        type: str
+        description: Banner text for the GDM login screen.
+      cis_grub_password_user:
+        type: str
+        default: root
+        description: GRUB superuser.
+      cis_grub_password_hash:
+        type: str
+        default: ""
+        description:
+          - GRUB password hash from grub-mkpasswd-pbkdf2.
+          - While empty, cis_set_grub_password is reported as manual and GRUB is not changed.
+      cis_grub_unrestricted_boot:
+        type: bool
+        default: true
+        description: Let the default boot entries start without the password.
+      cis_ptrace_scope:
+        type: int
+        choices: [1, 2, 3]
+        default: 1
+        description: kernel.yama.ptrace_scope value for cis_restrict_ptrace.
+      cis_ntp_daemon:
+        type: str
+        choices: [systemd-timesyncd, chrony]
+        default: systemd-timesyncd
+        description: Time daemon. The other one is removed.
+      cis_ntp_pools:
+        type: list
+        elements: dict
+        description: Time pools, each with name and options.
+      cis_ntp_servers:
+        type: list
+        elements: dict
+        description: Time servers, each with name and options.
+      cis_disable_cramfs:
+        type: bool
+        description:
+          - "1.1.1.1 Ensure cramfs kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_freevxfs:
+        type: bool
+        description:
+          - "1.1.1.2 Ensure freevxfs kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_hfs:
+        type: bool
+        description:
+          - "1.1.1.3 Ensure hfs kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_hfsplus:
+        type: bool
+        description:
+          - "1.1.1.4 Ensure hfsplus kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_jffs2:
+        type: bool
+        description:
+          - "1.1.1.5 Ensure jffs2 kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_overlay:
+        type: bool
+        description:
+          - "1.1.1.6 Ensure overlay kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_squashfs:
+        type: bool
+        description:
+          - "1.1.1.7 Ensure squashfs kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_udf:
+        type: bool
+        description:
+          - "1.1.1.8 Ensure udf kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_firewire_core:
+        type: bool
+        description:
+          - "1.1.1.9 Ensure firewire-core kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_usb_storage:
+        type: bool
+        description:
+          - "1.1.1.10 Ensure usb-storage kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_afs:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ceph:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_exfat:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ext4:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_fat:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_fscache:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_fuse:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_gfs2:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_nfs:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_nfsd:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_smbfs_common:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_check_tmp_partition:
+        type: bool
+        description:
+          - "1.1.2.1.1 Ensure /tmp is tmpfs or a separate partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_tmp_nodev:
+        type: bool
+        description:
+          - "1.1.2.1.2 Ensure nodev option set on /tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_tmp_nosuid:
+        type: bool
+        description:
+          - "1.1.2.1.3 Ensure nosuid option set on /tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_tmp_noexec:
+        type: bool
+        description:
+          - "1.1.2.1.4 Ensure noexec option set on /tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_dev_shm_partition:
+        type: bool
+        description:
+          - "1.1.2.2.1 Ensure /dev/shm is tmpfs or a separate partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dev_shm_nodev:
+        type: bool
+        description:
+          - "1.1.2.2.2 Ensure nodev option set on /dev/shm partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dev_shm_nosuid:
+        type: bool
+        description:
+          - "1.1.2.2.3 Ensure nosuid option set on /dev/shm partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dev_shm_noexec:
+        type: bool
+        description:
+          - "1.1.2.2.4 Ensure noexec option set on /dev/shm partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_home_partition:
+        type: bool
+        description:
+          - "1.1.2.3.1 Ensure separate partition exists for /home."
+          - Unset follows cis_level and cis_profile.
+      cis_set_home_nodev:
+        type: bool
+        description:
+          - "1.1.2.3.2 Ensure nodev option set on /home partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_home_nosuid:
+        type: bool
+        description:
+          - "1.1.2.3.3 Ensure nosuid option set on /home partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_var_partition:
+        type: bool
+        description:
+          - "1.1.2.4.1 Ensure separate partition exists for /var."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_nodev:
+        type: bool
+        description:
+          - "1.1.2.4.2 Ensure nodev option set on /var partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_nosuid:
+        type: bool
+        description:
+          - "1.1.2.4.3 Ensure nosuid option set on /var partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_var_tmp_partition:
+        type: bool
+        description:
+          - "1.1.2.5.1 Ensure separate partition exists for /var/tmp."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_tmp_nodev:
+        type: bool
+        description:
+          - "1.1.2.5.2 Ensure nodev option set on /var/tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_tmp_nosuid:
+        type: bool
+        description:
+          - "1.1.2.5.3 Ensure nosuid option set on /var/tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_tmp_noexec:
+        type: bool
+        description:
+          - "1.1.2.5.4 Ensure noexec option set on /var/tmp partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_var_log_partition:
+        type: bool
+        description:
+          - "1.1.2.6.1 Ensure separate partition exists for /var/log."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_nodev:
+        type: bool
+        description:
+          - "1.1.2.6.2 Ensure nodev option set on /var/log partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_nosuid:
+        type: bool
+        description:
+          - "1.1.2.6.3 Ensure nosuid option set on /var/log partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_noexec:
+        type: bool
+        description:
+          - "1.1.2.6.4 Ensure noexec option set on /var/log partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_var_log_audit_partition:
+        type: bool
+        description:
+          - "1.1.2.7.1 Ensure separate partition exists for /var/log/audit."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_audit_nodev:
+        type: bool
+        description:
+          - "1.1.2.7.2 Ensure nodev option set on /var/log/audit partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_audit_nosuid:
+        type: bool
+        description:
+          - "1.1.2.7.3 Ensure nosuid option set on /var/log/audit partition."
+          - Unset follows cis_level and cis_profile.
+      cis_set_var_log_audit_noexec:
+        type: bool
+        description:
+          - "1.1.2.7.4 Ensure noexec option set on /var/log/audit partition."
+          - Unset follows cis_level and cis_profile.
+      cis_check_package_updates:
+        type: bool
+        description:
+          - "1.2.2.1 Ensure updates, patches, and additional security software are installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_apparmor:
+        type: bool
+        description:
+          - "1.3.1.1 Ensure apparmor packages are installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_apparmor_bootloader:
+        type: bool
+        description:
+          - "1.3.1.2 Ensure AppArmor is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enforce_apparmor_profiles:
+        type: bool
+        description:
+          - "1.3.1.3 Ensure all AppArmor Profiles are enforcing."
+          - Unset follows cis_level and cis_profile.
+      cis_set_grub_password:
+        type: bool
+        description:
+          - "1.4.1 Ensure bootloader password is set."
+          - Unset follows cis_level and cis_profile.
+      cis_set_grub_cfg_permissions:
+        type: bool
+        description:
+          - "1.4.2 Ensure access to bootloader config is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_protected_hardlinks:
+        type: bool
+        description:
+          - "1.5.1 Ensure fs.protected_hardlinks is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_protected_symlinks:
+        type: bool
+        description:
+          - "1.5.2 Ensure fs.protected_symlinks is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_ptrace:
+        type: bool
+        description:
+          - "1.5.3 Ensure kernel.yama.ptrace_scope is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_suid_dumpable:
+        type: bool
+        description:
+          - "1.5.4 Ensure fs.suid_dumpable is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dmesg_restrict:
+        type: bool
+        description:
+          - "1.5.5 Ensure kernel.dmesg_restrict is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_prelink:
+        type: bool
+        description:
+          - "1.5.6 Ensure prelink is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_apport:
+        type: bool
+        description:
+          - "1.5.7 Ensure Automatic Error Reporting is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_kptr_restrict:
+        type: bool
+        description:
+          - "1.5.8 Ensure kernel.kptr_restrict is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_aslr:
+        type: bool
+        description:
+          - "1.5.9 Ensure kernel.randomize_va_space is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_core_hard_limit:
+        type: bool
+        description:
+          - "1.5.10 Ensure core file size is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_coredump_process_size_max:
+        type: bool
+        description:
+          - "1.5.11 Ensure systemd-coredump ProcessSizeMax is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_coredump_storage:
+        type: bool
+        description:
+          - "1.5.12 Ensure systemd-coredump Storage is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_motd:
+        type: bool
+        description:
+          - "1.6.1 Ensure /etc/motd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_issue:
+        type: bool
+        description:
+          - "1.6.2 Ensure /etc/issue is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_issue_net:
+        type: bool
+        description:
+          - "1.6.3 Ensure /etc/issue.net is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_motd_permissions:
+        type: bool
+        description:
+          - "1.6.6 Ensure access to /etc/motd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_issue_permissions:
+        type: bool
+        description:
+          - "1.6.7 Ensure access to /etc/issue is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_issue_net_permissions:
+        type: bool
+        description:
+          - "1.6.8 Ensure access to /etc/issue.net is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_gdm_banner:
+        type: bool
+        description:
+          - "1.7.1 Ensure GDM login banner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_gdm_user_list:
+        type: bool
+        description:
+          - "1.7.2 Ensure GDM disable-user-list is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_gdm_screen_lock:
+        type: bool
+        description:
+          - "1.7.3 Ensure GDM screen lock is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_lock_gdm_screen_lock:
+        type: bool
+        description:
+          - "1.7.3 Ensure GDM screen lock is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_gdm_automount:
+        type: bool
+        description:
+          - "1.7.4 Ensure GDM automount is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_lock_gdm_automount:
+        type: bool
+        description:
+          - "1.7.4 Ensure GDM automount is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_gdm_autorun_never:
+        type: bool
+        description:
+          - "1.7.5 Ensure GDM autorun-never is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_lock_gdm_autorun_never:
+        type: bool
+        description:
+          - "1.7.5 Ensure GDM autorun-never is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_xdmcp:
+        type: bool
+        description:
+          - "1.7.6 Ensure XDMCP is not enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_autofs:
+        type: bool
+        description:
+          - "2.1.1 Ensure autofs services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_mta_local_only:
+        type: bool
+        description:
+          - "2.1.2 Ensure mail transfer agents are configured for local-only mode."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_avahi:
+        type: bool
+        description:
+          - "2.1.3 Ensure avahi daemon services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_check_listening_services:
+        type: bool
+        description:
+          - "2.1.4 Ensure only approved services are listening on a network interface."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_dhcp_server:
+        type: bool
+        description:
+          - "2.1.5 Ensure dhcp server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_web_server:
+        type: bool
+        description:
+          - "2.1.6 Ensure web server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_dns_server:
+        type: bool
+        description:
+          - "2.1.7 Ensure dns server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ftp_server:
+        type: bool
+        description:
+          - "2.1.8 Ensure ftp server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_dnsmasq:
+        type: bool
+        description:
+          - "2.1.9 Ensure dnsmasq services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ldap_server:
+        type: bool
+        description:
+          - "2.1.10 Ensure ldap server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_mail_access_server:
+        type: bool
+        description:
+          - "2.1.11 Ensure message access server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_nfs_server:
+        type: bool
+        description:
+          - "2.1.12 Ensure network file system services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_nis_server:
+        type: bool
+        description:
+          - "2.1.13 Ensure nis server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_print_server:
+        type: bool
+        description:
+          - "2.1.14 Ensure print server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_rpcbind:
+        type: bool
+        description:
+          - "2.1.15 Ensure rpcbind services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_rsync:
+        type: bool
+        description:
+          - "2.1.16 Ensure rsync services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_samba:
+        type: bool
+        description:
+          - "2.1.17 Ensure samba file server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_snmp:
+        type: bool
+        description:
+          - "2.1.18 Ensure snmp services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_telnet_server:
+        type: bool
+        description:
+          - "2.1.19 Ensure telnet server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_tftp_server:
+        type: bool
+        description:
+          - "2.1.20 Ensure tftp server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_web_proxy:
+        type: bool
+        description:
+          - "2.1.21 Ensure web proxy server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_xinetd:
+        type: bool
+        description:
+          - "2.1.22 Ensure xinetd services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_xserver:
+        type: bool
+        description:
+          - "2.1.23 Ensure X window server services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_nis_client:
+        type: bool
+        description:
+          - "2.2.1 Ensure nis client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_rsh_client:
+        type: bool
+        description:
+          - "2.2.2 Ensure rsh client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_talk_client:
+        type: bool
+        description:
+          - "2.2.3 Ensure talk client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_telnet_client:
+        type: bool
+        description:
+          - "2.2.4 Ensure telnet client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_ldap_client:
+        type: bool
+        description:
+          - "2.2.5 Ensure ldap client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_ftp_client:
+        type: bool
+        description:
+          - "2.2.6 Ensure ftp client is not installed."
+          - Unset follows cis_level and cis_profile.
+      cis_use_single_time_daemon:
+        type: bool
+        description:
+          - "2.3.1.1 Ensure a single time synchronization daemon is in use."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_timesyncd:
+        type: bool
+        description:
+          - "2.3.2.1 Ensure systemd-timesyncd configured with authorized timeserver."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_timesyncd:
+        type: bool
+        description:
+          - "2.3.2.2 Ensure systemd-timesyncd is enabled and running."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_chrony:
+        type: bool
+        description:
+          - "2.3.3.1 Ensure chrony is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_run_chrony_as_chrony_user:
+        type: bool
+        description:
+          - "2.3.3.2 Ensure chrony is running as user _chrony."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_chrony:
+        type: bool
+        description:
+          - "2.3.3.3 Ensure chrony is enabled and running."
+          - Unset follows cis_level and cis_profile.

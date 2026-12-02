@@ -1,0 +1,112 @@
+---
+# End of a run. One line per rule with the worst status seen for it:
+# failed > changed > manual > passed > skipped.
+- name: Report block
+  when: __cis_rule_state is defined
+  block:
+    - name: Build the CIS report
+      ansible.builtin.set_fact:
+        cis_report: >-
+          {%- set rank = {'skipped': 1, 'passed': 2, 'manual': 3, 'changed': 4, 'failed': 5} -%}
+          {%- set names = ['', 'skipped', 'passed', 'manual', 'changed', 'failed'] -%}
+          {%- set ns = namespace(rules=[], counts={'passed': 0, 'changed': 0, 'failed': 0, 'manual': 0, 'skipped': 0}) -%}
+          {%- for rule in __cis_rules -%}
+          {%- set state = __cis_rule_state[rule.toggle] -%}
+          {%- set rows = __cis_rows | selectattr('toggle', 'equalto', rule.toggle) | list -%}
+          {%- if not state.enabled -%}
+          {%- set status = 'skipped' -%}
+          {%- set detail = state.reason -%}
+          {%- elif rows | length == 0 -%}
+          {%- set status = 'skipped' -%}
+          {%- set detail = 'no result, the task did not run' -%}
+          {%- else -%}
+          {%- set status = names[rows | map(attribute='status') | map('extract', rank) | max] -%}
+          {%- set detail = rows | selectattr('status', 'equalto', status) | map(attribute='detail') | select | unique | join('; ') -%}
+          {%- endif -%}
+          {%- set ns.counts = ns.counts | combine({status: ns.counts[status] + 1}) -%}
+          {%- set ns.rules = ns.rules + [{
+                'id': rule.id, 'v1_id': rule.v1_id, 'toggle': rule.toggle, 'title': rule.title,
+                'type': rule.type, 'level': rule.levels[__cis_profile], 'status': status,
+                'detail': detail, 'warning': __cis_warnings[rule.toggle] | default('')}] -%}
+          {%- endfor -%}
+          {{ {'host': inventory_hostname,
+              'benchmark': __cis_os.benchmark,
+              'benchmark_version': __cis_os.benchmark_version,
+              'mode': 'audit' if __cis_audit else 'enforce',
+              'level': cis_level | int,
+              'profile': __cis_profile,
+              'date': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ'),
+              'summary': ns.counts,
+              'legacy_vars': __cis_legacy_vars,
+              'rules': ns.rules} }}
+
+    - name: Show the CIS report
+      ansible.builtin.debug:
+        msg: >-
+          {%- set r = cis_report -%}
+          {%- set s = r.summary -%}
+          {%- set ns = namespace(lines=[
+                r.benchmark ~ ' ' ~ r.benchmark_version ~ ', ' ~ r.mode ~ ' run, level ' ~ r.level ~ ' ' ~ r.profile,
+                'passed ' ~ s.passed ~ ', changed ' ~ s.changed ~ ', failed ' ~ s.failed
+                ~ ', manual ' ~ s.manual ~ ', skipped ' ~ s.skipped]) -%}
+          {%- for rule in r.rules if rule.status in ['failed', 'changed', 'manual'] -%}
+          {%- set ns.lines = ns.lines + [rule.status ~ ': ' ~ (rule.id or 'v1 ' ~ rule.v1_id) ~ ' ' ~ rule.toggle
+                ~ (' - ' ~ rule.detail if rule.detail else '')] -%}
+          {%- endfor -%}
+          {%- for rule in r.rules if rule.warning -%}
+          {%- set ns.lines = ns.lines + ['warning: ' ~ (rule.id or 'v1 ' ~ rule.v1_id) ~ ' ' ~ rule.toggle ~ ' - ' ~ rule.warning] -%}
+          {%- endfor -%}
+          {{ ns.lines }}
+
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ cis_report_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when: cis_report_dir | length > 0
+
+    - name: Write the JSON report
+      ansible.builtin.copy:
+        content: "{{ cis_report | to_nice_json }}\n"
+        dest: "{{ cis_report_dir }}/cis_report_{{ inventory_hostname }}.json"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when:
+        - cis_report_dir | length > 0
+        - "'json' in cis_report_formats"
+
+    - name: Write the CSV report
+      ansible.builtin.template:
+        src: cis_report.csv.j2
+        dest: "{{ cis_report_dir }}/cis_report_{{ inventory_hostname }}.csv"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when:
+        - cis_report_dir | length > 0
+        - "'csv' in cis_report_formats"
+
+    - name: Fail when a rule failed
+      ansible.builtin.fail:
+        msg: "{{ cis_report.summary.failed }} CIS rule(s) failed, see the report above"
+      when:
+        - not __cis_audit
+        - cis_fail_on_error | bool
+        - cis_report.summary.failed > 0
+
+    - name: Fail when the host is not compliant
+      ansible.builtin.fail:
+        msg: "{{ cis_report.summary.failed }} CIS rule(s) not compliant, see the report above"
+      when:
+        - __cis_audit
+        - cis_audit_fail_on_noncompliance | bool
+        - cis_report.summary.failed > 0

@@ -1,2 +1,37 @@
 ---
 requires_ansible: '>=2.16.0'
+plugin_routing:
+  modules:
+    check_gpg_keys:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+    check_repositories:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+    check_package_updates:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+    check_listening_services:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+    disable_modules:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+    dedicated_disk_partition:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This module is no longer used by the roles and will be removed in 1.0.0.
+  filter:
+    current_mount_options:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This filter is no longer used by the roles and will be removed in 1.0.0.
+    dedicated_disk_size:
+      deprecation:
+        removal_version: 1.0.0
+        warning_text: This filter is no longer used by the roles and will be removed in 1.0.0.

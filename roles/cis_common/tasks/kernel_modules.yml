@@ -1,0 +1,154 @@
+---
+# Block kernel modules. Needs __cis_kernel_modules and __cis_modprobe_file.
+#
+# Each module gets "install <name> /bin/false" and "blacklist <name>" in the
+# modprobe file. A loaded module is unloaded only when nothing uses it.
+#
+# In use: a mounted filesystem of that type, or a package that needs it (for
+# example snapd and squashfs). By default the rule is still applied and the
+# report shows a warning. With cis_skip_rules_in_use the rule is skipped.
+# The fat module is always skipped when a fat filesystem is used for an
+# EFI system partition (/boot/efi, /efi or /boot/firmware), including a
+# vfat fstab entry that is not mounted, so the ESP stays usable after a
+# reboot.
+- name: Read loaded kernel modules
+  ansible.builtin.slurp:
+    src: /proc/modules
+  register: __cis_proc_modules
+  check_mode: false
+
+- name: Read fstab
+  ansible.builtin.slurp:
+    src: /etc/fstab
+  register: __cis_fstab
+  check_mode: false
+
+- name: Work out which kernel modules are in use
+  ansible.builtin.set_fact:
+    __cis_loaded_modules: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for line in (__cis_proc_modules.content | b64decode).splitlines() -%}
+      {%- set fields = line.split() -%}
+      {%- set ns.out = ns.out | combine({fields[0]: fields[2] | int}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_module_in_use: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for km in __cis_kernel_modules -%}
+      {%- set found = namespace(reasons=[]) -%}
+      {%- for mnt in ansible_facts['mounts'] | default([]) -%}
+      {%- if mnt.fstype in km.fstypes or (km.module == 'fuse' and mnt.fstype.startswith('fuse.')) -%}
+      {%- set found.reasons = found.reasons + [mnt.fstype ~ ' mounted on ' ~ mnt.mount] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for pkg in km.in_use_packages if pkg in ansible_facts.packages -%}
+      {%- set found.reasons = found.reasons + [pkg ~ ' is installed'] -%}
+      {%- endfor -%}
+      {%- set ns.out = ns.out | combine({km.toggle: found.reasons | unique | join(', ')}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Work out whether a fat filesystem is used for the EFI system partition
+  ansible.builtin.set_fact:
+    __cis_esp_fat_reason: >-
+      {%- set ns = namespace(reasons=[], seen=[]) -%}
+      {%- for mnt in ansible_facts['mounts'] | default([]) -%}
+      {%- if mnt.mount in __cis_esp_paths and mnt.fstype in __cis_fat_types -%}
+      {%- set ns.reasons = ns.reasons + [mnt.fstype ~ ' mounted on ' ~ mnt.mount] -%}
+      {%- set ns.seen = ns.seen + [mnt.mount] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for line in (__cis_fstab.content | b64decode).splitlines() -%}
+      {%- set raw = line.strip() -%}
+      {%- if raw and not raw.startswith('#') -%}
+      {%- set f = raw.split() -%}
+      {%- if f | length >= 3 and f[1] in __cis_esp_paths and f[2] in __cis_fat_types and f[1] not in ns.seen -%}
+      {%- set ns.reasons = ns.reasons + [f[2] ~ ' in fstab for ' ~ f[1] ~ ' (not mounted)'] -%}
+      {%- set ns.seen = ns.seen + [f[1]] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.reasons | unique | join(', ') }}
+  vars:
+    __cis_esp_paths: ['/boot/efi', '/efi', '/boot/firmware']
+    __cis_fat_types: ['vfat', 'msdos', 'fat']
+
+- name: Work out which in-use kernel modules to skip
+  ansible.builtin.set_fact:
+    __cis_module_skip: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled -%}
+      {%- if (__cis_fat_types | intersect(km.fstypes | default([]))) and __cis_esp_fat_reason -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_esp_fat_reason
+            ~ '; skipped because a fat filesystem is used for the EFI system partition'}) -%}
+      {%- elif __cis_module_in_use[km.toggle] and cis_skip_rules_in_use | bool -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle]
+            ~ ' (cis_skip_rules_in_use is true)'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  vars:
+    __cis_esp_paths: ['/boot/efi', '/efi', '/boot/firmware']
+    __cis_fat_types: ['vfat', 'msdos', 'fat']
+
+- name: Record kernel modules that are in use
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set ns = namespace(out=__cis_warnings) -%}
+      {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled -%}
+      {%- if km.toggle in __cis_module_skip -%}
+      {%- set ns.out = ns.out | combine({km.toggle: __cis_module_skip[km.toggle]}) -%}
+      {%- elif __cis_module_in_use[km.toggle] -%}
+      {%- set ns.out = ns.out | combine({km.toggle: 'in use: ' ~ __cis_module_in_use[km.toggle] ~ '; applied anyway'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle, detail in __cis_module_skip.items() -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'skipped', 'detail': detail}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Block kernel modules in modprobe configuration
+  ansible.builtin.lineinfile:
+    path: "{{ __cis_modprobe_file }}"
+    regexp: "^{{ item.1 }} {{ item.0.module }}(\\s|$)"
+    line: "{{ item.1 }} {{ item.0.module }}{{ ' /bin/false' if item.1 == 'install' else '' }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_kernel_modules | product(['install', 'blacklist']) | list }}"
+  loop_control:
+    label: "{{ item.1 }} {{ item.0.module }}"
+  when:
+    - __cis_rule_state[item.0.toggle].enabled
+    - item.0.toggle not in __cis_module_skip
+  register: __cis_km_lines
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Unload blocked kernel modules that are loaded but not used
+  community.general.modprobe:
+    name: "{{ item.module }}"
+    state: absent
+  loop: "{{ __cis_kernel_modules }}"
+  loop_control:
+    label: "{{ item.module }}"
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - __cis_module_in_use[item.toggle] | length == 0
+    - __cis_loaded_modules[item.module | replace('-', '_')] | default(-1) == 0
+  register: __cis_km_unload
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record kernel module results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_km_lines }}"
+        what: update {{ __cis_modprobe_file }}
+      - result: "{{ __cis_km_unload }}"
+        what: unload the module

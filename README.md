@@ -53,10 +53,44 @@ The roles and modules in this collection can be used on systems that are in use,
 
 1. Never deploy this collection to production systems without prior testing against non-production systems.
 2. Ensure that multiple teams are involved in said testing to provide feedback on any issues in their areas of responsibility.
-3. The above two points is applicable even when updating individual variable values. You must confirm the impact of a change.
+3. The above two points apply even when updating individual variable values. You must confirm the impact of a change.
 4. Always have a working backup, restore and disaster recovery process in place and confirmed as working.
 
-Certain hardening tasks trigger a system reboot or service restarts and will affect availability. Those tasks can be toggled on or off with Boolean variables, or with a dedicated reboot variable.
+Certain hardening tasks restart services and will affect availability. Every rule can be turned on or off with its own variable. Run in audit mode first to see what would change.
+
+## Roles
+
+- ``cis_ubuntu_2404``: CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role README](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/roles/cis_ubuntu_2404/README.md) for every variable.
+- ``cis_common``: shared tasks used by the OS roles. It is not run on its own.
+
+## Usage
+
+```yaml
+- name: Harden
+  hosts: all
+  become: true
+  tasks:
+    - name: Apply CIS Ubuntu 24.04
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_level: 1
+        cis_report_dir: reports
+```
+
+Main settings:
+
+- ``cis_level``: 1 or 2.
+- ``cis_profile``: ``auto``, ``server`` or ``workstation``.
+- ``cis_audit_only``: report only, nothing is changed. Running with ``--check`` does the same.
+- ``cis_report_dir``: directory on the controller for the JSON and CSV report files.
+- ``cis_skip_rules_in_use``: skip a kernel module rule when the module is in use (for example squashfs with snapd). By default the rule is applied and the report shows a warning. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
+
+Each rule has a toggle named after what it does, for example ``cis_disable_cramfs`` or ``cis_remove_telnet_client``. Leave it unset to follow ``cis_level`` and ``cis_profile``, or set it to ``true`` or ``false``.
+
+At the end of a run the role shows a report with the status of each rule: passed, changed, failed, manual or skipped. A failed rule does not stop the other rules. The play fails at the end if any rule failed.
+
+Version 0.13.0 renamed all variables. Variables from 0.12.x and older are ignored with a warning. The role README has a table of old and new names.
 
 ## Testing
 
@@ -64,7 +98,7 @@ ansible-core versions tested:
 
 - ansible-core 2.20
 
-Molecule tests the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot):
+Molecule tests the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot). It audits the fresh VM, converges, checks idempotence, then checks the host, the report files and a second audit:
 
 ```shell
 molecule test
@@ -72,7 +106,7 @@ molecule test
 
 ``molecule/scripts/run-molecule-vm.sh`` starts one VM at a time with KVM via ``sudo -n``. SSH is on ``127.0.0.1``, port 2230 or higher. Images and overlays are stored under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}``. Set ``MOLECULE_VMS_DIR`` to change the work directory. Set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection, ``ansible.posix`` and ``community.general``. The VM is not started unless ``MemAvailable`` is at least the VM memory plus 700 MiB.
 
-The scenario is Ubuntu 24.04, BIOS only. The fat kernel-module rule can prevent ``/boot/efi`` from mounting after a reboot. The Ubuntu 24.04 BIOS cloud image run on 1 December 2026 (Europe/London) was idempotent on the second converge (``changed=0``).
+The scenario is Ubuntu 24.04, BIOS only. Last run: 1 December 2026, idempotent on the second converge (``changed=0``). The fat module is skipped when a fat filesystem is used for an EFI system partition.
 
 ## Support
 

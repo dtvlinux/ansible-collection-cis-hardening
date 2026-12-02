@@ -1,0 +1,25 @@
+---
+# Kernel parameters. Needs __cis_sysctl (toggle, key, value) and
+# __cis_sysctl_file.
+- name: Set kernel parameters
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    sysctl_file: "{{ __cis_sysctl_file }}"
+    sysctl_set: true
+    reload: true
+  loop: "{{ __cis_sysctl }}"
+  loop_control:
+    label: "{{ item.key }} = {{ item.value }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_sysctl_results
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record kernel parameter results
+  ansible.builtin.import_tasks: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_sysctl_results }}"
+        what: set the kernel parameter

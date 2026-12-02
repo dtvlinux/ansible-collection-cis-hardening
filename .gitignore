@@ -220,3 +220,7 @@ molecule/*/cache/
 
 # ansible-test output
 tests/output/
+
+# CIS Benchmark PDFs and text extracts must not be committed
+*.pdf
+cis-benchmarks/

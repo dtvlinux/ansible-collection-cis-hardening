@@ -1,10 +1,11 @@
 ---
-# 0.11.1 name fixes: overlay and ext4 blacklists, talk absent,
-# dovecot.socket masked when the unit exists.
+# Checks the host after converge, the converge report, and an audit-only run.
 - name: Verify
   hosts: all
   become: true
   gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
   tasks:
     - name: Read the CIS kernel-module modprobe config
       ansible.builtin.slurp:
@@ -15,7 +16,7 @@
       ansible.builtin.set_fact:
         cis_modprobe_text: "{{ cis_modprobe.content | b64decode }}"
 
-    - name: Confirm overlay is blacklisted and blocked (rule 1.1.1.6, 0.11.1 fix)
+    - name: Confirm overlay is blacklisted and blocked (1.1.1.6)
       ansible.builtin.assert:
         that:
           - "'blacklist overlay' in cis_modprobe_text"
@@ -27,7 +28,7 @@
           {{ cis_modprobe_text }}
         success_msg: "overlay is blacklisted; overlayfs is not referenced"
 
-    - name: Confirm ext4 is blacklisted and blocked (rule 1.1.1.10 ext, 0.11.1 fix)
+    - name: Confirm ext4 is blacklisted and blocked (1.1.1.11)
       ansible.builtin.assert:
         that:
           - "'blacklist ext4' in cis_modprobe_text"
@@ -48,7 +49,7 @@
         fail_msg: "cramfs was not blacklisted"
         success_msg: "cramfs is blacklisted"
 
-    - name: Check that the talk package is absent (rule 2.2.3, 0.11.1 fix)
+    - name: Check that the talk package is absent (2.2.3)
       ansible.builtin.package_facts:
         manager: auto
 
@@ -56,10 +57,10 @@
       ansible.builtin.assert:
         that:
           - "'talk' not in ansible_facts.packages"
-        fail_msg: "Package 'talk' is still installed; rule 2.2.3 did not remove it"
+        fail_msg: "Package 'talk' is still installed; cis_remove_talk_client did not remove it"
         success_msg: "talk is not installed"
 
-    - name: Assert rsh-client is not installed (rule 2.2.2, still distinct from 2.2.3)
+    - name: Assert rsh-client is not installed (2.2.2)
       ansible.builtin.assert:
         that:
           - "'rsh-client' not in ansible_facts.packages"
@@ -69,7 +70,7 @@
     - name: Gather service facts for dovecot
       ansible.builtin.service_facts:
 
-    - name: Assert dovecot.socket is masked when the unit exists (rule 2.1.8, 0.11.1 fix)
+    - name: Assert dovecot.socket is masked when the unit exists (2.1.11)
       ansible.builtin.assert:
         that:
           - >-
@@ -81,7 +82,7 @@
           {{ ansible_facts.services['dovecot.socket'] | default('missing') }}
         success_msg: "dovecot.socket is masked or not present on this image"
 
-    - name: Check bootloader config permissions when /boot/grub/grub.cfg exists (rule 1.4.2)
+    - name: Check bootloader config permissions when /boot/grub/grub.cfg exists (1.4.2)
       ansible.builtin.stat:
         path: /boot/grub/grub.cfg
       register: grub_cfg
@@ -96,3 +97,111 @@
         fail_msg: "grub.cfg permissions were not hardened"
         success_msg: "grub.cfg is root:root mode 0600"
       when: grub_cfg.stat.exists
+
+    - name: Read /dev/shm mount options (1.1.2.2)
+      ansible.builtin.command:
+        cmd: findmnt -no OPTIONS /dev/shm
+      register: shm_opts
+      changed_when: false
+
+    - name: Check /dev/shm has nodev, nosuid and noexec
+      ansible.builtin.assert:
+        that:
+          - "'nodev' in shm_opts.stdout.split(',')"
+          - "'nosuid' in shm_opts.stdout.split(',')"
+          - "'noexec' in shm_opts.stdout.split(',')"
+        fail_msg: "/dev/shm options: {{ shm_opts.stdout }}"
+
+    - name: Read the /dev/shm fstab fields
+      ansible.builtin.command:
+        cmd: awk '$2=="/dev/shm" && $1 !~ /^#/ {print $1, $5, $6}' /etc/fstab
+      register: shm_fstab
+      changed_when: false
+
+    - name: Check /dev/shm fstab kept the device and fsck fields
+      ansible.builtin.assert:
+        that:
+          - shm_fstab.stdout == 'tmpfs 1 2'
+        fail_msg: "/dev/shm fstab fields: {{ shm_fstab.stdout }}"
+
+    - name: Read the fstab device for / and /boot
+      ansible.builtin.command:
+        cmd: awk '$1 !~ /^#/ && ($2=="/" || $2=="/boot") {print $1}' /etc/fstab
+      register: root_boot_fstab
+      changed_when: false
+
+    - name: Check / and /boot still use UUID or LABEL in fstab
+      ansible.builtin.assert:
+        that:
+          - root_boot_fstab.stdout_lines | length > 0
+          - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
+        fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
+
+    - name: Read the converge report
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_csv: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.csv') }}"
+
+    - name: Check the converge report (last run was idempotence)
+      ansible.builtin.assert:
+        that:
+          - converge_report.mode == 'enforce'
+          - converge_report.summary.failed == 0
+          - converge_report.summary.changed == 0
+          - converge_report.rules | length == converge_csv.splitlines() | length - 1
+          - converge_csv.splitlines()[0] == 'id,v1_id,toggle,title,level,status,detail,warning'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_package_updates') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_grub_password') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_dev_shm_partition') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_dev_shm_noexec') | first).status == 'passed'
+        fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
+        success_msg: "Converge report: {{ converge_report.summary }}"
+
+    - name: Check the ext4 in-use warning
+      ansible.builtin.assert:
+        that:
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first).warning is search('mounted on /')
+        fail_msg: "ext4 row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
+
+    - name: Check the fat rule is skipped when /boot/efi is mounted
+      ansible.builtin.assert:
+        that:
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).status == 'skipped'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).detail is search('/boot/efi')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).warning is search('/boot/efi')
+          - "'install fat /bin/false' not in cis_modprobe_text"
+          - "'blacklist fat' not in cis_modprobe_text"
+        fail_msg: "fat row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
+      when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'in', ['vfat', 'msdos', 'fat']) | list | length > 0
+
+    - name: Audit with udf and squashfs turned on
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_audit_only: true
+        cis_disable_udf: true
+        cis_disable_squashfs: true
+        cis_skip_rules_in_use: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the audit report and modprobe config
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Read the modprobe config after the audit
+      ansible.builtin.slurp:
+        src: /etc/modprobe.d/cis_hardening.conf
+      register: audit_modprobe_file
+
+    - name: Check the audit flagged udf, skipped squashfs and changed nothing
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list == ['cis_disable_udf']
+          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
+          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
+          - "'udf' not in (audit_modprobe_file.content | b64decode)"
+        fail_msg: "Unexpected audit report: {{ audit_report.summary }} {{ audit_report.rules | selectattr('status', 'equalto', 'failed') | list }}"
+        success_msg: "Audit report: {{ audit_report.summary }}"

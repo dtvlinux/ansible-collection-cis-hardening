@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 
 cat << EOF
-set superusers="{{ cis_ubuntu_2404_rule_1_4_1_password_user }}"
-password_pbkdf2 {{ cis_ubuntu_2404_rule_1_4_1_password_user }} {{ cis_ubuntu_2404_rule_1_4_1_password_hash }}
+set superusers="{{ cis_grub_password_user }}"
+password_pbkdf2 {{ cis_grub_password_user }} {{ cis_grub_password_hash }}
 EOF

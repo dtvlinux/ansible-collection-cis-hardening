@@ -13,6 +13,11 @@ short_description: Check for upgradable packages using apt for CIS auditing
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: Use ansible.builtin.command with apt-get -s upgrade.
 description:
   - This module runs apt list --upgradable, parses the output, and extracts information about upgradable packages.
   - It returns the results in a structured list of dictionaries for auditing purposes, such as CIS Ubuntu benchmarks.

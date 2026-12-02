@@ -13,6 +13,11 @@ short_description: Gather and format APT repository metadata for CIS reporting
 author:
   - Michael Lucraft (@dtvlinux)
 version_added: "1.0.0"
+deprecated:
+  removed_in: 1.0.0
+  removed_from_collection: dtvlinux.cis_hardening
+  why: This module is no longer used by the roles.
+  alternative: Use ansible.builtin.command with apt-cache policy.
 description:
   - "This module executes 'apt-cache policy' to identify all active package manager repositories on the system."
   - "It parses the output to extract the Priority, Repository URL, Release Metadata, and Site Origin for each entry."
@@ -94,7 +99,7 @@ def run_command(cmd):
     try:
         result = subprocess.check_output(['apt-cache', 'policy'], stderr=subprocess.STDOUT)
         return result.decode('utf-8')
-    except subprocess.CalledProcessError as e:
+    except subprocess.CalledProcessError:
         return ""
 
 

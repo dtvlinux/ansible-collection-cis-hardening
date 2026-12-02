@@ -1,0 +1,83 @@
+---
+# Start of a run. Needs __cis_os and __cis_rules from the OS role.
+- name: Gather the facts the rules need
+  ansible.builtin.setup:
+    gather_subset:
+      - min
+      - mounts
+  when: ansible_facts['distribution_release'] is not defined or ansible_facts['mounts'] is not defined
+
+- name: Check the operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == __cis_os.distribution
+      - ansible_facts['distribution_release'] == __cis_os.release
+    fail_msg: >-
+      {{ __cis_os.name }} needs {{ __cis_os.distribution }} {{ __cis_os.release }},
+      this host is {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_release'] }}
+    quiet: true
+
+- name: Check the general settings
+  ansible.builtin.assert:
+    that:
+      - cis_level | int in [1, 2]
+      - cis_profile in ['auto', 'server', 'workstation']
+    fail_msg: cis_level must be 1 or 2, cis_profile must be auto, server or workstation
+    quiet: true
+
+- name: Gather package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Set run mode and profile
+  ansible.builtin.set_fact:
+    __cis_audit: "{{ cis_audit_only | bool or ansible_check_mode }}"
+    __cis_profile: >-
+      {{ cis_profile if cis_profile != 'auto'
+         else ('workstation' if (__cis_os.desktop_packages | intersect(ansible_facts.packages.keys() | list)) | length > 0
+         else 'server') }}
+    __cis_rows: []
+    __cis_warnings: {}
+    __cis_legacy_vars: "{{ query('ansible.builtin.varnames', '^' ~ __cis_os.legacy_prefix) }}"
+
+# A toggle set to true or false wins. Unset (null) follows cis_level and the
+# profile. A rule can also say it does not apply, for example the chrony rules
+# when systemd-timesyncd is used.
+- name: Work out which rules are on
+  ansible.builtin.set_fact:
+    __cis_rule_state: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for rule in __cis_rules -%}
+      {%- set value = lookup('ansible.builtin.vars', rule.toggle, default=None) -%}
+      {%- set level = rule.levels[__cis_profile] -%}
+      {%- if value is not none and value | string | length > 0 -%}
+      {%- set on = value | bool -%}
+      {%- set why = '' if on else 'turned off by ' ~ rule.toggle -%}
+      {%- elif level is none -%}
+      {%- set on = false -%}
+      {%- set why = 'not part of the ' ~ __cis_profile ~ ' profile' -%}
+      {%- elif level | int > cis_level | int -%}
+      {%- set on = false -%}
+      {%- set why = 'level ' ~ level ~ ' rule (cis_level is ' ~ cis_level ~ ')' -%}
+      {%- else -%}
+      {%- set on = true -%}
+      {%- set why = '' -%}
+      {%- endif -%}
+      {%- if on and not (rule.applies | default(true) | bool) -%}
+      {%- set on = false -%}
+      {%- set why = rule.not_applies_reason | default('does not apply') -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out | combine({rule.toggle: {'enabled': on, 'reason': why}}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Warn about old variable names
+  ansible.builtin.debug:
+    msg: >-
+      These variables are from an older release and are ignored:
+      {{ __cis_legacy_vars | join(', ') }}.
+      See the variable migration table in the role README.
+  when: __cis_legacy_vars | length > 0

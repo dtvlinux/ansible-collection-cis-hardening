@@ -1,7 +1,6 @@
 ---
 # Molecule scenario for cis_ubuntu_2404 on Ubuntu 24.04 (BIOS).
-# Platform name is ubuntu-2404. UEFI is not included: the fat kernel-module
-# rule can block /boot/efi after reboot.
+# Platform name is ubuntu-2404. BIOS boot. UEFI is not a separate scenario.
 role_name_check: 0
 dependency:
   name: galaxy
@@ -39,16 +38,15 @@ provisioner:
           -o UserKnownHostsFile=/dev/null
           -o IdentitiesOnly=yes
           -o ConnectTimeout=10
-        # Leave reboot off. The ext4 rule is enabled by default.
-        cis_ubuntu_2404_reboot: false
-        # Overlay rule is off by default; enable it for this scenario.
-        cis_ubuntu_2404_rule_1_1_1_6_enabled: true
+        # Overlay is a level 2 rule; turn it on for this scenario.
+        cis_disable_overlay: true
 verifier:
   name: ansible
 scenario:
   name: default
   test_sequence:
     - create
+    - prepare
     - converge
     - idempotence
     - verify

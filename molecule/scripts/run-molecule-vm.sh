@@ -13,7 +13,7 @@
 #
 # One VM at a time. KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
-# BIOS boot. The role fat-module rule can block /boot/efi after reboot.
+# BIOS boot.
 
 set -euo pipefail
 

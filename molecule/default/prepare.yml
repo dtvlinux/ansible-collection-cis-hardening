@@ -1,0 +1,72 @@
+---
+# Audit the fresh VM before converge. It should find failures and change
+# nothing.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
+  tasks:
+    - name: Record the APT lists before the audit
+      ansible.builtin.command:
+        cmd: find /var/lib/apt/lists -type f -printf '%p %s %T@\n'
+      register: apt_lists_before
+      changed_when: false
+
+    - name: Audit the fresh VM
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_dir }}"
+
+    - name: Record the APT lists after the audit
+      ansible.builtin.command:
+        cmd: find /var/lib/apt/lists -type f -printf '%p %s %T@\n'
+      register: apt_lists_after
+      changed_when: false
+
+    - name: Check the audit did not refresh the APT lists
+      ansible.builtin.assert:
+        that:
+          - apt_lists_before.stdout == apt_lists_after.stdout
+        fail_msg: APT lists changed during the audit run
+
+    - name: Read the audit report
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_dir ~ '/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the audit found failures and changed nothing
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.failed > 0
+          - audit_report.summary.changed == 0
+        fail_msg: "Unexpected audit summary: {{ audit_report.summary }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"
+
+    - name: Look for files the role would write
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/modprobe.d/cis_hardening.conf
+        - /etc/sysctl.d/99-cis_hardening.conf
+      register: audit_files
+
+    - name: Check the audit wrote nothing
+      ansible.builtin.assert:
+        that:
+          - audit_files.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: "Audit mode wrote {{ audit_files.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+        success_msg: Audit mode left the host unchanged
+
+    - name: Put a known /dev/shm line in fstab
+      ansible.posix.mount:
+        path: /dev/shm
+        src: tmpfs
+        fstype: tmpfs
+        opts: defaults
+        dump: 1
+        passno: 2
+        state: present
