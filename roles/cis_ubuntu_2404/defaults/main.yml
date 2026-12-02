@@ -380,6 +380,8 @@ cis_set_cron_d_permissions: ~
 cis_restrict_crontab: ~
 # 2.4.2.1 - Ensure access to at is configured
 cis_restrict_at: ~
+
+# 3 Network
 # 3.1.1 - Ensure IPv6 status is identified
 cis_check_ipv6_status: ~
 # 3.1.2 - Ensure wireless interfaces are not available
