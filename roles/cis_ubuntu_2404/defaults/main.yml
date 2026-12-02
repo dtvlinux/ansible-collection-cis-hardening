@@ -508,6 +508,8 @@ cis_set_ufw_default_incoming: ~
 cis_set_ufw_default_outgoing: ~
 # 4.1.5 - Ensure ufw routed default is configured
 cis_set_ufw_default_routed: ~
+
+# 5 Access, authentication and authorization
 # 5.1.1 - Ensure access to /etc/ssh/sshd_config is configured
 cis_set_sshd_config_permissions: ~
 # 5.1.2 - Ensure access to SSH private host key files is configured
