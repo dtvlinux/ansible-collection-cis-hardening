@@ -8,9 +8,9 @@ driver:
   name: default
 platforms:
   - name: ubuntu-2404
-    # Set MOLECULE_VM_SUFFIX and MOLECULE_SSH_PORT to run a second test at
+    # Set MOLECULE_VM_NAME and MOLECULE_SSH_PORT to run a second test at
     # the same time without a clash.
-    vm_name: ubuntu-2404${MOLECULE_VM_SUFFIX:-}
+    vm_name: ${MOLECULE_VM_NAME:-ubuntu-2404}
     port: ${MOLECULE_SSH_PORT:-2230}
     memory: 2048
 provisioner:
