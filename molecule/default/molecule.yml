@@ -45,6 +45,8 @@ provisioner:
         cis_set_apt_sources_dir_permissions: true
         cis_set_apt_sources_permissions: true
         cis_disable_ip_forward: true
+        cis_set_sshd_disable_forwarding: true
+        cis_check_sudo_nopasswd: true
 verifier:
   name: ansible
 scenario:

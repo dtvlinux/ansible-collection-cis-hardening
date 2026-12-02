@@ -1112,6 +1112,192 @@ __cis_ubuntu_2404_rules:
     title: "Ensure ufw routed default is configured"
     type: automated
     levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_config_permissions
+    id: "5.1.1"
+    v1_id: ""
+    title: "Ensure access to /etc/ssh/sshd_config is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ssh_private_key_permissions
+    id: "5.1.2"
+    v1_id: ""
+    title: "Ensure access to SSH private host key files is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ssh_public_key_permissions
+    id: "5.1.3"
+    v1_id: ""
+    title: "Ensure access to SSH public host key files is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_sshd_access
+    id: "5.1.4"
+    v1_id: ""
+    title: "Ensure sshd access is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_banner
+    id: "5.1.5"
+    v1_id: ""
+    title: "Ensure sshd Banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_ciphers
+    id: "5.1.6"
+    v1_id: ""
+    title: "Ensure sshd Ciphers are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_client_alive
+    id: "5.1.7"
+    v1_id: ""
+    title: "Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_disable_forwarding
+    id: "5.1.8"
+    v1_id: ""
+    title: "Ensure sshd DisableForwarding is enabled"
+    type: automated
+    levels: {server: 2, workstation: 1}
+  - toggle: cis_disable_sshd_gssapi
+    id: "5.1.9"
+    v1_id: ""
+    title: "Ensure sshd GSSAPIAuthentication is disabled"
+    type: automated
+    levels: {server: 2, workstation: 1}
+  - toggle: cis_disable_sshd_hostbased_auth
+    id: "5.1.10"
+    v1_id: ""
+    title: "Ensure sshd HostbasedAuthentication is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_ignore_rhosts
+    id: "5.1.11"
+    v1_id: ""
+    title: "Ensure sshd IgnoreRhosts is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_kex_algorithms
+    id: "5.1.12"
+    v1_id: ""
+    title: "Ensure sshd KexAlgorithms is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_login_grace_time
+    id: "5.1.13"
+    v1_id: ""
+    title: "Ensure sshd LoginGraceTime is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_log_level
+    id: "5.1.14"
+    v1_id: ""
+    title: "Ensure sshd LogLevel is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_macs
+    id: "5.1.15"
+    v1_id: ""
+    title: "Ensure sshd MACs are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_auth_tries
+    id: "5.1.16"
+    v1_id: ""
+    title: "Ensure sshd MaxAuthTries is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_startups
+    id: "5.1.17"
+    v1_id: ""
+    title: "Ensure sshd MaxStartups is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_sessions
+    id: "5.1.18"
+    v1_id: ""
+    title: "Ensure sshd MaxSessions is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_empty_passwords
+    id: "5.1.19"
+    v1_id: ""
+    title: "Ensure sshd PermitEmptyPasswords is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_root_login
+    id: "5.1.20"
+    v1_id: ""
+    title: "Ensure sshd PermitRootLogin is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_user_environment
+    id: "5.1.21"
+    v1_id: ""
+    title: "Ensure sshd PermitUserEnvironment is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_sshd_use_pam
+    id: "5.1.22"
+    v1_id: ""
+    title: "Ensure sshd UsePAM is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_sshd_pq_kex
+    id: "5.1.23"
+    v1_id: ""
+    title: "Ensure sshd post-quantum cryptography key exchange algorithms are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_listen_address
+    id: "5.1.24"
+    v1_id: ""
+    title: "Ensure sshd ListenAddress is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_install_sudo
+    id: "5.2.1"
+    v1_id: ""
+    title: "Ensure sudo is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_use_pty
+    id: "5.2.2"
+    v1_id: ""
+    title: "Ensure sudo commands use pty"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_logfile
+    id: "5.2.3"
+    v1_id: ""
+    title: "Ensure sudo log file exists"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_sudo_nopasswd
+    id: "5.2.4"
+    v1_id: ""
+    title: "Ensure users must provide password for escalation"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_check_sudo_authenticate
+    id: "5.2.5"
+    v1_id: ""
+    title: "Ensure re-authentication for privilege escalation is not disabled globally"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_timestamp_timeout
+    id: "5.2.6"
+    v1_id: ""
+    title: "Ensure sudo timestamp_timeout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_restrict_su
+    id: "5.2.7"
+    v1_id: ""
+    title: "Ensure access to the su command is restricted"
+    type: automated
+    levels: {server: 1, workstation: 1}
 
 __cis_ubuntu_2404_kernel_modules:
   - toggle: cis_disable_cramfs
@@ -1242,6 +1428,9 @@ __cis_ubuntu_2404_partitions:
       - {option: noexec, toggle: cis_set_var_log_audit_noexec}
 
 __cis_ubuntu_2404_packages:
+  - toggle: cis_install_sudo
+    packages: [sudo]
+    state: present
   - toggle: cis_install_ufw
     packages: [ufw]
     state: present
@@ -1695,3 +1884,44 @@ __cis_ubuntu_2404_ipv6_sysctl:
   - {toggle: cis_disable_ipv6_default_source_route, key: net.ipv6.conf.default.accept_source_route, value: "0"}
   - {toggle: cis_disable_ipv6_all_accept_ra, key: net.ipv6.conf.all.accept_ra, value: "0"}
   - {toggle: cis_disable_ipv6_default_accept_ra, key: net.ipv6.conf.default.accept_ra, value: "0"}
+
+# sshd options in the drop-in (5.1). The first value sshd reads wins, and the
+# 00- drop-in is read before the main file and other drop-ins.
+__cis_ubuntu_2404_sshd_file: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+__cis_ubuntu_2404_sshd_options:
+  - {toggles: [cis_set_sshd_banner], option: Banner, value: "{{ cis_sshd_banner_file }}"}
+  - {toggles: [cis_set_sshd_ciphers], option: Ciphers, value: "{{ cis_sshd_ciphers }}"}
+  - {toggles: [cis_set_sshd_client_alive], option: ClientAliveInterval, value: "{{ cis_sshd_client_alive_interval }}"}
+  - {toggles: [cis_set_sshd_client_alive], option: ClientAliveCountMax, value: "{{ cis_sshd_client_alive_count_max }}"}
+  - {toggles: [cis_set_sshd_disable_forwarding], option: DisableForwarding, value: "yes"}
+  - {toggles: [cis_disable_sshd_gssapi], option: GSSAPIAuthentication, value: "no"}
+  - {toggles: [cis_disable_sshd_hostbased_auth], option: HostbasedAuthentication, value: "no"}
+  - {toggles: [cis_set_sshd_ignore_rhosts], option: IgnoreRhosts, value: "yes"}
+  - {toggles: [cis_set_sshd_kex_algorithms, cis_check_sshd_pq_kex], option: KexAlgorithms, value: "{{ cis_sshd_kex_algorithms }}"}
+  - {toggles: [cis_set_sshd_login_grace_time], option: LoginGraceTime, value: "{{ cis_sshd_login_grace_time }}"}
+  - {toggles: [cis_set_sshd_log_level], option: LogLevel, value: "{{ cis_sshd_log_level }}"}
+  - {toggles: [cis_set_sshd_macs], option: MACs, value: "{{ cis_sshd_macs }}"}
+  - {toggles: [cis_set_sshd_max_auth_tries], option: MaxAuthTries, value: "{{ cis_sshd_max_auth_tries }}"}
+  - {toggles: [cis_set_sshd_max_startups], option: MaxStartups, value: "{{ cis_sshd_max_startups }}"}
+  - {toggles: [cis_set_sshd_max_sessions], option: MaxSessions, value: "{{ cis_sshd_max_sessions }}"}
+  - {toggles: [cis_disable_sshd_empty_passwords], option: PermitEmptyPasswords, value: "no"}
+  - {toggles: [cis_disable_sshd_root_login], option: PermitRootLogin, value: "no"}
+  - {toggles: [cis_disable_sshd_user_environment], option: PermitUserEnvironment, value: "no"}
+  - {toggles: [cis_enable_sshd_use_pam], option: UsePAM, value: "yes"}
+
+__cis_ubuntu_2404_ssh_access:
+  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config, mode: "u-x,og-rwx", package: openssh-server}
+  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config.d, contents: true, mode: "u-x,og-rwx", package: openssh-server}
+  - {toggle: cis_set_ssh_private_key_permissions, path: /etc/ssh, contents: true, patterns: ["ssh_host_*_key"],
+     mode: "u-x,go-rwx", package: openssh-server}
+  - {toggle: cis_set_ssh_public_key_permissions, path: /etc/ssh, contents: true, patterns: ["ssh_host_*_key.pub"],
+     mode: "u-x,go-wx", package: openssh-server}
+
+# sudo defaults (5.2) in /etc/sudoers.d/cis_hardening. No dot in the name, or
+# sudo skips the file.
+__cis_ubuntu_2404_sudoers_file: /etc/sudoers.d/cis_hardening
+__cis_ubuntu_2404_sudo_defaults:
+  - {toggle: cis_set_sudo_use_pty, regexp: '^Defaults\s+use_pty', line: "Defaults use_pty"}
+  - {toggle: cis_set_sudo_logfile, regexp: '^Defaults\s+logfile=', line: 'Defaults logfile="{{ cis_sudo_logfile }}"'}
+  - {toggle: cis_set_sudo_timestamp_timeout, regexp: '^Defaults\s+timestamp_timeout=',
+     line: "Defaults timestamp_timeout={{ cis_sudo_timestamp_timeout }}"}
