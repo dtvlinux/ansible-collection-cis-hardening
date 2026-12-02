@@ -145,6 +145,75 @@ argument_specs:
         type: str
         default: sugroup
         description: Empty group allowed to use su (5.2.7).
+      cis_faillock_deny:
+        type: int
+        default: 5
+        description: faillock deny, 5 or less (5.3.3.1.1).
+      cis_faillock_unlock_time:
+        type: int
+        default: 900
+        description: faillock unlock_time, 0 or 900 and more (5.3.3.1.2).
+      cis_faillock_root_unlock_time:
+        type: int
+        default: 60
+        description: faillock root_unlock_time, 60 or more (5.3.3.1.3).
+      cis_pwquality_difok:
+        type: int
+        default: 2
+        description: pwquality difok (5.3.3.2.1).
+      cis_pwquality_minlen:
+        type: int
+        default: 14
+        description: pwquality minlen (5.3.3.2.2).
+      cis_pwquality_minclass:
+        type: int
+        default: 4
+        description: pwquality minclass (5.3.3.2.3).
+      cis_pwquality_maxrepeat:
+        type: int
+        default: 3
+        description: pwquality maxrepeat (5.3.3.2.4).
+      cis_pwquality_maxsequence:
+        type: int
+        default: 3
+        description: pwquality maxsequence (5.3.3.2.5).
+      cis_pwhistory_remember:
+        type: int
+        default: 24
+        description: pam_pwhistory remember (5.3.3.3.1).
+      cis_pass_max_days:
+        type: int
+        default: 365
+        description: PASS_MAX_DAYS (5.4.1.1).
+      cis_pass_min_days:
+        type: int
+        default: 1
+        description: PASS_MIN_DAYS (5.4.1.2).
+      cis_pass_warn_age:
+        type: int
+        default: 7
+        description: PASS_WARN_AGE (5.4.1.3).
+      cis_encrypt_method:
+        type: str
+        choices: [YESCRYPT, SHA512]
+        default: YESCRYPT
+        description: ENCRYPT_METHOD, YESCRYPT or SHA512 (5.4.1.4).
+      cis_inactive_days:
+        type: int
+        default: 45
+        description: Password inactivity days (5.4.1.5).
+      cis_password_aging_existing_users:
+        type: bool
+        default: false
+        description: Apply the aging values to existing users with chage. Can lock out users with old passwords.
+      cis_shell_timeout:
+        type: int
+        default: 900
+        description: TMOUT in seconds (5.4.3.2).
+      cis_default_umask:
+        type: str
+        default: "027"
+        description: Default umask (5.4.3.3).
       cis_ufw_allow_ssh:
         type: bool
         default: true
@@ -1237,4 +1306,219 @@ argument_specs:
         type: bool
         description:
           - "5.2.7 Ensure access to the su command is restricted."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_runtime:
+        type: bool
+        description:
+          - "5.3.1.1 Ensure latest version of pam is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_modules:
+        type: bool
+        description:
+          - "5.3.1.2 Ensure latest version of libpam-modules is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.1.3 Ensure latest version of libpam-pwquality is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_cracklib_runtime:
+        type: bool
+        description:
+          - "5.3.1.4 Ensure latest version of cracklib-runtime is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_unix:
+        type: bool
+        description:
+          - "5.3.2.1 Ensure pam_unix module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_faillock:
+        type: bool
+        description:
+          - "5.3.2.2 Ensure pam_faillock module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.2.3 Ensure pam_pwquality module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_pwhistory:
+        type: bool
+        description:
+          - "5.3.2.4 Ensure pam_pwhistory module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_deny:
+        type: bool
+        description:
+          - "5.3.3.1.1 Ensure password failed attempts lockout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_unlock_time:
+        type: bool
+        description:
+          - "5.3.3.1.2 Ensure password unlock time is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_root:
+        type: bool
+        description:
+          - "5.3.3.1.3 Ensure password failed attempts lockout includes root account."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_difok:
+        type: bool
+        description:
+          - "5.3.3.2.1 Ensure password number of changed characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_minlen:
+        type: bool
+        description:
+          - "5.3.3.2.2 Ensure password length is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_complexity:
+        type: bool
+        description:
+          - "5.3.3.2.3 Ensure password complexity is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_maxrepeat:
+        type: bool
+        description:
+          - "5.3.3.2.4 Ensure password same consecutive characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_maxsequence:
+        type: bool
+        description:
+          - "5.3.3.2.5 Ensure password maximum sequential characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pwquality_dictcheck:
+        type: bool
+        description:
+          - "5.3.3.2.6 Ensure password dictionary check is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pwquality_enforcing:
+        type: bool
+        description:
+          - "5.3.3.2.7 Ensure password quality checking is enforced."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_root:
+        type: bool
+        description:
+          - "5.3.3.2.8 Ensure password quality is enforced for the root user."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_remember:
+        type: bool
+        description:
+          - "5.3.3.3.1 Ensure password history remember is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_root:
+        type: bool
+        description:
+          - "5.3.3.3.2 Ensure password history is enforced for the root user."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.3.3 Ensure pam_pwhistory includes use_authtok."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_pam_unix_nullok:
+        type: bool
+        description:
+          - "5.3.3.4.1 Ensure pam_unix does not include nullok."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_pam_unix_remember:
+        type: bool
+        description:
+          - "5.3.3.4.2 Ensure pam_unix does not include remember."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_unix_hashing:
+        type: bool
+        description:
+          - "5.3.3.4.3 Ensure pam_unix includes a strong password hashing algorithm."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_unix_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.4.4 Ensure pam_unix includes use_authtok."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_max_days:
+        type: bool
+        description:
+          - "5.4.1.1 Ensure password expiration is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_min_days:
+        type: bool
+        description:
+          - "5.4.1.2 Ensure minimum password days is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_warn_age:
+        type: bool
+        description:
+          - "5.4.1.3 Ensure password expiration warning days is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_encrypt_method:
+        type: bool
+        description:
+          - "5.4.1.4 Ensure strong password hashing algorithm is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_inactive_lock:
+        type: bool
+        description:
+          - "5.4.1.5 Ensure inactive password lock is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_password_change_dates:
+        type: bool
+        description:
+          - "5.4.1.6 Ensure all users last password change date is in the past."
+          - Unset follows cis_level and cis_profile.
+      cis_check_uid_0:
+        type: bool
+        description:
+          - "5.4.2.1 Ensure root is the only UID 0 account."
+          - Unset follows cis_level and cis_profile.
+      cis_check_root_gid_0:
+        type: bool
+        description:
+          - "5.4.2.2 Ensure root is the only GID 0 account."
+          - Unset follows cis_level and cis_profile.
+      cis_check_group_gid_0:
+        type: bool
+        description:
+          - "5.4.2.3 Ensure group root is the only GID 0 group."
+          - Unset follows cis_level and cis_profile.
+      cis_check_root_access:
+        type: bool
+        description:
+          - "5.4.2.4 Ensure root account access is controlled."
+          - Unset follows cis_level and cis_profile.
+      cis_check_root_path:
+        type: bool
+        description:
+          - "5.4.2.5 Ensure root path integrity."
+          - Unset follows cis_level and cis_profile.
+      cis_set_root_umask:
+        type: bool
+        description:
+          - "5.4.2.6 Ensure root user umask is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_system_account_shells:
+        type: bool
+        description:
+          - "5.4.2.7 Ensure system accounts do not have a valid login shell."
+          - Unset follows cis_level and cis_profile.
+      cis_lock_nologin_accounts:
+        type: bool
+        description:
+          - "5.4.2.8 Ensure accounts without a valid login shell are locked."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_nologin_from_shells:
+        type: bool
+        description:
+          - "5.4.3.1 Ensure nologin is not listed in /etc/shells."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shell_timeout:
+        type: bool
+        description:
+          - "5.4.3.2 Ensure default user shell timeout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_default_umask:
+        type: bool
+        description:
+          - "5.4.3.3 Ensure default user umask is configured."
           - Unset follows cis_level and cis_profile.

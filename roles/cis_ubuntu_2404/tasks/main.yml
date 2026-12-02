@@ -75,6 +75,14 @@
       ansible.builtin.import_tasks: 16_sudo.yml
       tags: cis_ubuntu_2404_sudo
 
+    - name: PAM (5.3)
+      ansible.builtin.import_tasks: 17_pam.yml
+      tags: cis_ubuntu_2404_pam
+
+    - name: User accounts and environment (5.4)
+      ansible.builtin.import_tasks: 18_accounts.yml
+      tags: cis_ubuntu_2404_accounts
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

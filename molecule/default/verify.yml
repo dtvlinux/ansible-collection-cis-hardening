@@ -243,6 +243,33 @@
           - "'Defaults logfile=\"/var/log/sudo.log\"' in (sudoers_cis.content | b64decode)"
           - "'Defaults timestamp_timeout=15' in (sudoers_cis.content | b64decode)"
 
+    - name: Read PAM and login settings (5.3, 5.4)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          grep -c pam_faillock.so /etc/pam.d/common-auth
+          grep -o 'pam_pwhistory.so.*' /etc/pam.d/common-password
+          grep -cw nullok /etc/pam.d/common-auth || true
+          awk '$1 == "PASS_MAX_DAYS" {print $2}' /etc/login.defs
+          grep -h '^deny' /etc/security/faillock.conf
+          grep -h '^minlen' /etc/security/pwquality.conf.d/50-cis_hardening.conf
+          grep -h '^TMOUT' /etc/profile.d/50-cis_hardening-tmout.sh
+        executable: /bin/bash
+      register: pam_login
+      changed_when: false
+
+    - name: Assert PAM and login settings (5.3, 5.4)
+      ansible.builtin.assert:
+        that:
+          - pam_login.stdout_lines[0] | int >= 2
+          - pam_login.stdout_lines[1] is search('remember=24 enforce_for_root use_authtok')
+          - pam_login.stdout_lines[2] == '0'
+          - pam_login.stdout_lines[3] == '365'
+          - pam_login.stdout_lines[4] == 'deny = 5'
+          - pam_login.stdout_lines[5] == 'minlen = 14'
+          - pam_login.stdout_lines[6] == 'TMOUT=900'
+        fail_msg: "{{ pam_login.stdout_lines }}"
+
     - name: Read /dev/shm mount options (1.1.2.2)
       ansible.builtin.command:
         cmd: findmnt -no OPTIONS /dev/shm
@@ -324,6 +351,18 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_su') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_faillock') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_pwhistory') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_remove_pam_unix_nullok') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pam_unix_hashing') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pwquality_complexity') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pass_max_days') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_root_access') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_root_path') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_system_account_shells') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_default_umask') | first).status == 'passed'
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 

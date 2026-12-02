@@ -78,6 +78,32 @@ cis_sudo_timestamp_timeout: 15
 # 5.2.7: empty group allowed to use su. Only root can su after this.
 cis_su_group: sugroup
 
+# PAM (5.3).
+cis_faillock_deny: 5
+cis_faillock_unlock_time: 900
+cis_faillock_root_unlock_time: 60
+cis_pwquality_difok: 2
+cis_pwquality_minlen: 14
+# 5.3.3.2.3 is manual in the benchmark. minclass 4 needs all four classes.
+cis_pwquality_minclass: 4
+cis_pwquality_maxrepeat: 3
+cis_pwquality_maxsequence: 3
+cis_pwhistory_remember: 24
+
+# Password aging and accounts (5.4).
+cis_pass_max_days: 365
+cis_pass_min_days: 1
+cis_pass_warn_age: 7
+# YESCRYPT or SHA512.
+cis_encrypt_method: YESCRYPT
+cis_inactive_days: 45
+# Also apply the aging values to existing users with a password (chage).
+# Off by default: a user whose password is older than the new maximum is
+# expired at once and can be locked out. The report lists them instead.
+cis_password_aging_existing_users: false
+cis_shell_timeout: 900
+cis_default_umask: "027"
+
 # ufw (4.1). The SSH ports from sshd -T are allowed before ufw is enabled.
 # Turn this off only if cis_ufw_allow_in already lets you in.
 cis_ufw_allow_ssh: true
@@ -572,3 +598,89 @@ cis_check_sudo_authenticate: ~
 cis_set_sudo_timestamp_timeout: ~
 # 5.2.7 - Ensure access to the su command is restricted
 cis_restrict_su: ~
+# 5.3.1.1 - Ensure latest version of pam is installed
+cis_install_pam_runtime: ~
+# 5.3.1.2 - Ensure latest version of libpam-modules is installed
+cis_install_pam_modules: ~
+# 5.3.1.3 - Ensure latest version of libpam-pwquality is installed
+cis_install_pam_pwquality: ~
+# 5.3.1.4 - Ensure latest version of cracklib-runtime is installed
+cis_install_cracklib_runtime: ~
+# 5.3.2.1 - Ensure pam_unix module is enabled
+cis_enable_pam_unix: ~
+# 5.3.2.2 - Ensure pam_faillock module is enabled
+cis_enable_pam_faillock: ~
+# 5.3.2.3 - Ensure pam_pwquality module is enabled
+cis_enable_pam_pwquality: ~
+# 5.3.2.4 - Ensure pam_pwhistory module is enabled
+cis_enable_pam_pwhistory: ~
+# 5.3.3.1.1 - Ensure password failed attempts lockout is configured
+cis_set_faillock_deny: ~
+# 5.3.3.1.2 - Ensure password unlock time is configured
+cis_set_faillock_unlock_time: ~
+# 5.3.3.1.3 - Ensure password failed attempts lockout includes root account
+cis_set_faillock_root: ~
+# 5.3.3.2.1 - Ensure password number of changed characters is configured
+cis_set_pwquality_difok: ~
+# 5.3.3.2.2 - Ensure password length is configured
+cis_set_pwquality_minlen: ~
+# 5.3.3.2.3 - Ensure password complexity is configured
+cis_set_pwquality_complexity: ~
+# 5.3.3.2.4 - Ensure password same consecutive characters is configured
+cis_set_pwquality_maxrepeat: ~
+# 5.3.3.2.5 - Ensure password maximum sequential characters is configured
+cis_set_pwquality_maxsequence: ~
+# 5.3.3.2.6 - Ensure password dictionary check is enabled
+cis_enable_pwquality_dictcheck: ~
+# 5.3.3.2.7 - Ensure password quality checking is enforced
+cis_enable_pwquality_enforcing: ~
+# 5.3.3.2.8 - Ensure password quality is enforced for the root user
+cis_set_pwquality_root: ~
+# 5.3.3.3.1 - Ensure password history remember is configured
+cis_set_pwhistory_remember: ~
+# 5.3.3.3.2 - Ensure password history is enforced for the root user
+cis_set_pwhistory_root: ~
+# 5.3.3.3.3 - Ensure pam_pwhistory includes use_authtok
+cis_set_pwhistory_use_authtok: ~
+# 5.3.3.4.1 - Ensure pam_unix does not include nullok
+cis_remove_pam_unix_nullok: ~
+# 5.3.3.4.2 - Ensure pam_unix does not include remember
+cis_remove_pam_unix_remember: ~
+# 5.3.3.4.3 - Ensure pam_unix includes a strong password hashing algorithm
+cis_set_pam_unix_hashing: ~
+# 5.3.3.4.4 - Ensure pam_unix includes use_authtok
+cis_set_pam_unix_use_authtok: ~
+# 5.4.1.1 - Ensure password expiration is configured
+cis_set_pass_max_days: ~
+# 5.4.1.2 - Ensure minimum password days is configured
+cis_set_pass_min_days: ~
+# 5.4.1.3 - Ensure password expiration warning days is configured
+cis_set_pass_warn_age: ~
+# 5.4.1.4 - Ensure strong password hashing algorithm is configured
+cis_set_encrypt_method: ~
+# 5.4.1.5 - Ensure inactive password lock is configured
+cis_set_inactive_lock: ~
+# 5.4.1.6 - Ensure all users last password change date is in the past
+cis_check_password_change_dates: ~
+# 5.4.2.1 - Ensure root is the only UID 0 account
+cis_check_uid_0: ~
+# 5.4.2.2 - Ensure root is the only GID 0 account
+cis_check_root_gid_0: ~
+# 5.4.2.3 - Ensure group root is the only GID 0 group
+cis_check_group_gid_0: ~
+# 5.4.2.4 - Ensure root account access is controlled
+cis_check_root_access: ~
+# 5.4.2.5 - Ensure root path integrity
+cis_check_root_path: ~
+# 5.4.2.6 - Ensure root user umask is configured
+cis_set_root_umask: ~
+# 5.4.2.7 - Ensure system accounts do not have a valid login shell
+cis_set_system_account_shells: ~
+# 5.4.2.8 - Ensure accounts without a valid login shell are locked
+cis_lock_nologin_accounts: ~
+# 5.4.3.1 - Ensure nologin is not listed in /etc/shells
+cis_remove_nologin_from_shells: ~
+# 5.4.3.2 - Ensure default user shell timeout is configured
+cis_set_shell_timeout: ~
+# 5.4.3.3 - Ensure default user umask is configured
+cis_set_default_umask: ~

@@ -2,7 +2,7 @@
 
 Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.04 (noble).
 
-The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3), the ufw firewall (4.1), SSH (5.1) and sudo (5.2).
+The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3), the ufw firewall (4.1), SSH (5.1), sudo (5.2), PAM (5.3) and user accounts (5.4).
 
 ## Requirements
 
@@ -69,6 +69,23 @@ These come from the ``cis_common`` role defaults.
 | `cis_sudo_logfile` | `/var/log/sudo.log` | sudo log file (5.2.3). |
 | `cis_sudo_timestamp_timeout` | `15` | sudo timestamp_timeout in minutes, 15 or less (5.2.6). |
 | `cis_su_group` | `sugroup` | Empty group allowed to use su (5.2.7). |
+| `cis_faillock_deny` | `5` | faillock deny, 5 or less (5.3.3.1.1). |
+| `cis_faillock_unlock_time` | `900` | faillock unlock_time, 0 or 900 and more (5.3.3.1.2). |
+| `cis_faillock_root_unlock_time` | `60` | faillock root_unlock_time, 60 or more (5.3.3.1.3). |
+| `cis_pwquality_difok` | `2` | pwquality difok (5.3.3.2.1). |
+| `cis_pwquality_minlen` | `14` | pwquality minlen (5.3.3.2.2). |
+| `cis_pwquality_minclass` | `4` | pwquality minclass (5.3.3.2.3). |
+| `cis_pwquality_maxrepeat` | `3` | pwquality maxrepeat (5.3.3.2.4). |
+| `cis_pwquality_maxsequence` | `3` | pwquality maxsequence (5.3.3.2.5). |
+| `cis_pwhistory_remember` | `24` | pam_pwhistory remember (5.3.3.3.1). |
+| `cis_pass_max_days` | `365` | PASS_MAX_DAYS (5.4.1.1). |
+| `cis_pass_min_days` | `1` | PASS_MIN_DAYS (5.4.1.2). |
+| `cis_pass_warn_age` | `7` | PASS_WARN_AGE (5.4.1.3). |
+| `cis_encrypt_method` | `YESCRYPT` | ENCRYPT_METHOD, YESCRYPT or SHA512 (5.4.1.4). |
+| `cis_inactive_days` | `45` | Password inactivity days (5.4.1.5). |
+| `cis_password_aging_existing_users` | `false` | Apply the aging values to existing users with chage. Can lock out users with old passwords. |
+| `cis_shell_timeout` | `900` | TMOUT in seconds (5.4.3.2). |
+| `cis_default_umask` | `027` | Default umask (5.4.3.3). |
 | `cis_ufw_allow_ssh` | `true` | Allow the SSH ports from `sshd -T` in ufw before it is enabled. |
 | `cis_ufw_allow_in` | `[]` | Extra incoming ufw rules: `port`, `proto`, `from_ip`, `comment`. |
 | `cis_ufw_allow_out` | DNS, DHCP, HTTP, NTP, HTTPS | Outgoing ufw rules, used only when `cis_set_ufw_default_outgoing` is on. |
@@ -297,6 +314,49 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_check_sudo_authenticate` | 5.2.5 | Ensure re-authentication for privilege escalation is not disabled globally | 1 | 1 |
 | `cis_set_sudo_timestamp_timeout` | 5.2.6 | Ensure sudo timestamp_timeout is configured | 1 | 1 |
 | `cis_restrict_su` | 5.2.7 | Ensure access to the su command is restricted | 1 | 1 |
+| `cis_install_pam_runtime` | 5.3.1.1 | Ensure latest version of pam is installed | 1 | 1 |
+| `cis_install_pam_modules` | 5.3.1.2 | Ensure latest version of libpam-modules is installed | 1 | 1 |
+| `cis_install_pam_pwquality` | 5.3.1.3 | Ensure latest version of libpam-pwquality is installed | 1 | 1 |
+| `cis_install_cracklib_runtime` | 5.3.1.4 | Ensure latest version of cracklib-runtime is installed | 1 | 1 |
+| `cis_enable_pam_unix` | 5.3.2.1 | Ensure pam_unix module is enabled | 1 | 1 |
+| `cis_enable_pam_faillock` | 5.3.2.2 | Ensure pam_faillock module is enabled | 1 | 1 |
+| `cis_enable_pam_pwquality` | 5.3.2.3 | Ensure pam_pwquality module is enabled | 1 | 1 |
+| `cis_enable_pam_pwhistory` | 5.3.2.4 | Ensure pam_pwhistory module is enabled | 1 | 1 |
+| `cis_set_faillock_deny` | 5.3.3.1.1 | Ensure password failed attempts lockout is configured | 1 | 1 |
+| `cis_set_faillock_unlock_time` | 5.3.3.1.2 | Ensure password unlock time is configured | 1 | 1 |
+| `cis_set_faillock_root` | 5.3.3.1.3 | Ensure password failed attempts lockout includes root account | 2 | 2 |
+| `cis_set_pwquality_difok` | 5.3.3.2.1 | Ensure password number of changed characters is configured | 1 | 1 |
+| `cis_set_pwquality_minlen` | 5.3.3.2.2 | Ensure password length is configured | 1 | 1 |
+| `cis_set_pwquality_complexity` | 5.3.3.2.3 | Ensure password complexity is configured | 1 | 1 |
+| `cis_set_pwquality_maxrepeat` | 5.3.3.2.4 | Ensure password same consecutive characters is configured | 1 | 1 |
+| `cis_set_pwquality_maxsequence` | 5.3.3.2.5 | Ensure password maximum sequential characters is configured | 1 | 1 |
+| `cis_enable_pwquality_dictcheck` | 5.3.3.2.6 | Ensure password dictionary check is enabled | 1 | 1 |
+| `cis_enable_pwquality_enforcing` | 5.3.3.2.7 | Ensure password quality checking is enforced | 1 | 1 |
+| `cis_set_pwquality_root` | 5.3.3.2.8 | Ensure password quality is enforced for the root user | 1 | 1 |
+| `cis_set_pwhistory_remember` | 5.3.3.3.1 | Ensure password history remember is configured | 1 | 1 |
+| `cis_set_pwhistory_root` | 5.3.3.3.2 | Ensure password history is enforced for the root user | 1 | 1 |
+| `cis_set_pwhistory_use_authtok` | 5.3.3.3.3 | Ensure pam_pwhistory includes use_authtok | 1 | 1 |
+| `cis_remove_pam_unix_nullok` | 5.3.3.4.1 | Ensure pam_unix does not include nullok | 1 | 1 |
+| `cis_remove_pam_unix_remember` | 5.3.3.4.2 | Ensure pam_unix does not include remember | 1 | 1 |
+| `cis_set_pam_unix_hashing` | 5.3.3.4.3 | Ensure pam_unix includes a strong password hashing algorithm | 1 | 1 |
+| `cis_set_pam_unix_use_authtok` | 5.3.3.4.4 | Ensure pam_unix includes use_authtok | 1 | 1 |
+| `cis_set_pass_max_days` | 5.4.1.1 | Ensure password expiration is configured | 1 | 1 |
+| `cis_set_pass_min_days` | 5.4.1.2 | Ensure minimum password days is configured | 2 | 2 |
+| `cis_set_pass_warn_age` | 5.4.1.3 | Ensure password expiration warning days is configured | 1 | 1 |
+| `cis_set_encrypt_method` | 5.4.1.4 | Ensure strong password hashing algorithm is configured | 1 | 1 |
+| `cis_set_inactive_lock` | 5.4.1.5 | Ensure inactive password lock is configured | 1 | 1 |
+| `cis_check_password_change_dates` | 5.4.1.6 | Ensure all users last password change date is in the past | 1 | 1 |
+| `cis_check_uid_0` | 5.4.2.1 | Ensure root is the only UID 0 account | 1 | 1 |
+| `cis_check_root_gid_0` | 5.4.2.2 | Ensure root is the only GID 0 account | 1 | 1 |
+| `cis_check_group_gid_0` | 5.4.2.3 | Ensure group root is the only GID 0 group | 1 | 1 |
+| `cis_check_root_access` | 5.4.2.4 | Ensure root account access is controlled | 1 | 1 |
+| `cis_check_root_path` | 5.4.2.5 | Ensure root path integrity | 1 | 1 |
+| `cis_set_root_umask` | 5.4.2.6 | Ensure root user umask is configured | 1 | 1 |
+| `cis_set_system_account_shells` | 5.4.2.7 | Ensure system accounts do not have a valid login shell | 1 | 1 |
+| `cis_lock_nologin_accounts` | 5.4.2.8 | Ensure accounts without a valid login shell are locked | 1 | 1 |
+| `cis_remove_nologin_from_shells` | 5.4.3.1 | Ensure nologin is not listed in /etc/shells | 2 | 2 |
+| `cis_set_shell_timeout` | 5.4.3.2 | Ensure default user shell timeout is configured | 1 | 1 |
+| `cis_set_default_umask` | 5.4.3.3 | Ensure default user umask is configured | 1 | 1 |
 
 ## Report
 
@@ -326,6 +386,10 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - The SSH rules (5.1) write /etc/ssh/sshd_config.d/00-cis_hardening.conf and reload sshd only when `sshd -t` passes. `cis_disable_sshd_root_login` stops root logging in over SSH, `cis_set_sshd_max_auth_tries` can lock out users with many keys in their agent, and `cis_configure_sshd_access` only lets the listed users and groups in, so add your own first. Weak ciphers, MACs and key exchange algorithms (5.1.6, 5.1.12, 5.1.15) are removed with `-` lists in the sshd drop-in, not with crypto-policies, which Ubuntu does not use for OpenSSH. The result is checked with `sshd -T` as in the benchmark audit.
 - `cis_restrict_su` (5.2.7) adds pam_wheel to /etc/pam.d/su with an empty group, so only root can use su. Use sudo instead.
 - `cis_check_sudo_nopasswd` (5.2.4) and `cis_check_sudo_authenticate` (5.2.5) only list sudoers lines with NOPASSWD or !authenticate and report them as manual. Removing them can break automation users, for example the Ansible user, so the role does not change them.
+- The PAM rules (5.3) add pam-auth-update profiles for faillock and pwhistory in /usr/share/pam-configs, remove nullok and remember from the unix profile, and run `pam-auth-update`. If /etc/pam.d/common-* were edited by hand, pam-auth-update leaves them and the rules are reported as failed. faillock locks an account for 15 minutes after 5 failed passwords, root included when `cis_set_faillock_root` (level 2) is on. Keep a console or SSH key login open while testing.
+- Password aging (5.4.1) is set in /etc/login.defs for new users. Existing users are only changed when `cis_password_aging_existing_users` is true, because a user whose password is older than `cis_pass_max_days` plus `cis_inactive_days` is locked at once. Otherwise the report lists the users to fix.
+- `cis_set_system_account_shells` (5.4.2.7) sets nologin on system accounts and `cis_lock_nologin_accounts` (5.4.2.8) locks the password of accounts without a login shell. Check service accounts that need a shell first.
+- `cis_set_shell_timeout` (5.4.3.2) makes TMOUT read-only, so users cannot turn the idle logout off.
 - The ufw rules (4.1) can lock you out. The SSH ports from `sshd -T` are allowed before ufw is enabled (`cis_ufw_allow_ssh`), but anything else the host serves needs a rule in `cis_ufw_allow_in` first. `cis_set_ufw_default_outgoing` (level 2) blocks all outgoing traffic except `cis_ufw_allow_out`, so check that list covers DNS, DHCP, NTP, package mirrors and anything else the host talks to. Test on a host with console access first.
 - Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.

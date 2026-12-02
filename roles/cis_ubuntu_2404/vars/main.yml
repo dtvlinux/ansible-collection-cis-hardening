@@ -1298,6 +1298,264 @@ __cis_ubuntu_2404_rules:
     title: "Ensure access to the su command is restricted"
     type: automated
     levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_runtime
+    id: "5.3.1.1"
+    v1_id: ""
+    title: "Ensure latest version of pam is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_modules
+    id: "5.3.1.2"
+    v1_id: ""
+    title: "Ensure latest version of libpam-modules is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_pwquality
+    id: "5.3.1.3"
+    v1_id: ""
+    title: "Ensure latest version of libpam-pwquality is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_cracklib_runtime
+    id: "5.3.1.4"
+    v1_id: ""
+    title: "Ensure latest version of cracklib-runtime is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_unix
+    id: "5.3.2.1"
+    v1_id: ""
+    title: "Ensure pam_unix module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_faillock
+    id: "5.3.2.2"
+    v1_id: ""
+    title: "Ensure pam_faillock module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_pwquality
+    id: "5.3.2.3"
+    v1_id: ""
+    title: "Ensure pam_pwquality module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_pwhistory
+    id: "5.3.2.4"
+    v1_id: ""
+    title: "Ensure pam_pwhistory module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_deny
+    id: "5.3.3.1.1"
+    v1_id: ""
+    title: "Ensure password failed attempts lockout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_unlock_time
+    id: "5.3.3.1.2"
+    v1_id: ""
+    title: "Ensure password unlock time is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_root
+    id: "5.3.3.1.3"
+    v1_id: ""
+    title: "Ensure password failed attempts lockout includes root account"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_pwquality_difok
+    id: "5.3.3.2.1"
+    v1_id: ""
+    title: "Ensure password number of changed characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_minlen
+    id: "5.3.3.2.2"
+    v1_id: ""
+    title: "Ensure password length is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_complexity
+    id: "5.3.3.2.3"
+    v1_id: ""
+    title: "Ensure password complexity is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_maxrepeat
+    id: "5.3.3.2.4"
+    v1_id: ""
+    title: "Ensure password same consecutive characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_maxsequence
+    id: "5.3.3.2.5"
+    v1_id: ""
+    title: "Ensure password maximum sequential characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pwquality_dictcheck
+    id: "5.3.3.2.6"
+    v1_id: ""
+    title: "Ensure password dictionary check is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pwquality_enforcing
+    id: "5.3.3.2.7"
+    v1_id: ""
+    title: "Ensure password quality checking is enforced"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_root
+    id: "5.3.3.2.8"
+    v1_id: ""
+    title: "Ensure password quality is enforced for the root user"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_remember
+    id: "5.3.3.3.1"
+    v1_id: ""
+    title: "Ensure password history remember is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_root
+    id: "5.3.3.3.2"
+    v1_id: ""
+    title: "Ensure password history is enforced for the root user"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_use_authtok
+    id: "5.3.3.3.3"
+    v1_id: ""
+    title: "Ensure pam_pwhistory includes use_authtok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_pam_unix_nullok
+    id: "5.3.3.4.1"
+    v1_id: ""
+    title: "Ensure pam_unix does not include nullok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_pam_unix_remember
+    id: "5.3.3.4.2"
+    v1_id: ""
+    title: "Ensure pam_unix does not include remember"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pam_unix_hashing
+    id: "5.3.3.4.3"
+    v1_id: ""
+    title: "Ensure pam_unix includes a strong password hashing algorithm"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pam_unix_use_authtok
+    id: "5.3.3.4.4"
+    v1_id: ""
+    title: "Ensure pam_unix includes use_authtok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pass_max_days
+    id: "5.4.1.1"
+    v1_id: ""
+    title: "Ensure password expiration is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pass_min_days
+    id: "5.4.1.2"
+    v1_id: ""
+    title: "Ensure minimum password days is configured"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_pass_warn_age
+    id: "5.4.1.3"
+    v1_id: ""
+    title: "Ensure password expiration warning days is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_encrypt_method
+    id: "5.4.1.4"
+    v1_id: ""
+    title: "Ensure strong password hashing algorithm is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_inactive_lock
+    id: "5.4.1.5"
+    v1_id: ""
+    title: "Ensure inactive password lock is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_password_change_dates
+    id: "5.4.1.6"
+    v1_id: ""
+    title: "Ensure all users last password change date is in the past"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_uid_0
+    id: "5.4.2.1"
+    v1_id: ""
+    title: "Ensure root is the only UID 0 account"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_root_gid_0
+    id: "5.4.2.2"
+    v1_id: ""
+    title: "Ensure root is the only GID 0 account"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_group_gid_0
+    id: "5.4.2.3"
+    v1_id: ""
+    title: "Ensure group root is the only GID 0 group"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_root_access
+    id: "5.4.2.4"
+    v1_id: ""
+    title: "Ensure root account access is controlled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_root_path
+    id: "5.4.2.5"
+    v1_id: ""
+    title: "Ensure root path integrity"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_root_umask
+    id: "5.4.2.6"
+    v1_id: ""
+    title: "Ensure root user umask is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_system_account_shells
+    id: "5.4.2.7"
+    v1_id: ""
+    title: "Ensure system accounts do not have a valid login shell"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_nologin_accounts
+    id: "5.4.2.8"
+    v1_id: ""
+    title: "Ensure accounts without a valid login shell are locked"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_nologin_from_shells
+    id: "5.4.3.1"
+    v1_id: ""
+    title: "Ensure nologin is not listed in /etc/shells"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_shell_timeout
+    id: "5.4.3.2"
+    v1_id: ""
+    title: "Ensure default user shell timeout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_default_umask
+    id: "5.4.3.3"
+    v1_id: ""
+    title: "Ensure default user umask is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
 
 __cis_ubuntu_2404_kernel_modules:
   - toggle: cis_disable_cramfs
@@ -1428,6 +1686,10 @@ __cis_ubuntu_2404_partitions:
       - {option: noexec, toggle: cis_set_var_log_audit_noexec}
 
 __cis_ubuntu_2404_packages:
+  - {toggle: cis_install_pam_runtime, packages: [libpam-runtime], state: latest}
+  - {toggle: cis_install_pam_modules, packages: [libpam-modules], state: latest}
+  - {toggle: cis_install_pam_pwquality, packages: [libpam-pwquality], state: latest}
+  - {toggle: cis_install_cracklib_runtime, packages: [cracklib-runtime], state: latest}
   - toggle: cis_install_sudo
     packages: [sudo]
     state: present
@@ -1925,3 +2187,74 @@ __cis_ubuntu_2404_sudo_defaults:
   - {toggle: cis_set_sudo_logfile, regexp: '^Defaults\s+logfile=', line: 'Defaults logfile="{{ cis_sudo_logfile }}"'}
   - {toggle: cis_set_sudo_timestamp_timeout, regexp: '^Defaults\s+timestamp_timeout=',
      line: "Defaults timestamp_timeout={{ cis_sudo_timestamp_timeout }}"}
+
+# pam-auth-update profiles (5.3.2). The faillock and pwhistory profiles are
+# the ones the benchmark gives.
+__cis_ubuntu_2404_pam_profiles:
+  - name: faillock
+    toggles: [cis_enable_pam_faillock]
+    content: |
+      Name: Enable pam_faillock to deny access
+      Default: yes
+      Priority: 0
+      Auth-Type: Primary
+      Auth:
+              [default=die]                    pam_faillock.so authfail
+  - name: faillock_notify
+    toggles: [cis_enable_pam_faillock]
+    content: |
+      Name: Notify of failed login attempts and reset count upon success
+      Default: yes
+      Priority: 1024
+      Auth-Type: Primary
+      Auth:
+              requisite                        pam_faillock.so preauth
+      Account-Type: Primary
+      Account:
+              required                         pam_faillock.so
+  - name: pwhistory
+    toggles: [cis_enable_pam_pwhistory, cis_set_pwhistory_remember, cis_set_pwhistory_root, cis_set_pwhistory_use_authtok]
+    content: |
+      Name: pwhistory password history checking
+      Default: yes
+      Priority: 1024
+      Password-Type: Primary
+      Password:
+              requisite                        pam_pwhistory.so remember={{ cis_pwhistory_remember }} enforce_for_root use_authtok
+
+# Profiles to enable with pam-auth-update, and the toggle for each.
+__cis_ubuntu_2404_pam_enable:
+  - {profile: unix, toggle: cis_enable_pam_unix}
+  - {profile: faillock, toggle: cis_enable_pam_faillock}
+  - {profile: faillock_notify, toggle: cis_enable_pam_faillock}
+  - {profile: pwquality, toggle: cis_enable_pam_pwquality}
+  - {profile: pwhistory, toggle: cis_enable_pam_pwhistory}
+
+# /etc/security/faillock.conf (5.3.3.1).
+__cis_ubuntu_2404_faillock:
+  - {toggle: cis_set_faillock_deny, key: deny, line: "deny = {{ cis_faillock_deny }}"}
+  - {toggle: cis_set_faillock_unlock_time, key: unlock_time, line: "unlock_time = {{ cis_faillock_unlock_time }}"}
+  - {toggle: cis_set_faillock_root, key: even_deny_root, line: even_deny_root}
+  - {toggle: cis_set_faillock_root, key: root_unlock_time, line: "root_unlock_time = {{ cis_faillock_root_unlock_time }}"}
+
+# /etc/security/pwquality.conf.d/50-cis_hardening.conf (5.3.3.2).
+__cis_ubuntu_2404_pwquality_file: /etc/security/pwquality.conf.d/50-cis_hardening.conf
+__cis_ubuntu_2404_pwquality:
+  - {toggle: cis_set_pwquality_difok, key: difok, line: "difok = {{ cis_pwquality_difok }}"}
+  - {toggle: cis_set_pwquality_minlen, key: minlen, line: "minlen = {{ cis_pwquality_minlen }}"}
+  - {toggle: cis_set_pwquality_complexity, key: minclass, line: "minclass = {{ cis_pwquality_minclass }}"}
+  - {toggle: cis_set_pwquality_maxrepeat, key: maxrepeat, line: "maxrepeat = {{ cis_pwquality_maxrepeat }}"}
+  - {toggle: cis_set_pwquality_maxsequence, key: maxsequence, line: "maxsequence = {{ cis_pwquality_maxsequence }}"}
+  - {toggle: cis_set_pwquality_root, key: enforce_for_root, line: enforce_for_root}
+
+# /etc/login.defs (5.4.1, 5.4.3.3).
+__cis_ubuntu_2404_login_defs:
+  - {toggle: cis_set_pass_max_days, key: PASS_MAX_DAYS, value: "{{ cis_pass_max_days }}"}
+  - {toggle: cis_set_pass_min_days, key: PASS_MIN_DAYS, value: "{{ cis_pass_min_days }}"}
+  - {toggle: cis_set_pass_warn_age, key: PASS_WARN_AGE, value: "{{ cis_pass_warn_age }}"}
+  - {toggle: cis_set_encrypt_method, key: ENCRYPT_METHOD, value: "{{ cis_encrypt_method }}"}
+  - {toggle: cis_set_default_umask, key: UMASK, value: "{{ cis_default_umask }}"}
+
+# profile.d files (5.4.3.2, 5.4.3.3).
+__cis_ubuntu_2404_tmout_file: /etc/profile.d/50-cis_hardening-tmout.sh
+__cis_ubuntu_2404_umask_file: /etc/profile.d/50-cis_hardening-umask.sh
