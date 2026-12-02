@@ -8,7 +8,10 @@ driver:
   name: default
 platforms:
   - name: ubuntu-2404
-    port: 2230
+    # Set MOLECULE_VM_SUFFIX and MOLECULE_SSH_PORT to run a second test at
+    # the same time without a clash.
+    vm_name: ubuntu-2404${MOLECULE_VM_SUFFIX:-}
+    port: ${MOLECULE_SSH_PORT:-2230}
     memory: 2048
 provisioner:
   name: ansible
@@ -28,7 +31,7 @@ provisioner:
     host_vars:
       ubuntu-2404:
         ansible_host: 127.0.0.1
-        ansible_port: 2230
+        ansible_port: ${MOLECULE_SSH_PORT:-2230}
         ansible_user: molecule
         ansible_become: true
         ansible_python_interpreter: /usr/bin/python3
