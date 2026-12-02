@@ -104,7 +104,7 @@ Molecule tests the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM clo
 molecule test
 ```
 
-``molecule/scripts/run-molecule-vm.sh`` starts one VM at a time with KVM via ``sudo -n``. SSH is on ``127.0.0.1``, port 2230 or higher. Images and overlays are stored under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}``. Set ``MOLECULE_VMS_DIR`` to change the work directory. Set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection, ``ansible.posix`` and ``community.general``. The VM is not started unless ``MemAvailable`` is at least the VM memory plus 700 MiB.
+``molecule/scripts/run-molecule-vm.sh`` starts the VM with KVM via ``sudo -n``. SSH is on ``127.0.0.1``, port 2230 or higher. Set ``MOLECULE_SSH_PORT`` (default 2230) and ``MOLECULE_VM_NAME`` (default ``ubuntu-2404``) to run a second test at the same time, for example ``MOLECULE_SSH_PORT=2240 MOLECULE_VM_NAME=ubuntu-2404-qa``. Start is refused when a VM with the same name runs or the port is in use. Images and overlays are stored under ``${MOLECULE_VMS_DIR:-/workspace/molecule-vms}``. Set ``MOLECULE_VMS_DIR`` to change the work directory. Set ``ANSIBLE_COLLECTIONS_PATH`` so it includes this collection, ``ansible.posix`` and ``community.general``. The VM is not started unless ``MemAvailable`` is at least the VM memory plus 700 MiB.
 
 The scenario is Ubuntu 24.04, BIOS only. Last run: 1 December 2026, idempotent on the second converge (``changed=0``). The fat module is skipped when a fat filesystem is used for an EFI system partition.
 

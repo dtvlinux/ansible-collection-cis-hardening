@@ -11,7 +11,9 @@
 #   keys/       SSH keypair
 #   runs/NAME/  overlay, seed, pid, socket, logs
 #
-# One VM at a time. KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
+# One VM per name. Use another name and port for a second run at the same
+# time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
+# KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
 # BIOS boot.
 
@@ -56,8 +58,14 @@ dtv_linux_bot_vm_running() {
   pgrep -f 'qemu-system-x86_64.*lp-vm' >/dev/null 2>&1
 }
 
+# A VM with this name is running.
 our_vm_running() {
-  pgrep -f "qemu-system-x86_64.*${QEMU_NAME_PREFIX}-" >/dev/null 2>&1
+  pgrep -f "qemu-system-x86_64 -name ${QEMU_NAME_PREFIX}-${NAME}( |$)" >/dev/null 2>&1
+}
+
+# Something already listens on the SSH port.
+port_in_use() {
+  (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null
 }
 
 parse_args() {
@@ -220,7 +228,7 @@ cmd_stop() {
           continue
         fi
       fi
-      if ! pgrep -f "qemu-system-x86_64.*${QEMU_NAME_PREFIX}-${NAME}" >/dev/null 2>&1; then
+      if ! pgrep -f "qemu-system-x86_64 -name ${QEMU_NAME_PREFIX}-${NAME}( |$)" >/dev/null 2>&1; then
         break
       fi
       sleep 1
@@ -263,7 +271,10 @@ cmd_start() {
   sudo -n true 2>/dev/null || die "sudo -n is required to start QEMU with KVM"
 
   if our_vm_running; then
-    die "a Molecule VM is already running (only one at a time)"
+    die "a Molecule VM named ${NAME} is already running"
+  fi
+  if port_in_use; then
+    die "port ${PORT} is already in use, set another port"
   fi
 
   local avail
@@ -318,7 +329,7 @@ cmd_start() {
   if [ -s "$qemu_log" ]; then
     cat "$qemu_log"
   fi
-  if ! pgrep -f "qemu-system-x86_64.*${QEMU_NAME_PREFIX}-${NAME}" >/dev/null 2>&1; then
+  if ! pgrep -f "qemu-system-x86_64 -name ${QEMU_NAME_PREFIX}-${NAME}( |$)" >/dev/null 2>&1; then
     die "QEMU failed to start; see $qemu_log"
   fi
   log "QEMU started"

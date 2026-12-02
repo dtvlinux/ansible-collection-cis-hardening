@@ -66,7 +66,7 @@ These come from the ``cis_common`` role defaults.
 
 Every rule has a toggle. Leave it unset to follow `cis_level` and `cis_profile`, or set it to `true` or `false`. The Server and Workstation columns show the CIS level, `-` means the rule is not part of that profile.
 
-Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed.
+Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed. The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is also unconfirmed, see below.
 
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
@@ -281,6 +281,8 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.
 - `cis_disable_wireless` (3.1.2) blocks the driver modules of wireless interfaces found on the host. A loaded driver is unloaded only when nothing uses it, otherwise it is blocked from the next boot. `cis_disable_bluetooth` (3.1.3) stops and masks bluetooth.service.
 - IPv6 rules (3.3.2) pass with a note when IPv6 is disabled in the kernel. `cis_check_ipv6_status` (3.1.1) is always manual.
+- The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is unconfirmed. The v2.0.0 PDF lists both Level 1 and Level 2 Server for them and no workstation level. The role uses server 2 and no workstation level until this is confirmed.
+- `cis_disable_xwayland` (1.7.7, level 2) turns off Wayland in GDM with `WaylandEnable=false` in /etc/gdm3/custom.conf, the Ubuntu path (the benchmark text says /etc/gdm/custom.conf). Desktops then use Xorg.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 
 ## Migration from 0.12.x

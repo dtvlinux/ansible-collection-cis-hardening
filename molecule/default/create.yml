@@ -11,7 +11,7 @@
           - "{{ vm_script }}"
           - start
           - --name
-          - "{{ item.name }}"
+          - "{{ item.vm_name | default(item.name) }}"
           - --port
           - "{{ item.port | default(2230) | string }}"
           - --memory
