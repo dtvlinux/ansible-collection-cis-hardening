@@ -80,6 +80,71 @@ argument_specs:
         choices: [1, 2, 3]
         default: 1
         description: kernel.yama.ptrace_scope value for cis_restrict_ptrace.
+      cis_sshd_ciphers:
+        type: str
+        description: Ciphers value for sshd. A leading - removes them from the defaults.
+      cis_sshd_kex_algorithms:
+        type: str
+        description: KexAlgorithms value for sshd.
+      cis_sshd_macs:
+        type: str
+        description: MACs value for sshd.
+      cis_sshd_client_alive_interval:
+        type: int
+        default: 15
+        description: ClientAliveInterval, above 0.
+      cis_sshd_client_alive_count_max:
+        type: int
+        default: 3
+        description: ClientAliveCountMax, above 0.
+      cis_sshd_login_grace_time:
+        type: int
+        default: 60
+        description: LoginGraceTime in seconds, 60 or less.
+      cis_sshd_log_level:
+        type: str
+        choices: [VERBOSE, INFO]
+        default: VERBOSE
+        description: LogLevel, VERBOSE or INFO.
+      cis_sshd_max_auth_tries:
+        type: int
+        default: 4
+        description: MaxAuthTries, 4 or less.
+      cis_sshd_max_startups:
+        type: str
+        default: "10:30:60"
+        description: MaxStartups, 10:30:60 or stricter.
+      cis_sshd_max_sessions:
+        type: int
+        default: 10
+        description: MaxSessions, 10 or less.
+      cis_sshd_allow_users:
+        type: list
+        elements: str
+        default: []
+        description: Users for AllowUsers (5.1.4). Empty with no groups means manual.
+      cis_sshd_allow_groups:
+        type: list
+        elements: str
+        default: []
+        description: Groups for AllowGroups (5.1.4).
+      cis_sshd_listen_addresses:
+        type: list
+        elements: str
+        default: []
+        description: Addresses for ListenAddress (5.1.24). Empty means manual.
+      cis_sudo_logfile:
+        type: path
+        default: /var/log/sudo.log
+        description: sudo log file (5.2.3).
+      cis_sudo_timestamp_timeout:
+        type: int
+        default: 15
+        description: sudo timestamp_timeout in minutes, 15 or less (5.2.6).
+      cis_su_group:
+        type: str
+        default: sugroup
+        description: Empty group allowed to use su (5.2.7).
       cis_ufw_allow_ssh:
         type: bool
         default: true
@@ -1017,4 +1082,159 @@ argument_specs:
         type: bool
         description:
           - "4.1.5 Ensure ufw routed default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_config_permissions:
+        type: bool
+        description:
+          - "5.1.1 Ensure access to /etc/ssh/sshd_config is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ssh_private_key_permissions:
+        type: bool
+        description:
+          - "5.1.2 Ensure access to SSH private host key files is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ssh_public_key_permissions:
+        type: bool
+        description:
+          - "5.1.3 Ensure access to SSH public host key files is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_sshd_access:
+        type: bool
+        description:
+          - "5.1.4 Ensure sshd access is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_banner:
+        type: bool
+        description:
+          - "5.1.5 Ensure sshd Banner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_ciphers:
+        type: bool
+        description:
+          - "5.1.6 Ensure sshd Ciphers are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_client_alive:
+        type: bool
+        description:
+          - "5.1.7 Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_disable_forwarding:
+        type: bool
+        description:
+          - "5.1.8 Ensure sshd DisableForwarding is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_gssapi:
+        type: bool
+        description:
+          - "5.1.9 Ensure sshd GSSAPIAuthentication is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_hostbased_auth:
+        type: bool
+        description:
+          - "5.1.10 Ensure sshd HostbasedAuthentication is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_ignore_rhosts:
+        type: bool
+        description:
+          - "5.1.11 Ensure sshd IgnoreRhosts is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_kex_algorithms:
+        type: bool
+        description:
+          - "5.1.12 Ensure sshd KexAlgorithms is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_login_grace_time:
+        type: bool
+        description:
+          - "5.1.13 Ensure sshd LoginGraceTime is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_log_level:
+        type: bool
+        description:
+          - "5.1.14 Ensure sshd LogLevel is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_macs:
+        type: bool
+        description:
+          - "5.1.15 Ensure sshd MACs are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_auth_tries:
+        type: bool
+        description:
+          - "5.1.16 Ensure sshd MaxAuthTries is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_startups:
+        type: bool
+        description:
+          - "5.1.17 Ensure sshd MaxStartups is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_sessions:
+        type: bool
+        description:
+          - "5.1.18 Ensure sshd MaxSessions is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_empty_passwords:
+        type: bool
+        description:
+          - "5.1.19 Ensure sshd PermitEmptyPasswords is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_root_login:
+        type: bool
+        description:
+          - "5.1.20 Ensure sshd PermitRootLogin is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_user_environment:
+        type: bool
+        description:
+          - "5.1.21 Ensure sshd PermitUserEnvironment is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_sshd_use_pam:
+        type: bool
+        description:
+          - "5.1.22 Ensure sshd UsePAM is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sshd_pq_kex:
+        type: bool
+        description:
+          - "5.1.23 Ensure sshd post-quantum cryptography key exchange algorithms are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_listen_address:
+        type: bool
+        description:
+          - "5.1.24 Ensure sshd ListenAddress is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_sudo:
+        type: bool
+        description:
+          - "5.2.1 Ensure sudo is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_use_pty:
+        type: bool
+        description:
+          - "5.2.2 Ensure sudo commands use pty."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_logfile:
+        type: bool
+        description:
+          - "5.2.3 Ensure sudo log file exists."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sudo_nopasswd:
+        type: bool
+        description:
+          - "5.2.4 Ensure users must provide password for escalation."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sudo_authenticate:
+        type: bool
+        description:
+          - "5.2.5 Ensure re-authentication for privilege escalation is not disabled globally."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_timestamp_timeout:
+        type: bool
+        description:
+          - "5.2.6 Ensure sudo timestamp_timeout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_su:
+        type: bool
+        description:
+          - "5.2.7 Ensure access to the su command is restricted."
           - Unset follows cis_level and cis_profile.

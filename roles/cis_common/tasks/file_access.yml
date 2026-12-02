@@ -7,6 +7,7 @@
 #   group:    group, or a list of groups where the first that exists is used
 #   mode:     mode, symbolic is fine, for example "u-x,go-wx"
 #   contents: true to set the files in the directory instead of the directory
+#   patterns: with contents, only files matching these names, for example ssh_host_*_key
 #   create:   true to create an empty file when it does not exist
 #   package:  only check when this package is installed
 # A path that does not exist is compliant, unless create is set.
@@ -32,6 +33,7 @@
     paths: "{{ item.item.path }}"
     file_type: file
     hidden: true
+    patterns: "{{ item.item.patterns | default(omit) }}"
   loop: "{{ __cis_fa_stat.results }}"
   loop_control:
     label: "{{ item.item.path }}"

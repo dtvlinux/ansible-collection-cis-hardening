@@ -2,7 +2,7 @@
 
 Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.04 (noble).
 
-The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3) and the ufw firewall (4.1).
+The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3), the ufw firewall (4.1), SSH (5.1) and sudo (5.2).
 
 ## Requirements
 
@@ -53,6 +53,22 @@ These come from the ``cis_common`` role defaults.
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
 | `cis_ptrace_scope` | `1` | kernel.yama.ptrace_scope value. |
+| `cis_sshd_ciphers` | weak ones removed | Ciphers value for sshd. A leading - removes them from the defaults. |
+| `cis_sshd_kex_algorithms` | weak ones removed | KexAlgorithms value for sshd. |
+| `cis_sshd_macs` | weak ones removed | MACs value for sshd. |
+| `cis_sshd_client_alive_interval` | `15` | ClientAliveInterval, above 0. |
+| `cis_sshd_client_alive_count_max` | `3` | ClientAliveCountMax, above 0. |
+| `cis_sshd_login_grace_time` | `60` | LoginGraceTime in seconds, 60 or less. |
+| `cis_sshd_log_level` | `VERBOSE` | LogLevel, VERBOSE or INFO. |
+| `cis_sshd_max_auth_tries` | `4` | MaxAuthTries, 4 or less. |
+| `cis_sshd_max_startups` | `10:30:60` | MaxStartups, 10:30:60 or stricter. |
+| `cis_sshd_max_sessions` | `10` | MaxSessions, 10 or less. |
+| `cis_sshd_allow_users` | `[]` | Users for AllowUsers (5.1.4). Empty with no groups means manual. |
+| `cis_sshd_allow_groups` | `[]` | Groups for AllowGroups (5.1.4). |
+| `cis_sshd_listen_addresses` | `[]` | Addresses for ListenAddress (5.1.24). Empty means manual. |
+| `cis_sudo_logfile` | `/var/log/sudo.log` | sudo log file (5.2.3). |
+| `cis_sudo_timestamp_timeout` | `15` | sudo timestamp_timeout in minutes, 15 or less (5.2.6). |
+| `cis_su_group` | `sugroup` | Empty group allowed to use su (5.2.7). |
 | `cis_ufw_allow_ssh` | `true` | Allow the SSH ports from `sshd -T` in ufw before it is enabled. |
 | `cis_ufw_allow_in` | `[]` | Extra incoming ufw rules: `port`, `proto`, `from_ip`, `comment`. |
 | `cis_ufw_allow_out` | DNS, DHCP, HTTP, NTP, HTTPS | Outgoing ufw rules, used only when `cis_set_ufw_default_outgoing` is on. |
@@ -250,6 +266,37 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_set_ufw_default_incoming` | 4.1.3 | Ensure ufw incoming default is configured | 1 | 1 |
 | `cis_set_ufw_default_outgoing` | 4.1.4 | Ensure ufw outgoing default is configured | 2 | 2 |
 | `cis_set_ufw_default_routed` | 4.1.5 | Ensure ufw routed default is configured | 1 | 1 |
+| `cis_set_sshd_config_permissions` | 5.1.1 | Ensure access to /etc/ssh/sshd_config is configured | 1 | 1 |
+| `cis_set_ssh_private_key_permissions` | 5.1.2 | Ensure access to SSH private host key files is configured | 1 | 1 |
+| `cis_set_ssh_public_key_permissions` | 5.1.3 | Ensure access to SSH public host key files is configured | 1 | 1 |
+| `cis_configure_sshd_access` | 5.1.4 | Ensure sshd access is configured | 1 | 1 |
+| `cis_set_sshd_banner` | 5.1.5 | Ensure sshd Banner is configured | 1 | 1 |
+| `cis_set_sshd_ciphers` | 5.1.6 | Ensure sshd Ciphers are configured | 1 | 1 |
+| `cis_set_sshd_client_alive` | 5.1.7 | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | 1 | 1 |
+| `cis_set_sshd_disable_forwarding` | 5.1.8 | Ensure sshd DisableForwarding is enabled | 2 | 1 |
+| `cis_disable_sshd_gssapi` | 5.1.9 | Ensure sshd GSSAPIAuthentication is disabled | 2 | 1 |
+| `cis_disable_sshd_hostbased_auth` | 5.1.10 | Ensure sshd HostbasedAuthentication is disabled | 1 | 1 |
+| `cis_set_sshd_ignore_rhosts` | 5.1.11 | Ensure sshd IgnoreRhosts is enabled | 1 | 1 |
+| `cis_set_sshd_kex_algorithms` | 5.1.12 | Ensure sshd KexAlgorithms is configured | 1 | 1 |
+| `cis_set_sshd_login_grace_time` | 5.1.13 | Ensure sshd LoginGraceTime is configured | 1 | 1 |
+| `cis_set_sshd_log_level` | 5.1.14 | Ensure sshd LogLevel is configured | 1 | 1 |
+| `cis_set_sshd_macs` | 5.1.15 | Ensure sshd MACs are configured | 1 | 1 |
+| `cis_set_sshd_max_auth_tries` | 5.1.16 | Ensure sshd MaxAuthTries is configured | 1 | 1 |
+| `cis_set_sshd_max_startups` | 5.1.17 | Ensure sshd MaxStartups is configured | 1 | 1 |
+| `cis_set_sshd_max_sessions` | 5.1.18 | Ensure sshd MaxSessions is configured | 1 | 1 |
+| `cis_disable_sshd_empty_passwords` | 5.1.19 | Ensure sshd PermitEmptyPasswords is disabled | 1 | 1 |
+| `cis_disable_sshd_root_login` | 5.1.20 | Ensure sshd PermitRootLogin is disabled | 1 | 1 |
+| `cis_disable_sshd_user_environment` | 5.1.21 | Ensure sshd PermitUserEnvironment is disabled | 1 | 1 |
+| `cis_enable_sshd_use_pam` | 5.1.22 | Ensure sshd UsePAM is enabled | 1 | 1 |
+| `cis_check_sshd_pq_kex` | 5.1.23 | Ensure sshd post-quantum cryptography key exchange algorithms are configured | 1 | 1 |
+| `cis_set_sshd_listen_address` | 5.1.24 | Ensure sshd ListenAddress is configured | 2 | 2 |
+| `cis_install_sudo` | 5.2.1 | Ensure sudo is installed | 1 | 1 |
+| `cis_set_sudo_use_pty` | 5.2.2 | Ensure sudo commands use pty | 1 | 1 |
+| `cis_set_sudo_logfile` | 5.2.3 | Ensure sudo log file exists | 1 | 1 |
+| `cis_check_sudo_nopasswd` | 5.2.4 | Ensure users must provide password for escalation | 2 | 2 |
+| `cis_check_sudo_authenticate` | 5.2.5 | Ensure re-authentication for privilege escalation is not disabled globally | 1 | 1 |
+| `cis_set_sudo_timestamp_timeout` | 5.2.6 | Ensure sudo timestamp_timeout is configured | 1 | 1 |
+| `cis_restrict_su` | 5.2.7 | Ensure access to the su command is restricted | 1 | 1 |
 
 ## Report
 
@@ -276,6 +323,9 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
 - `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
+- The SSH rules (5.1) write /etc/ssh/sshd_config.d/00-cis_hardening.conf and reload sshd only when `sshd -t` passes. `cis_disable_sshd_root_login` stops root logging in over SSH, `cis_set_sshd_max_auth_tries` can lock out users with many keys in their agent, and `cis_configure_sshd_access` only lets the listed users and groups in, so add your own first. Weak ciphers, MACs and key exchange algorithms (5.1.6, 5.1.12, 5.1.15) are removed with `-` lists in the sshd drop-in, not with crypto-policies, which Ubuntu does not use for OpenSSH. The result is checked with `sshd -T` as in the benchmark audit.
+- `cis_restrict_su` (5.2.7) adds pam_wheel to /etc/pam.d/su with an empty group, so only root can use su. Use sudo instead.
+- `cis_check_sudo_nopasswd` (5.2.4) and `cis_check_sudo_authenticate` (5.2.5) only list sudoers lines with NOPASSWD or !authenticate and report them as manual. Removing them can break automation users, for example the Ansible user, so the role does not change them.
 - The ufw rules (4.1) can lock you out. The SSH ports from `sshd -T` are allowed before ufw is enabled (`cis_ufw_allow_ssh`), but anything else the host serves needs a rule in `cis_ufw_allow_in` first. `cis_set_ufw_default_outgoing` (level 2) blocks all outgoing traffic except `cis_ufw_allow_out`, so check that list covers DNS, DHCP, NTP, package mirrors and anything else the host talks to. Test on a host with console access first.
 - Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.

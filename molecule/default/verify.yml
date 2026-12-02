@@ -193,6 +193,56 @@
           - ufw_status.stdout is search('22/tcp\\s+ALLOW IN')
         fail_msg: "{{ ufw_status.stdout }}"
 
+    - name: Read sshd settings (5.1)
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: sshd_t
+      changed_when: false
+
+    - name: Assert sshd settings (5.1)
+      ansible.builtin.assert:
+        that:
+          - sshd_t.stdout_lines | select('search', weak_ciphers, ignorecase=true) | list == []
+          - sshd_t.stdout_lines | select('search', weak_kex, ignorecase=true) | list == []
+          - sshd_t.stdout_lines | select('search', weak_macs, ignorecase=true) | list == []
+          - "'permitrootlogin no' in sshd_t.stdout_lines"
+          - "'maxauthtries 4' in sshd_t.stdout_lines"
+          - "'clientaliveinterval 15' in sshd_t.stdout_lines"
+          - "'disableforwarding yes' in sshd_t.stdout_lines"
+          - sshd_t.stdout is search('kexalgorithms .*sntrup761x25519-sha512')
+        fail_msg: "{{ sshd_t.stdout_lines | select('match', '^(ciphers|kexalgorithms|macs) ') | list }}"
+      # The benchmark audit patterns, with \h written as [ \t].
+      vars:
+        weak_ciphers: >-
+          ^ciphers[ \t]+"?([^#\n\r]+,)?((3des|blowfish|cast128|aes(128|192|256))-cbc|arcfour(128|256)?|rijndael-cbc@lysator\.liu\.se)\b
+        weak_kex: >-
+          kexalgorithms[ \t]+([^#\n\r]+,)?(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)\b
+        weak_macs: "macs[ \\t]+([^#\\n\\r]+,)?({{ weak_mac_list | map('regex_escape') | join('|') }})\\b"
+        weak_mac_list:
+          - hmac-md5
+          - hmac-md5-96
+          - hmac-ripemd160
+          - hmac-sha1-96
+          - umac-64@openssh.com
+          - hmac-md5-etm@openssh.com
+          - hmac-md5-96-etm@openssh.com
+          - hmac-ripemd160-etm@openssh.com
+          - hmac-sha1-96-etm@openssh.com
+          - umac-64-etm@openssh.com
+          - umac-128-etm@openssh.com
+
+    - name: Read the sudoers drop-in (5.2)
+      ansible.builtin.slurp:
+        src: /etc/sudoers.d/cis_hardening
+      register: sudoers_cis
+
+    - name: Assert sudo defaults (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.assert:
+        that:
+          - "'Defaults use_pty' in (sudoers_cis.content | b64decode)"
+          - "'Defaults logfile=\"/var/log/sudo.log\"' in (sudoers_cis.content | b64decode)"
+          - "'Defaults timestamp_timeout=15' in (sudoers_cis.content | b64decode)"
+
     - name: Read /dev/shm mount options (1.1.2.2)
       ansible.builtin.command:
         cmd: findmnt -no OPTIONS /dev/shm
@@ -266,6 +316,14 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ufw') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_incoming') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_routed') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_config_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ssh_private_key_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_ciphers') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sshd_pq_kex') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_su') | first).status == 'passed'
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 

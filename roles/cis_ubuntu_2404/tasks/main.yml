@@ -67,6 +67,14 @@
       ansible.builtin.import_tasks: 14_firewall.yml
       tags: cis_ubuntu_2404_firewall
 
+    - name: SSH server (5.1)
+      ansible.builtin.import_tasks: 15_ssh.yml
+      tags: cis_ubuntu_2404_ssh
+
+    - name: Sudo (5.2)
+      ansible.builtin.import_tasks: 16_sudo.yml
+      tags: cis_ubuntu_2404_sudo
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

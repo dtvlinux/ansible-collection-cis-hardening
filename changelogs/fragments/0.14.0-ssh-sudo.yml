@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - cis_ubuntu_2404 - new v2.0.0 SSH server rules (5.1.1 - 5.1.24) in /etc/ssh/sshd_config.d/00-cis_hardening.conf, with new cis_sshd_* variables.
+  - cis_ubuntu_2404 - new v2.0.0 sudo and su rules (5.2.1 - 5.2.7), with cis_sudo_logfile, cis_sudo_timestamp_timeout and cis_su_group.
+  - cis_common - file_access.yml takes patterns to pick files in a directory.
