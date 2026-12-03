@@ -458,6 +458,7 @@
     - name: Assert root's login PATH has only existing directories (5.4.2.5)
       ansible.builtin.stat:
         path: "{{ item }}"
+        follow: true
       loop: "{{ root_login_path.stdout.split(':') }}"
       register: root_path_dirs
       failed_when: item in ['', '.'] or not root_path_dirs.stat.isdir | default(false)
