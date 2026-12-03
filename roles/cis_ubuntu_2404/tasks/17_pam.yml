@@ -109,7 +109,7 @@
 - name: Check for /etc/security/pwquality.conf (5.3.3.2)
   ansible.builtin.stat:
     path: /etc/security/pwquality.conf
-  register: __cis_pwquality_conf
+  register: __cis_pwquality_main
   check_mode: false
 
 # Lines elsewhere would fight with ours, so comment them out. The main file
@@ -121,7 +121,7 @@
     regexp: '^(\s*{{ item.1.key }}\b{{ item.1.match | default("") }}.*)$'
     replace: '# \1'
   loop: >-
-    {{ ((['/etc/security/pwquality.conf'] if __cis_pwquality_conf.stat.exists else [])
+    {{ ((['/etc/security/pwquality.conf'] if __cis_pwquality_main.stat.exists else [])
        + __cis_pwquality_files.files | map(attribute='path') | list)
        | product(__cis_ubuntu_2404_pwquality
                  + [{'toggle': 'cis_enable_pwquality_dictcheck', 'key': 'dictcheck', 'match': '\s*=\s*0\b'},
