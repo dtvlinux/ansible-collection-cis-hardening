@@ -50,7 +50,7 @@
       {%- set today = (now(utc=true).timestamp() / 86400) | int -%}
       {%- set uid_min = (__cis_shells.stdout_lines | select('match', '^UID_MIN=') | first | default('UID_MIN=1000'))[8:] | int -%}
       {%- set shells = __cis_shells.stdout_lines | reject('match', '^UID_MIN=') | list -%}
-      {%- set ns = namespace(max=[], min=[], warn=[], inactive=[], future=[], uid0=[], gid0=[], grp0=[], shell=[], lock=[]) -%}
+      {%- set ns = namespace(max=[], min=[], warn=[], inactive=[], risk=[], future=[], uid0=[], gid0=[], grp0=[], shell=[], lock=[]) -%}
       {%- for name, sh in ansible_facts.getent_shadow.items() if sh[0] is match('^\$.+\$') -%}
       {%- set lastchg, mn, mx, wn, ina = sh[1] | int(0), (sh[2] or -1) | int, (sh[3] or -1) | int, (sh[4] or -1) | int, (sh[5] or -1) | int -%}
       {%- if mx > cis_pass_max_days | int or mx < 1 -%}{%- set ns.max = ns.max + [name] -%}{%- endif -%}
@@ -58,6 +58,9 @@
       {%- if wn < cis_pass_warn_age | int -%}{%- set ns.warn = ns.warn + [name] -%}{%- endif -%}
       {%- if ina > cis_inactive_days | int or ina < 0 -%}{%- set ns.inactive = ns.inactive + [name] -%}{%- endif -%}
       {%- if lastchg > today -%}{%- set ns.future = ns.future + [name] -%}{%- endif -%}
+      {#- Password older than max days plus inactive days: the inactive lock would hit at once. -#}
+      {%- if lastchg > 0 and cis_inactive_days | int >= 0 and lastchg + cis_pass_max_days | int + cis_inactive_days | int < today -%}
+      {%- set ns.risk = ns.risk + [name] -%}{%- endif -%}
       {%- endfor -%}
       {%- for name, pw in ansible_facts.getent_passwd.items() -%}
       {%- set uid, gid, shell = pw[1] | int, pw[2] | int, pw[5] -%}
@@ -73,13 +76,19 @@
       {%- for g, v in ansible_facts.getent_group.items() if v[1] | int == 0 and g != 'root' -%}
       {%- set ns.grp0 = ns.grp0 + [g] -%}
       {%- endfor -%}
-      {{ {'max': ns.max, 'min': ns.min, 'warn': ns.warn, 'inactive': ns.inactive, 'future': ns.future, 'uid0': ns.uid0,
+      {{ {'max': ns.max, 'min': ns.min, 'warn': ns.warn, 'inactive': ns.inactive, 'risk': ns.risk, 'future': ns.future, 'uid0': ns.uid0,
           'gid0': ns.gid0, 'grp0': ns.grp0, 'shell': ns.shell | sort, 'lock': ns.lock | sort} }}
 
 - name: Build the chage list (5.4.1)
   ansible.builtin.set_fact:
     __cis_chage: >-
       {%- set ns = namespace(out=[]) -%}
+      {#- A user the inactive lock would hit at once gets a password change at next login instead. -#}
+      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled -%}
+      {%- for u in __cis_acct.risk -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock', 'opt': '--lastday', 'value': '0', 'user': u}] -%}
+      {%- endfor -%}
+      {%- endif -%}
       {%- for t, opt, val, key in [
             ('cis_set_pass_max_days', '--maxdays', cis_pass_max_days, 'max'),
             ('cis_set_pass_min_days', '--mindays', cis_pass_min_days, 'min'),
@@ -242,6 +251,12 @@
                           ('cis_lock_nologin_accounts', __cis_acct.lock)] if __cis_rule_state[t].enabled and not todo -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to change'}] -%}
       {%- endfor -%}
+      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and __cis_acct.risk -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
+            'status': 'failed' if aging else 'changed',
+            'detail': ('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
+                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ __cis_acct.risk | join(', ')}] -%}
+      {%- endif -%}
       {%- if __cis_rule_state['cis_set_system_account_shells'].enabled and __cis_connect_user in __cis_acct.shell -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_system_account_shells', 'status': 'failed',
             'detail': 'kept the shell of ' ~ __cis_connect_user ~ ', the account Ansible connects as; change it by hand or connect as another account'}] -%}

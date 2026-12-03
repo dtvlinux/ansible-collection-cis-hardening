@@ -422,6 +422,7 @@
           echo "auditd=$(systemctl is-active auditd)"
           echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
           echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
+          echo "actions=$(grep -E '^(disk_full|disk_error|(admin_)?space_left)_action ' /etc/audit/auditd.conf | tr -d ' ' | LC_ALL=C sort | paste -sd,)"
           echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
           echo "check=$(augenrules --check 2>&1 | tail -1)"
           echo "sudorule=$(auditctl -l | grep -c -- '-F path=/usr/bin/sudo -F perm=x')"
@@ -443,6 +444,7 @@
           - s6v.auditd == 'active'
           - s6v.grub | int > 0
           - s6v.keep == 'keep_logs'
+          - s6v.actions == 'admin_space_left_action=single,disk_error_action=syslog,disk_full_action=single,space_left_action=single'
           - s6v.loaded | int >= 4
           - s6v.check is search('No change')
           - s6v.sudorule | int == 1
@@ -531,6 +533,10 @@
         cis_configure_sshd_access: true
         cis_sshd_allow_users: [nobody]
         cis_sshd_allow_groups: [sudo]
+        cis_auditd_disk_full_action: syslog
+        cis_auditd_disk_error_action: syslog
+        cis_auditd_space_left_action: syslog
+        cis_auditd_admin_space_left_action: syslog
         cis_report_dir: "{{ report_root }}/verify-audit-lockout"
 
     - name: Read the lockout audit report
@@ -547,3 +553,20 @@
           - access_row.detail is search('molecule')
           - access_row.detail is not search('AllowGroups')
         fail_msg: "Unexpected row: {{ access_row }}"
+
+    # The role default for the four auditd actions is syslog. Two rules fail
+    # with the reason, and disk_error_action syslog is a CIS value.
+    - name: Check the auditd actions at the role default are reported
+      vars:
+        full_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_disk_full_action') | first }}"
+        space_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_space_left_action') | first }}"
+      ansible.builtin.assert:
+        that:
+          - full_row.status == 'failed'
+          - full_row.detail is search('disk_full_action is syslog, the role default')
+          - full_row.detail is search('halt, single')
+          - full_row.detail is not search('disk_error_action')
+          - space_row.status == 'failed'
+          - space_row.detail is search('space_left_action is syslog')
+          - space_row.detail is search('admin_space_left_action is syslog')
+        fail_msg: "Unexpected rows: {{ full_row }} {{ space_row }}"

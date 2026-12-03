@@ -239,7 +239,10 @@ argument_specs:
       cis_password_aging_existing_users:
         type: bool
         default: false
-        description: Apply the aging values to existing users with chage. Can lock out users with old passwords.
+        description:
+          - Apply the aging values to existing users with chage.
+          - A user whose last password change is older than the maximum days plus the inactive days
+            gets chage -d 0 (a password change at next login) instead of being locked.
       cis_shell_timeout:
         type: int
         default: 900
@@ -275,28 +278,29 @@ argument_specs:
           - 6.2.2.1 max_log_file in MB.
       cis_auditd_disk_full_action:
         type: str
-        default: single
-        choices: [halt, single]
+        default: syslog
+        choices: [syslog, halt, single]
         description:
-          - 6.2.2.3 disk_full_action.
+          - 6.2.2.3 disk_full_action. syslog is the default and only logs a warning. CIS expects halt or single.
       cis_auditd_disk_error_action:
         type: str
         default: syslog
         choices: [syslog, single, halt]
         description:
-          - 6.2.2.3 disk_error_action.
+          - 6.2.2.3 disk_error_action. syslog is one of the values CIS expects.
       cis_auditd_space_left_action:
         type: str
-        default: email
-        choices: [email, exec, single, halt]
+        default: syslog
+        choices: [syslog, email, exec, single, halt]
         description:
-          - 6.2.2.4 space_left_action. email needs a working MTA.
+          - 6.2.2.4 space_left_action. syslog is the default and only logs a warning. CIS expects email, exec, single or halt.
+          - email needs a working MTA.
       cis_auditd_admin_space_left_action:
         type: str
-        default: single
-        choices: [single, halt]
+        default: syslog
+        choices: [syslog, single, halt]
         description:
-          - 6.2.2.4 admin_space_left_action.
+          - 6.2.2.4 admin_space_left_action. syslog is the default and only logs a warning. CIS expects single or halt.
       cis_aide_init:
         type: bool
         default: true

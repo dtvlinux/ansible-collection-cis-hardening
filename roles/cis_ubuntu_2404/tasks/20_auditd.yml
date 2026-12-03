@@ -61,6 +61,25 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# The role defaults for these four actions are syslog, which never stops the
+# host. Only some values are what CIS expects, so the rule fails with the
+# reason until the value is changed.
+- name: Check the auditd actions against the values CIS expects (6.2.2.3, 6.2.2.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for t, key, val, ok in [
+            ('cis_set_auditd_disk_full_action', 'disk_full_action', cis_auditd_disk_full_action, ['halt', 'single']),
+            ('cis_set_auditd_disk_full_action', 'disk_error_action', cis_auditd_disk_error_action, ['syslog', 'single', 'halt']),
+            ('cis_set_auditd_space_left_action', 'space_left_action', cis_auditd_space_left_action, ['email', 'exec', 'single', 'halt']),
+            ('cis_set_auditd_space_left_action', 'admin_space_left_action', cis_auditd_admin_space_left_action, ['single', 'halt'])]
+            if __cis_rule_state[t].enabled and 'auditd' in ansible_facts.packages and val not in ok -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed',
+            'detail': key ~ ' is ' ~ val ~ (', the role default, which does not stop the host' if val == 'syslog' else '')
+                      ~ '; CIS expects ' ~ ok | join(', ') ~ ', set cis_auditd_' ~ key ~ ' after reading the impact in the README'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Read UID_MIN and the audit status (6.2.3)
   ansible.builtin.shell:
     cmd: |

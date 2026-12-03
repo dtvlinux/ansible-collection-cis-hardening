@@ -117,14 +117,18 @@ cis_rsyslog_ca_file: /etc/ssl/certs/ca-certificates.crt
 cis_audit_backlog_limit: 8192
 # Size in MB.
 cis_auditd_max_log_file: 8
-# halt or single. Both stop normal use of the host when the disk is full.
-cis_auditd_disk_full_action: single
-# syslog, single or halt.
+# The four actions default to syslog, which only logs a warning and never
+# stops the host. CIS expects:
+#   disk_full_action         halt or single
+#   disk_error_action        syslog, single or halt
+#   space_left_action        email, exec, single or halt (email needs an MTA)
+#   admin_space_left_action  single or halt
+# halt and single stop normal use of the host, so read the README first. The
+# rules fail with a reason while a value is not one CIS expects.
+cis_auditd_disk_full_action: syslog
 cis_auditd_disk_error_action: syslog
-# email, exec, single or halt. email needs a working MTA.
-cis_auditd_space_left_action: email
-# single or halt.
-cis_auditd_admin_space_left_action: single
+cis_auditd_space_left_action: syslog
+cis_auditd_admin_space_left_action: syslog
 
 # AIDE (6.3). Build the AIDE database when there is none. This can take a
 # few minutes.

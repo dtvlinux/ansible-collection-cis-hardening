@@ -5,3 +5,5 @@ minor_changes:
   - cis_ubuntu_2404 - 7.1.11 writes the full list of changed paths to /var/log/cis_hardening_world_writable_<time>.log and skips Docker and LXD paths.
   - cis_ubuntu_2404 - the report warns when firewalld, nftables or iptables-persistent is found next to ufw.
   - cis_ubuntu_2404 - argument_specs now has the default for cis_banner_text, cis_gdm_banner_text, cis_sshd_ciphers, cis_sshd_macs, cis_sshd_kex_algorithms, cis_ufw_allow_out, cis_ntp_pools and cis_ntp_servers.
+  - cis_ubuntu_2404 - cis_auditd_disk_full_action, cis_auditd_disk_error_action, cis_auditd_space_left_action and cis_auditd_admin_space_left_action now default to syslog, so a normal run cannot halt or single-user a host. The 6.2.2.3 and 6.2.2.4 rules fail with the reason until a value CIS expects is set.
+  - cis_ubuntu_2404 - with cis_password_aging_existing_users, a user the inactive lock would hit at once gets chage -d 0 (a password change at next login) instead of being locked.
