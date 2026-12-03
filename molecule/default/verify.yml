@@ -417,6 +417,7 @@
           echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
           echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
           echo "check=$(augenrules --check 2>&1 | tail -1)"
+          echo "sudorule=$(auditctl -l | grep -c -- '-F path=/usr/bin/sudo -F perm=x')"
           echo "logdir=$(stat -c %a /var/log/audit)"
           echo "aidedb=$(test -f /var/lib/aide/aide.db && echo yes)"
           echo "aidetools=$(grep -c '^/usr/sbin/au.* p+i+n+u+g+s+b+acl+xattrs+sha512' /etc/aide/aide.conf)"
@@ -437,6 +438,7 @@
           - s6v.keep == 'keep_logs'
           - s6v.loaded | int >= 4
           - s6v.check is search('No change')
+          - s6v.sudorule | int == 1
           - s6v.logdir in ['700', '710', '740', '750']
           - s6v.aidedb == 'yes'
           - s6v.aidetools | int == 6

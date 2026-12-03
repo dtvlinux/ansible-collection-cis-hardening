@@ -31,7 +31,7 @@
       {%- endfor -%}
       {{ {'unshadowed': pw | rejectattr(1, 'equalto', 'x') | map(attribute=0) | list,
           'empty': sh | selectattr(1, 'equalto', '') | map(attribute=0) | list,
-          'nogroup': pw | rejectattr(3, 'in', gids) | map('join', ':') | map('regex_replace', '^([^:]*):[^:]*:[^:]*:([^:]*).*$', '\\1 (GID \\2)') | list,
+          'nogroup': pw | rejectattr(3, 'in', gids) | map('join', ':') | map('regex_replace', '^([^:]*):[^:]*:[^:]*:([^:]*).*$', '\1 (GID \2)') | list,
           'shadow_members': shadow[3] | default('') | split(',') | select | list,
           'shadow_primary': pw | selectattr(3, 'equalto', shadow[2]) | map(attribute=0) | list,
           'dup_uid': ns.dup_uid, 'dup_gid': ns.dup_gid, 'dup_user': ns.dup_user, 'dup_group': ns.dup_group} }}

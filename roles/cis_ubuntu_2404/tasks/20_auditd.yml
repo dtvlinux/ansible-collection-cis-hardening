@@ -119,7 +119,8 @@
     {{ __cis_ubuntu_2404_audit_rules
        + ([{'toggle': 'cis_audit_privileged', 'file': '50-privileged.rules',
             'rules': __cis_privileged.stdout_lines | default([])
-              | map('regex_replace', '^(.*)$', '-a always,exit -F path=\\1 -F perm=x -F auid>=UID_MIN -F auid!=unset -k privileged')
+              | map('regex_replace', '^', '-a always,exit -F path=')
+              | map('regex_replace', '$', ' -F perm=x -F auid>=UID_MIN -F auid!=unset -k privileged')
               | list}]) }}
   loop_control:
     label: "{{ item.file }}"
