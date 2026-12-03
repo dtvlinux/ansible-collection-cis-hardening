@@ -13,7 +13,9 @@
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
-# KVM via sudo -n. Set MOLECULE_QEMU_ACCEL=tcg to run without KVM; it is
+# QEMU runs through sudo -n by default. Set MOLECULE_SUDO to an empty string
+# to run it as your own user (needs access to /dev/kvm, for example by being
+# in the kvm group). Set MOLECULE_QEMU_ACCEL=tcg to run without KVM; it is
 # much slower, so the SSH wait is at least 1800s then.
 # SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
@@ -34,6 +36,8 @@ ACCEL="${MOLECULE_QEMU_ACCEL:-kvm}"
 TCG_MIN_TIMEOUT=1800
 SSH_USER="molecule"
 QEMU_NAME_PREFIX="mol-vm"
+# Command put in front of QEMU and the cleanup commands. Empty means none.
+read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
@@ -218,16 +222,17 @@ cmd_stop() {
   local sock="$rdir/monitor.sock"
   local pidfile="$rdir/qemu.pid"
 
-  if [ -S "$sock" ]; then
+  # Without socat the VM is stopped with SIGTERM below instead.
+  if [ -S "$sock" ] && command -v socat >/dev/null 2>&1; then
     log "sending system_powerdown to $sock"
-    # Monitor socket is root-owned (qemu runs under sudo).
-    printf 'system_powerdown\n' | sudo -n socat - "UNIX-CONNECT:$sock" >/dev/null 2>&1 || true
+    # The monitor socket is root-owned when QEMU runs under sudo.
+    printf 'system_powerdown\n' | "${SUDO[@]}" socat - "UNIX-CONNECT:$sock" >/dev/null 2>&1 || true
     local i=0
     while [ "$i" -lt 30 ]; do
       if [ -f "$pidfile" ]; then
         local pid
-        pid=$(sudo -n cat "$pidfile" 2>/dev/null || true)
-        if [ -n "${pid:-}" ] && sudo -n kill -0 "$pid" 2>/dev/null; then
+        pid=$("${SUDO[@]}" cat "$pidfile" 2>/dev/null || true)
+        if [ -n "${pid:-}" ] && "${SUDO[@]}" kill -0 "$pid" 2>/dev/null; then
           sleep 1
           i=$((i + 1))
           continue
@@ -243,21 +248,21 @@ cmd_stop() {
 
   if [ -f "$pidfile" ]; then
     local pid
-    pid=$(sudo -n cat "$pidfile" 2>/dev/null || true)
-    if [ -n "${pid:-}" ] && sudo -n kill -0 "$pid" 2>/dev/null; then
+    pid=$("${SUDO[@]}" cat "$pidfile" 2>/dev/null || true)
+    if [ -n "${pid:-}" ] && "${SUDO[@]}" kill -0 "$pid" 2>/dev/null; then
       log "QEMU still running (pid $pid); sending SIGTERM"
-      sudo -n kill "$pid" || true
+      "${SUDO[@]}" kill "$pid" || true
       sleep 2
-      if sudo -n kill -0 "$pid" 2>/dev/null; then
+      if "${SUDO[@]}" kill -0 "$pid" 2>/dev/null; then
         log "QEMU still running; sending SIGKILL"
-        sudo -n kill -9 "$pid" || true
+        "${SUDO[@]}" kill -9 "$pid" || true
       fi
     fi
   fi
 
   assert_run_dir_safe "$rdir"
   if [ -d "$rdir" ]; then
-    sudo -n rm -rf -- "$rdir"
+    "${SUDO[@]}" rm -rf -- "$rdir"
     log "removed $rdir"
   else
     log "no run directory $rdir"
@@ -270,10 +275,15 @@ cmd_start() {
   need_cmd cloud-localds
   need_cmd curl
   need_cmd ssh
-  need_cmd sudo
-  need_cmd socat
+  if [ "${#SUDO[@]}" -gt 0 ]; then
+    need_cmd "${SUDO[0]}"
+  fi
 
-  sudo -n true 2>/dev/null || die "sudo -n is required to start QEMU"
+  if [ "${#SUDO[@]}" -gt 0 ]; then
+    "${SUDO[@]}" true 2>/dev/null || die "'${SUDO[*]}' does not work; set MOLECULE_SUDO= to run QEMU as your own user"
+  elif [ ! -w /dev/kvm ] && [ "$ACCEL" = kvm ]; then
+    die "/dev/kvm is not writable by this user"
+  fi
 
   if our_vm_running; then
     die "a Molecule VM named ${NAME} is already running"
@@ -324,7 +334,7 @@ cmd_start() {
 
   log "starting QEMU (${ACCEL}, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
   # BIOS boot.
-  setsid nohup sudo -n qemu-system-x86_64 \
+  setsid nohup "${SUDO[@]}" qemu-system-x86_64 \
     -name "${QEMU_NAME_PREFIX}-${NAME}" \
     "${accel_args[@]}" -smp 2 -m "$MEMORY" \
     -drive "file=${overlay},if=virtio,format=qcow2" \
