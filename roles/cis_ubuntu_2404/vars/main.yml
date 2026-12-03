@@ -383,9 +383,9 @@ __cis_ubuntu_2404_rules:
     id: "1.5.10"
     title: "Ensure core file size is configured"
     type: automated
-    # Level 1/1 follows CIS Ubuntu 24.04 v1.0.0 rule 1.5.3 (core dumps are
-    # restricted), Level 1 Server and Workstation. v2.0.0 lists 1.5.10 in its
-    # appendix without a body page, which appears to be an oversight.
+    # Level 1/1 follows CIS Ubuntu 24.04 v1.0.0 rule 1.5.3, Level 1 Server
+    # and Workstation. v2.0.0 lists 1.5.10 in its appendix without a body
+    # page, which appears to be an oversight.
     levels: {server: 1, workstation: 1}
   - toggle: cis_set_coredump_process_size_max
     id: "1.5.11"
