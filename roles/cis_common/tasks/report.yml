@@ -1,6 +1,7 @@
 ---
 # End of a run. One line per rule with the worst status seen for it:
-# failed > changed > manual > passed > skipped.
+# failed > changed > manual > passed > skipped. Rows are grouped by toggle
+# once, so each rule is not a scan of the whole list.
 - name: Report block
   when: __cis_rule_state is defined
   block:
@@ -10,9 +11,10 @@
           {%- set rank = {'skipped': 1, 'passed': 2, 'manual': 3, 'changed': 4, 'failed': 5} -%}
           {%- set names = ['', 'skipped', 'passed', 'manual', 'changed', 'failed'] -%}
           {%- set ns = namespace(rules=[], counts={'passed': 0, 'changed': 0, 'failed': 0, 'manual': 0, 'skipped': 0}) -%}
+          {%- set rows_by_toggle = dict(__cis_rows | groupby('toggle')) -%}
           {%- for rule in __cis_rules -%}
           {%- set state = __cis_rule_state[rule.toggle] -%}
-          {%- set rows = __cis_rows | selectattr('toggle', 'equalto', rule.toggle) | list -%}
+          {%- set rows = rows_by_toggle[rule.toggle] | default([]) -%}
           {%- if not state.enabled -%}
           {%- set status = 'skipped' -%}
           {%- set detail = state.reason -%}

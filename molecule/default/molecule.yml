@@ -27,8 +27,10 @@ provisioner:
       host_key_checking: false
       interpreter_python: auto_silent
       timeout: 60
+      callbacks_enabled: ansible.posix.profile_tasks
     ssh_connection:
       pipelining: true
+      ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s
   inventory:
     host_vars:
       ubuntu-2404:

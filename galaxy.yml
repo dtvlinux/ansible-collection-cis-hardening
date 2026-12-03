@@ -1,7 +1,7 @@
 ---
 namespace: dtvlinux
 name: cis_hardening
-version: 0.14.0
+version: 0.15.0
 readme: README.md
 authors:
   - Michael Lucraft (x.com/dtvlinux)
