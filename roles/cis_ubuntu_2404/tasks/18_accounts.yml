@@ -77,15 +77,17 @@
       {%- set ns.grp0 = ns.grp0 + [g] -%}
       {%- endfor -%}
       {{ {'max': ns.max, 'min': ns.min, 'warn': ns.warn, 'inactive': ns.inactive, 'risk': ns.risk, 'future': ns.future, 'uid0': ns.uid0,
-          'gid0': ns.gid0, 'grp0': ns.grp0, 'shell': ns.shell | sort, 'lock': ns.lock | sort} }}
+          'gid0': ns.gid0, 'grp0': ns.grp0, 'shell': ns.shell | sort, 'lock': ns.lock | sort,
+          'skip': [__cis_connect_user, 'root'] | unique | list} }}
 
 - name: Build the chage list (5.4.1)
   ansible.builtin.set_fact:
     __cis_chage: >-
       {%- set ns = namespace(out=[]) -%}
       {#- A user the inactive lock would hit at once gets a password change at next login instead. -#}
+      {#- The connecting account and root are left alone; a forced change would break non-interactive login. -#}
       {%- if __cis_rule_state['cis_set_inactive_lock'].enabled -%}
-      {%- for u in __cis_acct.risk -%}
+      {%- for u in __cis_acct.risk if u not in __cis_acct.skip -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock', 'opt': '--lastday', 'value': '0', 'user': u}] -%}
       {%- endfor -%}
       {%- endif -%}
@@ -94,7 +96,7 @@
             ('cis_set_pass_min_days', '--mindays', cis_pass_min_days, 'min'),
             ('cis_set_pass_warn_age', '--warndays', cis_pass_warn_age, 'warn'),
             ('cis_set_inactive_lock', '--inactive', cis_inactive_days, 'inactive')] if __cis_rule_state[t].enabled -%}
-      {%- for u in __cis_acct[key] -%}
+      {%- for u in __cis_acct[key] if not (u in __cis_acct.skip and u in __cis_acct.risk) -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'opt': opt, 'value': val | string, 'user': u}] -%}
       {%- endfor -%}
       {%- endfor -%}
@@ -250,10 +252,19 @@
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to change'}] -%}
       {%- endfor -%}
       {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and __cis_acct.risk -%}
+      {%- set forced = __cis_acct.risk | reject('in', __cis_acct.skip) | list -%}
+      {%- set kept = __cis_acct.risk | select('in', __cis_acct.skip) | list -%}
+      {%- if forced -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
             'status': 'failed' if aging else 'changed',
             'detail': ('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
-                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ __cis_acct.risk | join(', ')}] -%}
+                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')}] -%}
+      {%- endif -%}
+      {%- if kept -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
+            'status': 'failed',
+            'detail': 'left unchanged, a forced password change would break non-interactive login: ' ~ kept | join(', ')}] -%}
+      {%- endif -%}
       {%- endif -%}
       {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pass_min_days', 'status': 'manual',

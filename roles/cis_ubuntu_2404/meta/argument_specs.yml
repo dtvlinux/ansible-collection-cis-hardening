@@ -252,6 +252,7 @@ argument_specs:
           - Apply the aging values to existing users with chage.
           - A user whose last password change is older than the maximum days plus the inactive days
             gets chage -d 0 (a password change at next login) instead of being locked.
+          - The account Ansible connects as and root are left unchanged.
       cis_shell_timeout:
         type: int
         default: 900

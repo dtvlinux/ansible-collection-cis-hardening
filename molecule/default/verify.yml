@@ -606,3 +606,96 @@
           - space_row.detail is search('space_left_action is syslog')
           - space_row.detail is search('admin_space_left_action is syslog')
         fail_msg: "Unexpected rows: {{ full_row }} {{ space_row }}"
+
+    # chage -d 0 must not hit the connecting account or root. A throwaway
+    # user with an old password should still get the forced change.
+    - name: Check that chage -d 0 skips the connecting account and root
+      block:
+        - name: Save shadow lines and set an old last change on molecule, root and a test user
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              umask 077
+              getent shadow molecule root > /root/cis-aging-shadow.bak
+              if ! getent passwd cistage >/dev/null; then
+                useradd -M -s /bin/bash cistage
+              fi
+              pw="$(head -c 18 /dev/urandom | base64 | tr -d '\n')"
+              for u in molecule root cistage; do
+                hash="$(getent shadow "$u" | cut -d: -f2)"
+                case "$hash" in
+                  \$*) ;;
+                  *) printf '%s:%s\n' "$u" "$pw" | chpasswd ;;
+                esac
+                chage --lastday 1 "$u"
+              done
+            executable: /bin/bash
+          changed_when: true
+
+        - name: Apply password aging to existing users
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_password_aging_existing_users: true
+            cis_fail_on_error: false
+            cis_report_dir: "{{ report_root }}/verify-aging"
+
+        - name: Read lastchg after the aging run
+          ansible.builtin.command:
+            argv: [getent, shadow, "{{ item }}"]
+          loop: [molecule, root, cistage]
+          register: aging_after
+          changed_when: false
+
+        - name: Read the aging report
+          ansible.builtin.set_fact:
+            aging_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-aging/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            aging_lastchg: >-
+              {{ dict(aging_after.results | map(attribute='item')
+                 | zip(aging_after.results | map(attribute='stdout'))) }}
+
+        - name: Check molecule and root were left unchanged and the test user was forced
+          vars:
+            inactive_rows: "{{ aging_report.rules | selectattr('toggle', 'equalto', 'cis_set_inactive_lock') | list }}"
+            kept_rows: "{{ inactive_rows | selectattr('detail', 'search', 'left unchanged') | list }}"
+            forced_rows: "{{ inactive_rows | selectattr('detail', 'search', 'chage -d 0') | list }}"
+          ansible.builtin.assert:
+            that:
+              - aging_lastchg.molecule.split(':')[2] == '1'
+              - aging_lastchg.root.split(':')[2] == '1'
+              - aging_lastchg.cistage.split(':')[2] == '0'
+              - kept_rows | length > 0
+              - kept_rows[0].detail is search('molecule')
+              - kept_rows[0].detail is search('root')
+              - forced_rows | length > 0
+              - forced_rows[0].detail is search('cistage')
+            fail_msg: >-
+              lastchg={{ aging_lastchg }} rows={{ inactive_rows }}
+      always:
+        - name: Restore molecule and root and remove the test user
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              if [ -f /root/cis-aging-shadow.bak ]; then
+                while IFS= read -r line; do
+                  name="${line%%:*}"
+                  rest="${line#*:}"
+                  pw="${rest%%:*}"
+                  f3="$(printf '%s\n' "$rest" | cut -d: -f2)"
+                  f4="$(printf '%s\n' "$rest" | cut -d: -f3)"
+                  f5="$(printf '%s\n' "$rest" | cut -d: -f4)"
+                  f6="$(printf '%s\n' "$rest" | cut -d: -f5)"
+                  f7="$(printf '%s\n' "$rest" | cut -d: -f6)"
+                  f8="$(printf '%s\n' "$rest" | cut -d: -f7)"
+                  printf '%s:%s\n' "$name" "$pw" | chpasswd -e
+                  chage --lastday "${f3:--1}" --mindays "${f4:--1}" \
+                    --maxdays "${f5:--1}" --warndays "${f6:--1}" \
+                    --inactive "${f7:--1}" --expiredate "${f8:--1}" "$name"
+                done < /root/cis-aging-shadow.bak
+                rm -f /root/cis-aging-shadow.bak
+              fi
+              if getent passwd cistage >/dev/null; then
+                userdel cistage
+              fi
+            executable: /bin/bash
+          changed_when: true
