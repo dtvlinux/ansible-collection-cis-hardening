@@ -318,7 +318,7 @@ cmd_start() {
   local accel_args
   case "$ACCEL" in
     kvm) accel_args=(-accel kvm -cpu host) ;;
-    tcg) accel_args=(-accel tcg,thread=multi -cpu max) ;;
+    tcg) accel_args=(-accel "tcg,thread=multi" -cpu max) ;;
     *) die "MOLECULE_QEMU_ACCEL must be kvm or tcg, not ${ACCEL}" ;;
   esac
 
