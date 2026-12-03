@@ -13,7 +13,9 @@
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
-# KVM via sudo -n. SSH on 127.0.0.1, ports 2230+.
+# KVM via sudo -n. Set MOLECULE_QEMU_ACCEL=tcg to run without KVM; it is
+# much slower, so the SSH wait is at least 1800s then.
+# SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
 # BIOS boot.
 
@@ -27,6 +29,9 @@ IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
 DEFAULT_PORT=2230
 DEFAULT_MEMORY=2048
 DEFAULT_TIMEOUT=300
+# kvm or tcg.
+ACCEL="${MOLECULE_QEMU_ACCEL:-kvm}"
+TCG_MIN_TIMEOUT=1800
 SSH_USER="molecule"
 QEMU_NAME_PREFIX="mol-vm"
 
@@ -268,7 +273,7 @@ cmd_start() {
   need_cmd sudo
   need_cmd socat
 
-  sudo -n true 2>/dev/null || die "sudo -n is required to start QEMU with KVM"
+  sudo -n true 2>/dev/null || die "sudo -n is required to start QEMU"
 
   if our_vm_running; then
     die "a Molecule VM named ${NAME} is already running"
@@ -310,11 +315,18 @@ cmd_start() {
   local sock="$rdir/monitor.sock"
   local pidfile="$rdir/qemu.pid"
 
-  log "starting QEMU (KVM, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
-  # BIOS boot. KVM only; no TCG fallback.
+  local accel_args
+  case "$ACCEL" in
+    kvm) accel_args=(-accel kvm -cpu host) ;;
+    tcg) accel_args=(-accel tcg,thread=multi -cpu max) ;;
+    *) die "MOLECULE_QEMU_ACCEL must be kvm or tcg, not ${ACCEL}" ;;
+  esac
+
+  log "starting QEMU (${ACCEL}, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
+  # BIOS boot.
   setsid nohup sudo -n qemu-system-x86_64 \
     -name "${QEMU_NAME_PREFIX}-${NAME}" \
-    -accel kvm -cpu host -smp 2 -m "$MEMORY" \
+    "${accel_args[@]}" -smp 2 -m "$MEMORY" \
     -drive "file=${overlay},if=virtio,format=qcow2" \
     -drive "file=${rdir}/seed.iso,if=virtio,format=raw,readonly=on" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:${PORT}-:22" \
@@ -338,6 +350,9 @@ cmd_start() {
 cmd_wait_ssh() {
   local key="$WORKDIR/keys/molecule_vmkey"
   [ -f "$key" ] || die "SSH key not found: $key"
+  if [ "$ACCEL" = tcg ] && [ "$TIMEOUT" -lt "$TCG_MIN_TIMEOUT" ]; then
+    TIMEOUT="$TCG_MIN_TIMEOUT"
+  fi
   log "waiting up to ${TIMEOUT}s for SSH on 127.0.0.1:${PORT}"
   local start now
   start=$(date +%s)
