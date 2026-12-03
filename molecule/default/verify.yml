@@ -410,7 +410,7 @@
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
-          echo "journald=$(grep -v '^#' /etc/systemd/journald.conf.d/60-cis_hardening.conf | sort | paste -sd,)"
+          echo "journald=$(grep -v '^#' /etc/systemd/journald.conf.d/60-cis_hardening.conf | LC_ALL=C sort | paste -sd,)"
           echo "rsyslog=$(systemctl is-active rsyslog)"
           echo "auditd=$(systemctl is-active auditd)"
           echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
@@ -431,7 +431,7 @@
         s6v: "{{ dict(s6.stdout_lines | map('split', '=', 1)) }}"
       ansible.builtin.assert:
         that:
-          - s6v.journald == '[Journal],Compress=yes,ForwardToSyslog=yes,Storage=persistent'
+          - s6v.journald == 'Compress=yes,ForwardToSyslog=yes,Storage=persistent,[Journal]'
           - s6v.rsyslog == 'active'
           - s6v.auditd == 'active'
           - s6v.grub | int > 0
