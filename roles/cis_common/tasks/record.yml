@@ -6,6 +6,8 @@
 #   what:    short text for the report, for example "update /etc/motd"
 #   toggles: optional list of toggles the task belongs to. Without it the
 #            toggle comes from the loop item (item.toggle or item.toggles).
+#            When the item is a list, as from product, the first dict in it
+#            is used.
 #
 # Status per row: skipped task = skipped, failed task = failed, changed task =
 # changed (failed in audit mode, as the host is not compliant), else passed.
@@ -19,7 +21,7 @@
       {%- for r in (res.results if res.results is defined else [res]) -%}
       {%- set it = r.item | default({}) -%}
       {%- if it is sequence and it is not string and it is not mapping -%}
-      {%- set it = it[0] -%}
+      {%- set it = it | select('mapping') | first | default(it[0]) -%}
       {%- endif -%}
       {%- if entry.toggles is defined -%}
       {%- set toggles = entry.toggles -%}
