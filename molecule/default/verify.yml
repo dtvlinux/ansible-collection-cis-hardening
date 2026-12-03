@@ -498,7 +498,11 @@
           - "'shadow members:' in s7.stdout_lines"
         fail_msg: "{{ s7.stdout_lines }}"
 
-    - name: Audit with udf and squashfs turned on
+    # One audit-only pass covers the udf/squashfs in-use skip and the
+    # AllowUsers lockout warning. The account Ansible connects as is
+    # molecule, in group sudo. An AllowUsers list without it is a lockout.
+    # An audit run only warns about it and still records the other rules.
+    - name: Audit with udf, squashfs and an AllowUsers list that does not include the connecting user
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404
       vars:
@@ -506,6 +510,9 @@
         cis_disable_udf: true
         cis_disable_squashfs: true
         cis_skip_rules_in_use: true
+        cis_configure_sshd_access: true
+        cis_sshd_allow_users: [nobody]
+        cis_sshd_allow_groups: [sudo]
         cis_report_dir: "{{ report_root }}/verify-audit"
 
     - name: Read the audit report and modprobe config
@@ -517,43 +524,23 @@
         src: /etc/modprobe.d/cis_hardening.conf
       register: audit_modprobe_file
 
-    - name: Check the audit flagged udf, skipped squashfs and changed nothing
+    - name: Check the audit flagged udf, skipped squashfs, warned about AllowUsers and changed nothing
+      vars:
+        access_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first }}"
+        failed_toggles: "{{ audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list }}"
       ansible.builtin.assert:
         that:
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
-          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list == ['cis_disable_udf']
+          - failed_toggles == ['cis_disable_udf', 'cis_configure_sshd_access']
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
-        fail_msg: "Unexpected audit report: {{ audit_report.summary }} {{ audit_report.rules | selectattr('status', 'equalto', 'failed') | list }}"
-        success_msg: "Audit report: {{ audit_report.summary }}"
-
-    # The account Ansible connects as is molecule, in group sudo. An AllowUsers
-    # list without it is a lockout. An audit run only warns about it.
-    - name: Audit with an AllowUsers list that does not include the connecting user
-      ansible.builtin.include_role:
-        name: dtvlinux.cis_hardening.cis_ubuntu_2404
-      vars:
-        cis_audit_only: true
-        cis_configure_sshd_access: true
-        cis_sshd_allow_users: [nobody]
-        cis_sshd_allow_groups: [sudo]
-        cis_report_dir: "{{ report_root }}/verify-audit-lockout"
-
-    - name: Read the lockout audit report
-      ansible.builtin.set_fact:
-        lockout_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit-lockout/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
-
-    - name: Check the audit run warned about AllowUsers and did not stop
-      vars:
-        access_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first }}"
-      ansible.builtin.assert:
-        that:
           - access_row.warning is search('would lock out the account Ansible connects as')
           - access_row.warning is search('AllowUsers')
           - access_row.warning is search('molecule')
-        fail_msg: "Unexpected row: {{ access_row }}"
+        fail_msg: "Unexpected audit report: {{ audit_report.summary }} failed={{ failed_toggles }} access={{ access_row }}"
+        success_msg: "Audit report: {{ audit_report.summary }}"
 
     # A run that changes the host must stop before any change.
     - name: Run the role with an AllowUsers list that does not include the connecting user
@@ -591,8 +578,8 @@
     # /var/log/audit, so single must be warned about.
     - name: Check the auditd actions at the role default are reported as passed
       vars:
-        full_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_disk_full_action') | first }}"
-        space_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_space_left_action') | first }}"
+        full_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_disk_full_action') | first }}"
+        space_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_space_left_action') | first }}"
       ansible.builtin.assert:
         that:
           - full_row.status == 'passed'
