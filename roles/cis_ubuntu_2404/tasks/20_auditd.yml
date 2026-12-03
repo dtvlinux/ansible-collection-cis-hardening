@@ -78,6 +78,34 @@
       {%- endfor -%}
       {{ ns.out }}
 
+# single takes the host to single-user mode if the audit disk fills. Warn when
+# /var/log/audit is not a separate mount. The rule result is unchanged.
+- name: Warn when single is set and /var/log/audit is not a separate mount (6.2.2.3, 6.2.2.4)
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set plan = (__cis_mount_plan | default([]) | selectattr('path', 'equalto', '/var/log/audit') | list) -%}
+      {%- set mounted = plan[0].mounted if plan else
+            ((ansible_facts.mounts | default([])) | selectattr('mount', 'equalto', '/var/log/audit') | list | length > 0) -%}
+      {%- set ns = namespace(out=__cis_warnings, why=[]) -%}
+      {%- if not mounted -%}
+      {%- if __cis_rule_state['cis_set_auditd_disk_full_action'].enabled and cis_auditd_disk_full_action == 'single' -%}
+      {%- set ns.why = ns.why + ['disk_full_action'] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_auditd_space_left_action'].enabled and cis_auditd_admin_space_left_action == 'single' -%}
+      {%- set ns.why = ns.why + ['admin_space_left_action'] -%}
+      {%- endif -%}
+      {%- set msg = '/var/log/audit is not a separate partition; ' ~ ns.why | join(' and ')
+            ~ ' ' ~ ('are' if ns.why | length > 1 else 'is')
+            ~ ' single, so a full audit disk takes the host to single-user mode' -%}
+      {%- if 'disk_full_action' in ns.why -%}
+      {%- set ns.out = ns.out | combine({'cis_set_auditd_disk_full_action': msg}) -%}
+      {%- endif -%}
+      {%- if 'admin_space_left_action' in ns.why -%}
+      {%- set ns.out = ns.out | combine({'cis_set_auditd_space_left_action': msg}) -%}
+      {%- endif -%}
+      {%- endif -%}
+      {{ ns.out }}
+
 - name: Read UID_MIN and the audit status (6.2.3)
   ansible.builtin.shell:
     cmd: |

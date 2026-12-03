@@ -587,7 +587,8 @@
           - "'AllowUsers' not in (lockout_sshd_file.content | b64decode)"
 
     # The role defaults for the four auditd actions are CIS values, so these
-    # Level 2 rules pass on a default run.
+    # Level 2 rules pass on a default run. The VM has no separate
+    # /var/log/audit, so single must be warned about.
     - name: Check the auditd actions at the role default are reported as passed
       vars:
         full_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_disk_full_action') | first }}"
@@ -596,6 +597,10 @@
         that:
           - full_row.status == 'passed'
           - space_row.status == 'passed'
+          - full_row.warning is search('/var/log/audit is not a separate partition')
+          - full_row.warning is search('disk_full_action')
+          - space_row.warning is search('/var/log/audit is not a separate partition')
+          - space_row.warning is search('admin_space_left_action')
         fail_msg: "Unexpected rows: {{ full_row }} {{ space_row }}"
 
     # The connecting account, root, and cis_password_aging_exclude_users
