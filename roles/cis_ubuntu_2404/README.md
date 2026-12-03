@@ -110,7 +110,7 @@ These come from the ``cis_common`` role defaults.
 
 Every rule has a toggle. Leave it unset to follow `cis_level` and `cis_profile`, or set it to `true` or `false`. The Server and Workstation columns show the CIS level, `-` means the rule is not part of that profile.
 
-Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the v2.0.0 appendix without a body page, which appears to be an oversight, so its level follows v1.0.0 rule 1.5.3 (Level 1 Server and Workstation).
+Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the v2.0.0 appendix without a body page, which appears to be an oversight, so its level follows v1.0.0 rule 1.5.3 (Level 1 Server and Workstation). 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and Level 2 Workstation. v2.0.0 lists Level 1 - Server and Level 2 - Server for these, which looks like a typo for a Workstation level; Workstation Level 2 is the role's choice.
 
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
@@ -163,13 +163,13 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_set_var_log_audit_noexec` | 1.1.2.7.4 | Ensure noexec option set on /var/log/audit partition | 1 | 1 |
 | `cis_check_apt_signed_by` | 1.2.1.1 | Ensure the source.list and .source files use the Signed-By option | 1 | 1 |
 | `cis_disable_apt_weak_dependencies` | 1.2.1.2 | Ensure weak dependencies are configured | 2 | 2 |
-| `cis_set_apt_key_permissions` | 1.2.1.3 | Ensure access to gpg key files are configured | 1 | - |
-| `cis_set_apt_trusted_gpg_dir_permissions` | 1.2.1.4 | Ensure access to /etc/apt/trusted.gpg.d directory is configured | 1 | - |
-| `cis_set_apt_auth_conf_dir_permissions` | 1.2.1.5 | Ensure access to /etc/apt/auth.conf.d directory is configured | 1 | - |
+| `cis_set_apt_key_permissions` | 1.2.1.3 | Ensure access to gpg key files are configured | 1 | 2 |
+| `cis_set_apt_trusted_gpg_dir_permissions` | 1.2.1.4 | Ensure access to /etc/apt/trusted.gpg.d directory is configured | 1 | 2 |
+| `cis_set_apt_auth_conf_dir_permissions` | 1.2.1.5 | Ensure access to /etc/apt/auth.conf.d directory is configured | 1 | 2 |
 | `cis_set_apt_auth_conf_permissions` | 1.2.1.6 | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured | 1 | 1 |
-| `cis_set_keyrings_dir_permissions` | 1.2.1.7 | Ensure access to /usr/share/keyrings directory is configured | 1 | - |
-| `cis_set_apt_sources_dir_permissions` | 1.2.1.8 | Ensure access to /etc/apt/sources.list.d directory is configured | 1 | - |
-| `cis_set_apt_sources_permissions` | 1.2.1.9 | Ensure access to files in /etc/apt/sources.list.d are configured | 1 | - |
+| `cis_set_keyrings_dir_permissions` | 1.2.1.7 | Ensure access to /usr/share/keyrings directory is configured | 1 | 2 |
+| `cis_set_apt_sources_dir_permissions` | 1.2.1.8 | Ensure access to /etc/apt/sources.list.d directory is configured | 1 | 2 |
+| `cis_set_apt_sources_permissions` | 1.2.1.9 | Ensure access to files in /etc/apt/sources.list.d are configured | 1 | 2 |
 | `cis_check_package_updates` | 1.2.2.1 | Ensure updates, patches, and additional security software are installed | 1 | 1 |
 | `cis_install_apparmor` | 1.3.1.1 | Ensure apparmor packages are installed | 1 | 1 |
 | `cis_enable_apparmor_bootloader` | 1.3.1.2 | Ensure AppArmor is enabled | 1 | 1 |

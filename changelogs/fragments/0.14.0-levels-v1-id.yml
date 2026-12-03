@@ -2,5 +2,5 @@
 breaking_changes:
   - cis_common - the JSON and CSV reports no longer have the v1_id field or column. Every rule has a v2.0.0 ID, so the v1.0.0 ID is no longer kept.
 minor_changes:
-  - cis_ubuntu_2404 - 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and not part of the Workstation profile, so they are now on by default for servers.
+  - cis_ubuntu_2404 - 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and Level 2 Workstation. v2.0.0 lists Level 1 - Server and Level 2 - Server for these, which looks like a typo for a Workstation level; Workstation Level 2 is the role's choice.
   - cis_ubuntu_2404 - 5.4.2.5 is now fixed, not only reported. The toggle is cis_set_root_path. Missing directories, empty entries and "." are removed from PATH in /etc/environment and ENV_SUPATH and ENV_PATH in /etc/login.defs, a profile.d script drops them at root login, and the PATH directories are made root owned and not group or other writable.
