@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - cis_ubuntu_2404 - new v2.0.0 PAM rules (5.3.1.1 - 5.3.3.4.4) using pam-auth-update profiles, faillock.conf and pwquality.conf.d.
+  - cis_ubuntu_2404 - new v2.0.0 password aging, account and user environment rules (5.4.1.1 - 5.4.3.3).
+  - cis_ubuntu_2404 - new variables for PAM, password aging, TMOUT and umask, and cis_password_aging_existing_users (off by default) to run chage on existing users.

@@ -11,7 +11,7 @@
           - "{{ vm_script }}"
           - stop
           - --name
-          - "{{ item.name }}"
+          - "{{ item.vm_name | default(item.name) }}"
       loop: "{{ molecule_yml.platforms }}"
       register: vm_stop
       # Launcher exits 0 if the VM is already stopped.

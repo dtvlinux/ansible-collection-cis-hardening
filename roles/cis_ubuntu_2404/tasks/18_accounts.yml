@@ -1,0 +1,310 @@
+---
+# User accounts and environment (5.4).
+- name: Set login.defs values (5.4.1, 5.4.3.3)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^\s*{{ item.key }}\s'
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop: "{{ __cis_ubuntu_2404_login_defs }}"
+  loop_control:
+    label: "{{ item.key }} {{ item.value }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_login_defs
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the default inactive days for new users (5.4.1.5)
+  ansible.builtin.lineinfile:
+    path: /etc/default/useradd
+    regexp: '^\s*INACTIVE='
+    line: "INACTIVE={{ cis_inactive_days }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_useradd_inactive
+  when: __cis_rule_state['cis_set_inactive_lock'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read users, groups and shadow (5.4)
+  ansible.builtin.getent:
+    database: "{{ item }}"
+  loop: [passwd, group, shadow]
+  check_mode: false
+
+- name: Read valid shells and UID_MIN (5.4.2.7, 5.4.2.8)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      awk -F/ '$NF != "nologin" && /^\// {print}' /etc/shells;
+      awk '/^\s*UID_MIN/ {print "UID_MIN=" $2}' /etc/login.defs
+    executable: /bin/bash
+  register: __cis_shells
+  changed_when: false
+  check_mode: false
+
+- name: Work out account findings (5.4.1, 5.4.2)
+  ansible.builtin.set_fact:
+    __cis_acct: >-
+      {%- set today = (now(utc=true).timestamp() / 86400) | int -%}
+      {%- set uid_min = (__cis_shells.stdout_lines | select('match', '^UID_MIN=') | first | default('UID_MIN=1000'))[8:] | int -%}
+      {%- set shells = __cis_shells.stdout_lines | reject('match', '^UID_MIN=') | list -%}
+      {%- set ns = namespace(max=[], min=[], warn=[], inactive=[], risk=[], future=[], uid0=[], gid0=[], grp0=[], shell=[], lock=[]) -%}
+      {%- for name, sh in ansible_facts.getent_shadow.items() if sh[0] is match('^\$.+\$') -%}
+      {%- set lastchg, mn, mx, wn, ina = sh[1] | int(0), (sh[2] or -1) | int, (sh[3] or -1) | int, (sh[4] or -1) | int, (sh[5] or -1) | int -%}
+      {%- if mx > cis_pass_max_days | int or mx < 1 -%}{%- set ns.max = ns.max + [name] -%}{%- endif -%}
+      {%- if mn < cis_pass_min_days | int -%}{%- set ns.min = ns.min + [name] -%}{%- endif -%}
+      {%- if wn < cis_pass_warn_age | int -%}{%- set ns.warn = ns.warn + [name] -%}{%- endif -%}
+      {%- if ina > cis_inactive_days | int or ina < 0 -%}{%- set ns.inactive = ns.inactive + [name] -%}{%- endif -%}
+      {%- if lastchg > today -%}{%- set ns.future = ns.future + [name] -%}{%- endif -%}
+      {#- Password older than max days plus inactive days: the inactive lock would hit at once. -#}
+      {%- if lastchg > 0 and cis_inactive_days | int >= 0 and lastchg + cis_pass_max_days | int + cis_inactive_days | int < today -%}
+      {%- set ns.risk = ns.risk + [name] -%}{%- endif -%}
+      {%- endfor -%}
+      {%- for name, pw in ansible_facts.getent_passwd.items() -%}
+      {%- set uid, gid, shell = pw[1] | int, pw[2] | int, pw[5] -%}
+      {%- if uid == 0 and name != 'root' -%}{%- set ns.uid0 = ns.uid0 + [name] -%}{%- endif -%}
+      {%- if (gid == 0 and name not in ['root', 'sync', 'shutdown', 'halt', 'operator']) or (name == 'root' and gid != 0) -%}
+      {%- set ns.gid0 = ns.gid0 + [name] -%}{%- endif -%}
+      {%- if name not in ['root', 'halt', 'sync', 'shutdown', 'nfsnobody'] and (uid < uid_min or uid == 65534) and shell in shells -%}
+      {%- set ns.shell = ns.shell + [name] -%}{%- endif -%}
+      {%- set spw = (ansible_facts.getent_shadow[name] | default(['!']))[0] -%}
+      {%- if name != 'root' and shell not in shells and not (spw.startswith('!') or spw.startswith('*')) -%}
+      {%- set ns.lock = ns.lock + [name] -%}{%- endif -%}
+      {%- endfor -%}
+      {%- for g, v in ansible_facts.getent_group.items() if v[1] | int == 0 and g != 'root' -%}
+      {%- set ns.grp0 = ns.grp0 + [g] -%}
+      {%- endfor -%}
+      {{ {'max': ns.max, 'min': ns.min, 'warn': ns.warn, 'inactive': ns.inactive, 'risk': ns.risk, 'future': ns.future, 'uid0': ns.uid0,
+          'gid0': ns.gid0, 'grp0': ns.grp0, 'shell': ns.shell | sort, 'lock': ns.lock | sort,
+          'skip': ([__cis_connect_user, 'root'] + (cis_password_aging_exclude_users | default([]))) | unique | list} }}
+
+- name: Build the chage list (5.4.1)
+  ansible.builtin.set_fact:
+    __cis_chage: >-
+      {%- set ns = namespace(out=[]) -%}
+      {#- A user the inactive lock would hit at once gets a password change at next login instead. -#}
+      {#- The connecting account, root, and cis_password_aging_exclude_users are left alone. -#}
+      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled -%}
+      {%- for u in __cis_acct.risk if u not in __cis_acct.skip -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock', 'opt': '--lastday', 'value': '0', 'user': u}] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {%- for t, opt, val, key in [
+            ('cis_set_pass_max_days', '--maxdays', cis_pass_max_days, 'max'),
+            ('cis_set_pass_min_days', '--mindays', cis_pass_min_days, 'min'),
+            ('cis_set_pass_warn_age', '--warndays', cis_pass_warn_age, 'warn'),
+            ('cis_set_inactive_lock', '--inactive', cis_inactive_days, 'inactive')] if __cis_rule_state[t].enabled -%}
+      {%- for u in __cis_acct[key] if u not in __cis_acct.skip -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'opt': opt, 'value': val | string, 'user': u}] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Run chage for existing users (5.4.1)
+  ansible.builtin.command:
+    argv: [chage, "{{ item.opt }}", "{{ item.value }}", "{{ item.user }}"]
+  loop: "{{ __cis_chage }}"
+  loop_control:
+    label: "{{ item.opt }} {{ item.value }} {{ item.user }}"
+  when: cis_password_aging_existing_users | bool and not __cis_audit
+  register: __cis_chage_run
+  changed_when: true
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set nologin on system accounts (5.4.2.7)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    shell: /usr/sbin/nologin
+  loop: "{{ __cis_acct.shell }}"
+  when: __cis_rule_state['cis_set_system_account_shells'].enabled
+  register: __cis_sys_shells
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Lock accounts without a login shell (5.4.2.8)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    password_lock: true
+  loop: "{{ __cis_acct.lock }}"
+  when: __cis_rule_state['cis_lock_nologin_accounts'].enabled
+  register: __cis_lock_accts
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check root access and umask settings (5.4.2.4, 5.4.2.6, 5.4.3.2, 5.4.3.3)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "ROOTSTATUS=$(passwd -S root | awk '{print $2}')"
+      for f in /root/.bash_profile /root/.bashrc /root/.profile; do
+        [ -f "$f" ] && grep -HPn '^\s*umask\s+' "$f" | sed 's/^/ROOTUMASK=/'
+      done
+      grep -HPn '^\s*umask\s+' /etc/profile.d/*.sh /etc/profile /etc/bashrc /etc/bash.bashrc 2>/dev/null | sed 's/^/UMASK=/'
+      grep -HPn '^\s*([^#\n\r]+\s+)?TMOUT=' /etc/profile.d/*.sh /etc/profile /etc/bashrc /etc/bash.bashrc 2>/dev/null | sed 's/^/TMOUT=/'
+      true
+    executable: /bin/bash
+  register: __cis_env_check
+  changed_when: false
+  check_mode: false
+
+# A umask is weak when group may write (group digit not 2, 3, 6 or 7) or
+# other has any access (other digit not 7). 027 is the weakest allowed.
+- name: Work out weak umask and TMOUT lines (5.4.2.6, 5.4.3.2, 5.4.3.3)
+  ansible.builtin.set_fact:
+    __cis_env: >-
+      {%- set ns = namespace(root=[], sys=[], tmout=[]) -%}
+      {%- for l in __cis_env_check.stdout_lines if l is match('^(ROOTUMASK|UMASK|TMOUT)=') -%}
+      {%- set kind, rest = l.split('=', 1) -%}
+      {%- set parts = rest.split(':', 2) -%}
+      {%- if kind == 'TMOUT' -%}
+      {%- set t = parts[2] | regex_search('TMOUT=([0-9]+)', '\\1') -%}
+      {%- if parts[0] != __cis_ubuntu_2404_tmout_file and (not t or (t | first | int) == 0 or (t | first | int) > cis_shell_timeout | int) -%}
+      {%- set ns.tmout = ns.tmout + [parts[0] ~ ':' ~ parts[2] | trim] -%}
+      {%- endif -%}
+      {%- else -%}
+      {%- set m = parts[2] | regex_search('umask\\s+0?([0-7])([0-7])([0-7])\\b', '\\1', '\\2', '\\3') -%}
+      {%- if m and (m[1] | int not in [2, 3, 6, 7] or m[2] | int != 7) -%}
+      {%- set entry = {'path': parts[0], 'line': parts[2]} -%}
+      {%- if kind == 'ROOTUMASK' -%}{%- set ns.root = ns.root + [entry] -%}{%- else -%}{%- set ns.sys = ns.sys + [entry] -%}{%- endif -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ {'root': ns.root, 'sys': ns.sys, 'tmout': ns.tmout} }}
+
+- name: Set weak umask lines to 027 (5.4.2.6, 5.4.3.3)
+  ansible.builtin.replace:
+    path: "{{ item.0.path }}"
+    regexp: '^{{ item.0.line | regex_escape }}$'
+    replace: "umask {{ cis_default_umask }}"
+  loop: "{{ (__cis_env.root | product(['cis_set_root_umask']) | list) + (__cis_env.sys | product(['cis_set_default_umask']) | list) }}"
+  loop_control:
+    label: "{{ item.0.path }}"
+  when: __cis_rule_state[item.1].enabled
+  register: __cis_umask_fix
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the default umask and shell timeout (5.4.3.2, 5.4.3.3)
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - toggle: cis_set_default_umask
+      dest: "{{ __cis_ubuntu_2404_umask_file }}"
+      content: |
+        # CIS 5.4.3.3 - default user umask
+        umask {{ cis_default_umask }}
+    - toggle: cis_set_shell_timeout
+      dest: "{{ __cis_ubuntu_2404_tmout_file }}"
+      content: |
+        # CIS 5.4.3.2 - idle shell timeout
+        TMOUT={{ cis_shell_timeout }}
+        readonly TMOUT
+        export TMOUT
+  loop_control:
+    label: "{{ item.dest }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_profile_d
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Remove nologin from /etc/shells (5.4.3.1)
+  ansible.builtin.lineinfile:
+    path: /etc/shells
+    regexp: '/nologin\s*$'
+    state: absent
+  register: __cis_shells_nologin
+  when: __cis_rule_state['cis_remove_nologin_from_shells'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Root PATH (5.4.2.5)
+  ansible.builtin.import_tasks: 18_root_path.yml
+
+- name: Record account checks (5.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set out = __cis_env_check.stdout_lines -%}
+      {%- set rootst = (out | select('match', '^ROOTSTATUS=') | first | default('ROOTSTATUS='))[11:] -%}
+      {%- set aging = not (cis_password_aging_existing_users | bool) or __cis_audit -%}
+      {%- set checks = [
+            ('cis_set_pass_max_days', (__cis_acct.max | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --maxdays: '),
+            ('cis_set_pass_min_days', (__cis_acct.min | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --mindays: '),
+            ('cis_set_pass_warn_age', (__cis_acct.warn | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --warndays: '),
+            ('cis_set_inactive_lock', (__cis_acct.inactive | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --inactive: '),
+            ('cis_check_password_change_dates', __cis_acct.future, 'last password change in the future: '),
+            ('cis_check_uid_0', __cis_acct.uid0, 'other UID 0 accounts: '),
+            ('cis_check_root_gid_0', __cis_acct.gid0, 'GID 0 problem: '),
+            ('cis_check_group_gid_0', __cis_acct.grp0, 'other GID 0 groups: '),
+            ('cis_check_root_access', [] if rootst in ['P', 'L'] else ['root status ' ~ (rootst or 'unknown')], 'set a root password or lock root: '),
+            ('cis_set_shell_timeout', __cis_env.tmout, 'other TMOUT lines to fix: ')] -%}
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for t, bad, text in checks if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if bad else 'passed', 'detail': (text ~ bad | join(', ')) if bad else 'checked'}] -%}
+      {%- endfor -%}
+      {%- for t, todo in [('cis_set_root_umask', __cis_env.root), ('cis_set_system_account_shells', __cis_acct.shell),
+                          ('cis_lock_nologin_accounts', __cis_acct.lock)] if __cis_rule_state[t].enabled and not todo -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to change'}] -%}
+      {%- endfor -%}
+      {%- set forced = __cis_acct.risk | reject('in', __cis_acct.skip) | list -%}
+      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and forced -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
+            'status': 'failed' if aging else 'changed',
+            'detail': ('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
+                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_pass_min_days', 'status': 'manual',
+            'detail': 'PASS_MIN_DAYS ' ~ cis_pass_min_days ~ ', check it matches site policy'}] -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Warn about accounts left out of password aging (5.4.1)
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set ns = namespace(out=__cis_warnings) -%}
+      {%- for t, key in [
+            ('cis_set_pass_max_days', 'max'),
+            ('cis_set_pass_min_days', 'min'),
+            ('cis_set_pass_warn_age', 'warn'),
+            ('cis_set_inactive_lock', 'inactive')] if __cis_rule_state[t].enabled -%}
+      {%- set names = __cis_acct[key] + (__cis_acct.risk if t == 'cis_set_inactive_lock' else []) -%}
+      {%- set left = names | select('in', __cis_acct.skip) | unique | list -%}
+      {%- if left -%}
+      {%- set ns.out = ns.out | combine({t: 'left unchanged: ' ~ left | join(', ')
+            ~ ' (the connecting account, root, and cis_password_aging_exclude_users are not changed)'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record account results (5.4)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_login_defs }}"
+        what: update /etc/login.defs
+      - result: "{{ __cis_useradd_inactive }}"
+        what: update /etc/default/useradd
+        toggles: [cis_set_inactive_lock]
+      - result: "{{ __cis_chage_run }}"
+        what: run chage
+      - result: "{{ __cis_sys_shells }}"
+        what: set nologin
+        toggles: [cis_set_system_account_shells]
+      - result: "{{ __cis_lock_accts }}"
+        what: lock the password
+        toggles: [cis_lock_nologin_accounts]
+      - result: "{{ __cis_umask_fix }}"
+        what: set umask {{ cis_default_umask }}
+      - result: "{{ __cis_profile_d }}"
+        what: write the profile.d file
+      - result: "{{ __cis_shells_nologin }}"
+        what: remove nologin from /etc/shells
+        toggles: [cis_remove_nologin_from_shells]

@@ -19,6 +19,13 @@ cis_fail_on_error: true
 # Fail the play at the end of an audit run when a rule is not compliant.
 cis_audit_fail_on_noncompliance: false
 
+# Before any change the role checks whether a rule that is on would lock out
+# the account Ansible connects as (nologin on a system account, PermitRootLogin
+# no when connecting as root, AllowUsers or AllowGroups that leave it out) and
+# stops when one would. Set true to apply the rules anyway; the report then
+# shows a warning. Audit runs never stop and always show the warning.
+cis_allow_connection_lockout: false
+
 # Skip a rule when something on the host still uses it, for example squashfs
 # while snapd is installed. When false the rule is applied and the report
 # shows a warning. The fat module is always skipped when a fat filesystem

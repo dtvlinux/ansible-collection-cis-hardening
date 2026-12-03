@@ -63,3 +63,73 @@
     tasks_from: packages.yml
   vars:
     __cis_packages: "{{ __cis_ubuntu_2404_packages }}"
+
+- name: Find the APT source files (1.2.1.1)
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: ["*.list", "*.sources"]
+  register: __cis_apt_sources
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+  check_mode: false
+
+- name: Read the APT source files (1.2.1.1)
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ ['/etc/apt/sources.list'] + __cis_apt_sources.files | default([]) | map(attribute='path') | list }}"
+  register: __cis_apt_source_text
+  failed_when: false
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+  check_mode: false
+
+# A .list line or a .sources entry without signed-by is listed for review.
+- name: Record the APT sources without Signed-By (1.2.1.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(bad=[]) -%}
+      {%- for res in __cis_apt_source_text.results | default([]) if res.content is defined -%}
+      {%- set text = res.content | b64decode -%}
+      {%- if res.item.endswith('.sources') -%}
+      {%- for stanza in text | regex_replace('(?m)^\\s*#.*$', '') | split('\n\n') -%}
+      {%- if stanza is search('(?im)^types:') and stanza is not search('(?im)^signed-by:') -%}
+      {%- set ns.bad = ns.bad + [res.item] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- elif text is search('(?im)^\\s*deb(-src)?\\s+(?![^\\n]*signed-by=)') -%}
+      {%- set ns.bad = ns.bad + [res.item] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_apt_signed_by',
+         'status': 'manual' if ns.bad else 'passed',
+         'detail': ('review, no Signed-By in: ' ~ ns.bad | unique | join(', ')) if ns.bad else ''}] }}
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+
+- name: Turn off weak dependencies (1.2.1.2)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/60-no-weak-dependencies
+    content: |
+      APT::Install-Recommends "0";
+      APT::Install-Suggests "0";
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_apt_weak
+  when: __cis_rule_state['cis_disable_apt_weak_dependencies'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record weak dependency results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_apt_weak }}"
+        what: update /etc/apt/apt.conf.d/60-no-weak-dependencies
+        toggles: [cis_disable_apt_weak_dependencies]
+
+- name: APT file access (1.2.1.3 - 1.2.1.9)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_ubuntu_2404_apt_access }}"

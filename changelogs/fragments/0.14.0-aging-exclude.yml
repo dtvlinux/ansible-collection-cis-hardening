@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - cis_ubuntu_2404 - new list cis_password_aging_exclude_users (default empty). Those accounts, the connecting account and root are left out of every 5.4.1 chage change and are reported as a warning, not a failure. The 5.4.1.x rules fail only when other users still need a change.

@@ -25,7 +25,7 @@
           {%- endif -%}
           {%- set ns.counts = ns.counts | combine({status: ns.counts[status] + 1}) -%}
           {%- set ns.rules = ns.rules + [{
-                'id': rule.id, 'v1_id': rule.v1_id, 'toggle': rule.toggle, 'title': rule.title,
+                'id': rule.id, 'toggle': rule.toggle, 'title': rule.title,
                 'type': rule.type, 'level': rule.levels[__cis_profile], 'status': status,
                 'detail': detail, 'warning': __cis_warnings[rule.toggle] | default('')}] -%}
           {%- endfor -%}
@@ -50,11 +50,11 @@
                 'passed ' ~ s.passed ~ ', changed ' ~ s.changed ~ ', failed ' ~ s.failed
                 ~ ', manual ' ~ s.manual ~ ', skipped ' ~ s.skipped]) -%}
           {%- for rule in r.rules if rule.status in ['failed', 'changed', 'manual'] -%}
-          {%- set ns.lines = ns.lines + [rule.status ~ ': ' ~ (rule.id or 'v1 ' ~ rule.v1_id) ~ ' ' ~ rule.toggle
+          {%- set ns.lines = ns.lines + [rule.status ~ ': ' ~ rule.id ~ ' ' ~ rule.toggle
                 ~ (' - ' ~ rule.detail if rule.detail else '')] -%}
           {%- endfor -%}
           {%- for rule in r.rules if rule.warning -%}
-          {%- set ns.lines = ns.lines + ['warning: ' ~ (rule.id or 'v1 ' ~ rule.v1_id) ~ ' ' ~ rule.toggle ~ ' - ' ~ rule.warning] -%}
+          {%- set ns.lines = ns.lines + ['warning: ' ~ rule.id ~ ' ' ~ rule.toggle ~ ' - ' ~ rule.warning] -%}
           {%- endfor -%}
           {{ ns.lines }}
 

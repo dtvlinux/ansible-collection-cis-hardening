@@ -28,6 +28,15 @@ argument_specs:
         type: bool
         default: true
         description: Fail at the end of an enforce run when a rule failed.
+      cis_allow_connection_lockout:
+        type: bool
+        default: false
+        description:
+          - Before any change the role stops when a rule that is on would lock out the account Ansible connects as.
+          - The rules are 5.4.2.7 (nologin on a system account), 5.1.20 (PermitRootLogin no when connecting as root)
+            and 5.1.4 (AllowUsers or AllowGroups that do not cover the account).
+          - Set true to apply the rules anyway. The report then shows a warning.
+          - Audit runs never stop and always show the warning.
       cis_audit_fail_on_noncompliance:
         type: bool
         default: false
@@ -53,10 +62,43 @@ argument_specs:
         description: Report file formats.
       cis_banner_text:
         type: str
+        default: |
+          #--------------------------------------------------------------#
+          #                                                              #
+          #               WARNING - AUTHORIZED ACCESS ONLY               #
+          #                                                              #
+          #  This system is intended for authorized business use only.   #
+          #  All activity on this system is monitored and recorded.      #
+          #                                                              #
+          #  Unauthorized access or use is prohibited and may be subject #
+          #  to disciplinary action and/or legal prosecution.            #
+          #                                                              #
+          #  By logging in, you consent to this monitoring.              #
+          #                                                              #
+          #--------------------------------------------------------------#
         description: Banner text for /etc/motd, /etc/issue and /etc/issue.net.
       cis_gdm_banner_text:
         type: str
+        default: |
+          WARNING - AUTHORIZED ACCESS ONLY
+
+          This system is intended for authorized
+          business use only.
+
+          All activity on this system is
+          monitored and recorded.
+
+          Unauthorized access or use is prohibited
+          and may be subject to disciplinary action
+          and/or legal prosecution.
+
+          By logging in, you consent to this
+          monitoring.
         description: Banner text for the GDM login screen.
+      cis_sshd_banner_file:
+        type: path
+        default: /etc/issue.net
+        description: Banner file for the SSH Banner option.
       cis_grub_password_user:
         type: str
         default: root
@@ -76,6 +118,252 @@ argument_specs:
         choices: [1, 2, 3]
         default: 1
         description: kernel.yama.ptrace_scope value for cis_restrict_ptrace.
+      cis_sshd_ciphers:
+        type: str
+        default: -3des-cbc,aes128-cbc,aes192-cbc,aes256-cbc,chacha20-poly1305@openssh.com
+        description: Ciphers value for sshd. A leading - removes them from the defaults.
+      cis_sshd_kex_algorithms:
+        type: str
+        default: -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
+        description: KexAlgorithms value for sshd.
+      cis_sshd_macs:
+        type: str
+        default: "-hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,\
+          hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,\
+          hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com"
+        description: MACs value for sshd.
+      cis_sshd_client_alive_interval:
+        type: int
+        default: 15
+        description: ClientAliveInterval, above 0.
+      cis_sshd_client_alive_count_max:
+        type: int
+        default: 3
+        description: ClientAliveCountMax, above 0.
+      cis_sshd_login_grace_time:
+        type: int
+        default: 60
+        description: LoginGraceTime in seconds, 60 or less.
+      cis_sshd_log_level:
+        type: str
+        choices: [VERBOSE, INFO]
+        default: VERBOSE
+        description: LogLevel, VERBOSE or INFO.
+      cis_sshd_max_auth_tries:
+        type: int
+        default: 4
+        description: MaxAuthTries, 4 or less.
+      cis_sshd_max_startups:
+        type: str
+        default: "10:30:60"
+        description: MaxStartups, 10:30:60 or stricter.
+      cis_sshd_max_sessions:
+        type: int
+        default: 10
+        description: MaxSessions, 10 or less.
+      cis_sshd_allow_users:
+        type: list
+        elements: str
+        default: []
+        description: Users for AllowUsers (5.1.4). Empty with no groups means manual.
+      cis_sshd_allow_groups:
+        type: list
+        elements: str
+        default: []
+        description: Groups for AllowGroups (5.1.4).
+      cis_sshd_listen_addresses:
+        type: list
+        elements: str
+        default: []
+        description: Addresses for ListenAddress (5.1.24). Empty means manual.
+      cis_sudo_logfile:
+        type: path
+        default: /var/log/sudo.log
+        description: sudo log file (5.2.3).
+      cis_sudo_timestamp_timeout:
+        type: int
+        default: 15
+        description: sudo timestamp_timeout in minutes, 15 or less (5.2.6).
+      cis_su_group:
+        type: str
+        default: sugroup
+        description: Empty group allowed to use su (5.2.7).
+      cis_faillock_deny:
+        type: int
+        default: 5
+        description: faillock deny, 5 or less (5.3.3.1.1).
+      cis_faillock_unlock_time:
+        type: int
+        default: 900
+        description: faillock unlock_time, 0 or 900 and more (5.3.3.1.2).
+      cis_faillock_root_unlock_time:
+        type: int
+        default: 60
+        description: faillock root_unlock_time, 60 or more (5.3.3.1.3).
+      cis_pwquality_difok:
+        type: int
+        default: 2
+        description: pwquality difok (5.3.3.2.1).
+      cis_pwquality_minlen:
+        type: int
+        default: 14
+        description: pwquality minlen (5.3.3.2.2).
+      cis_pwquality_minclass:
+        type: int
+        default: 4
+        description: pwquality minclass (5.3.3.2.3).
+      cis_pwquality_maxrepeat:
+        type: int
+        default: 3
+        description: pwquality maxrepeat (5.3.3.2.4).
+      cis_pwquality_maxsequence:
+        type: int
+        default: 3
+        description: pwquality maxsequence (5.3.3.2.5).
+      cis_pwhistory_remember:
+        type: int
+        default: 24
+        description: pam_pwhistory remember (5.3.3.3.1).
+      cis_pass_max_days:
+        type: int
+        default: 365
+        description: PASS_MAX_DAYS (5.4.1.1).
+      cis_pass_min_days:
+        type: int
+        default: 1
+        description: PASS_MIN_DAYS (5.4.1.2).
+      cis_pass_warn_age:
+        type: int
+        default: 7
+        description: PASS_WARN_AGE (5.4.1.3).
+      cis_encrypt_method:
+        type: str
+        choices: [YESCRYPT, SHA512]
+        default: YESCRYPT
+        description: ENCRYPT_METHOD, YESCRYPT or SHA512 (5.4.1.4).
+      cis_inactive_days:
+        type: int
+        default: 45
+        description: Password inactivity days (5.4.1.5).
+      cis_password_aging_existing_users:
+        type: bool
+        default: false
+        description:
+          - Apply the aging values to existing users with chage.
+          - A user whose last password change is older than the maximum days plus the inactive days
+            gets chage -d 0 (a password change at next login) instead of being locked.
+          - The connecting account, root, and cis_password_aging_exclude_users are left unchanged.
+      cis_password_aging_exclude_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Extra accounts left out of every 5.4.1 chage change, on top of the connecting account and root.
+          - Those accounts are reported as a warning, not a failure.
+      cis_shell_timeout:
+        type: int
+        default: 900
+        description: TMOUT in seconds (5.4.3.2).
+      cis_default_umask:
+        type: str
+        default: "027"
+        description: Default umask (5.4.3.3).
+      cis_rsyslog_remote_host:
+        type: str
+        default: ""
+        description:
+          - 6.1.2.5 remote log host for rsyslog. While empty the rule is manual.
+      cis_rsyslog_remote_port:
+        type: int
+        default: 514
+        description:
+          - Port for the remote log host. With 6.1.2.9 on, use the TLS port, usually 6514.
+      cis_rsyslog_ca_file:
+        type: path
+        default: /etc/ssl/certs/ca-certificates.crt
+        description:
+          - 6.1.2.10 CA file for rsyslog forwarding over TLS.
+      cis_audit_backlog_limit:
+        type: int
+        default: 8192
+        description:
+          - 6.2.1.4 audit_backlog_limit kernel parameter. Needs a reboot.
+      cis_auditd_max_log_file:
+        type: int
+        default: 8
+        description:
+          - 6.2.2.1 max_log_file in MB.
+      cis_auditd_disk_full_action:
+        type: str
+        default: single
+        choices: [syslog, halt, single]
+        description:
+          - 6.2.2.3 disk_full_action. Default is single (single-user mode). halt is also valid.
+      cis_auditd_disk_error_action:
+        type: str
+        default: syslog
+        choices: [syslog, single, halt]
+        description:
+          - 6.2.2.3 disk_error_action. Default is syslog (up to 5 warnings). single and halt are also valid.
+      cis_auditd_space_left_action:
+        type: str
+        default: email
+        choices: [syslog, email, exec, single, halt]
+        description:
+          - 6.2.2.4 space_left_action. Default is email, which needs a working MTA or it only logs.
+          - exec, single and halt are also valid.
+      cis_auditd_admin_space_left_action:
+        type: str
+        default: single
+        choices: [syslog, single, halt]
+        description:
+          - 6.2.2.4 admin_space_left_action. Default is single (single-user mode). halt is also valid.
+      cis_aide_init:
+        type: bool
+        default: true
+        description:
+          - 6.3.1 build the AIDE database when there is none.
+      cis_ufw_allow_ssh:
+        type: bool
+        default: true
+        description: Allow the SSH ports from sshd -T in ufw before it is enabled.
+      cis_ufw_allow_in:
+        type: list
+        elements: dict
+        default: []
+        description: Extra incoming ufw rules (port, proto, from_ip, comment).
+      cis_ufw_allow_out:
+        type: list
+        elements: dict
+        default:
+          - port: '53'
+            proto: any
+            comment: DNS
+          - port: '67'
+            proto: udp
+            comment: DHCP
+          - port: '80'
+            proto: tcp
+            comment: HTTP
+          - port: '123'
+            proto: udp
+            comment: NTP
+          - port: '443'
+            proto: tcp
+            comment: HTTPS
+        description:
+          - Outgoing ufw rules (port, proto, to_ip, comment).
+          - Used only when cis_set_ufw_default_outgoing is on.
+      cis_ufw_default_incoming:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description: Default ufw policy for incoming traffic.
+      cis_ufw_default_outgoing:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description: Default ufw policy for outgoing traffic.
       cis_ntp_daemon:
         type: str
         choices: [systemd-timesyncd, chrony]
@@ -84,10 +372,24 @@ argument_specs:
       cis_ntp_pools:
         type: list
         elements: dict
+        default:
+          - name: ntp.ubuntu.com
+            options: iburst maxsources 4
+          - name: 0.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 1.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 2.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 3.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
         description: Time pools, each with name and options.
       cis_ntp_servers:
         type: list
         elements: dict
+        default:
+          - name: time.google.com
+            options: iburst
         description: Time servers, each with name and options.
       cis_disable_cramfs:
         type: bool
@@ -324,6 +626,51 @@ argument_specs:
         description:
           - "1.1.2.7.4 Ensure noexec option set on /var/log/audit partition."
           - Unset follows cis_level and cis_profile.
+      cis_check_apt_signed_by:
+        type: bool
+        description:
+          - "1.2.1.1 Ensure the source.list and .source files use the Signed-By option."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_apt_weak_dependencies:
+        type: bool
+        description:
+          - "1.2.1.2 Ensure weak dependencies are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_key_permissions:
+        type: bool
+        description:
+          - "1.2.1.3 Ensure access to gpg key files are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_trusted_gpg_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.4 Ensure access to /etc/apt/trusted.gpg.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_auth_conf_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.5 Ensure access to /etc/apt/auth.conf.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_auth_conf_permissions:
+        type: bool
+        description:
+          - "1.2.1.6 Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_keyrings_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.7 Ensure access to /usr/share/keyrings directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_sources_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.8 Ensure access to /etc/apt/sources.list.d directory is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_apt_sources_permissions:
+        type: bool
+        description:
+          - "1.2.1.9 Ensure access to files in /etc/apt/sources.list.d are configured."
+          - Unset follows cis_level and cis_profile.
       cis_check_package_updates:
         type: bool
         description:
@@ -343,6 +690,11 @@ argument_specs:
         type: bool
         description:
           - "1.3.1.3 Ensure all AppArmor Profiles are enforcing."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_unprivileged_unconfined:
+        type: bool
+        description:
+          - "1.3.1.4 Ensure apparmor_restrict_unprivileged_unconfined is enabled."
           - Unset follows cis_level and cis_profile.
       cis_set_grub_password:
         type: bool
@@ -429,6 +781,16 @@ argument_specs:
         description:
           - "1.6.3 Ensure /etc/issue.net is configured."
           - Unset follows cis_level and cis_profile.
+      cis_check_pam_motd:
+        type: bool
+        description:
+          - "1.6.4 Ensure pam_motd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_sshd_banner:
+        type: bool
+        description:
+          - "1.6.5 Ensure sshd warning Banner is configured."
+          - Unset follows cis_level and cis_profile.
       cis_set_motd_permissions:
         type: bool
         description:
@@ -443,6 +805,16 @@ argument_specs:
         type: bool
         description:
           - "1.6.8 Ensure access to /etc/issue.net is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_motd_permissions:
+        type: bool
+        description:
+          - "1.6.9 Ensure access to pam_motd file is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_banner_permissions:
+        type: bool
+        description:
+          - "1.6.10 Ensure access to sshd warning banner is configured."
           - Unset follows cis_level and cis_profile.
       cis_configure_gdm_banner:
         type: bool
@@ -488,6 +860,11 @@ argument_specs:
         type: bool
         description:
           - "1.7.6 Ensure XDMCP is not enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_xwayland:
+        type: bool
+        description:
+          - "1.7.7 Ensure Xwayland is configured."
           - Unset follows cis_level and cis_profile.
       cis_disable_autofs:
         type: bool
@@ -663,4 +1040,1084 @@ argument_specs:
         type: bool
         description:
           - "2.3.3.3 Ensure chrony is enabled and running."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_cron:
+        type: bool
+        description:
+          - "2.4.1.1 Ensure cron daemon is enabled and active."
+          - Unset follows cis_level and cis_profile.
+      cis_set_crontab_permissions:
+        type: bool
+        description:
+          - "2.4.1.2 Ensure access to /etc/crontab is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_hourly_permissions:
+        type: bool
+        description:
+          - "2.4.1.3 Ensure access to /etc/cron.hourly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_daily_permissions:
+        type: bool
+        description:
+          - "2.4.1.4 Ensure access to /etc/cron.daily is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_weekly_permissions:
+        type: bool
+        description:
+          - "2.4.1.5 Ensure access to /etc/cron.weekly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_monthly_permissions:
+        type: bool
+        description:
+          - "2.4.1.6 Ensure access to /etc/cron.monthly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_yearly_permissions:
+        type: bool
+        description:
+          - "2.4.1.7 Ensure access to /etc/cron.yearly is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_cron_d_permissions:
+        type: bool
+        description:
+          - "2.4.1.8 Ensure access to /etc/cron.d is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_crontab:
+        type: bool
+        description:
+          - "2.4.1.9 Ensure access to crontab is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_at:
+        type: bool
+        description:
+          - "2.4.2.1 Ensure access to at is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_ipv6_status:
+        type: bool
+        description:
+          - "3.1.1 Ensure IPv6 status is identified."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_wireless:
+        type: bool
+        description:
+          - "3.1.2 Ensure wireless interfaces are not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_bluetooth:
+        type: bool
+        description:
+          - "3.1.3 Ensure bluetooth services are not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_atm:
+        type: bool
+        description:
+          - "3.2.1 Ensure atm kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_can:
+        type: bool
+        description:
+          - "3.2.2 Ensure can kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_dccp:
+        type: bool
+        description:
+          - "3.2.3 Ensure dccp kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_rds:
+        type: bool
+        description:
+          - "3.2.4 Ensure rds kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sctp:
+        type: bool
+        description:
+          - "3.2.5 Ensure sctp kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_tipc:
+        type: bool
+        description:
+          - "3.2.6 Ensure tipc kernel module is not available."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ip_forward:
+        type: bool
+        description:
+          - "3.3.1.1 Ensure net.ipv4.ip_forward is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_forwarding:
+        type: bool
+        description:
+          - "3.3.1.2 Ensure net.ipv4.conf.all.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_forwarding:
+        type: bool
+        description:
+          - "3.3.1.3 Ensure net.ipv4.conf.default.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.4 Ensure net.ipv4.conf.all.send_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.5 Ensure net.ipv4.conf.default.send_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_ignore_bogus_icmp_responses:
+        type: bool
+        description:
+          - "3.3.1.6 Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_ignore_icmp_broadcasts:
+        type: bool
+        description:
+          - "3.3.1.7 Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.8 Ensure net.ipv4.conf.all.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.9 Ensure net.ipv4.conf.default.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.10 Ensure net.ipv4.conf.all.secure_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.11 Ensure net.ipv4.conf.default.secure_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_all_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.12 Ensure net.ipv4.conf.all.rp_filter is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_default_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.13 Ensure net.ipv4.conf.default.rp_filter is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_all_source_route:
+        type: bool
+        description:
+          - "3.3.1.14 Ensure net.ipv4.conf.all.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv4_default_source_route:
+        type: bool
+        description:
+          - "3.3.1.15 Ensure net.ipv4.conf.default.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_all_log_martians:
+        type: bool
+        description:
+          - "3.3.1.16 Ensure net.ipv4.conf.all.log_martians is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ipv4_default_log_martians:
+        type: bool
+        description:
+          - "3.3.1.17 Ensure net.ipv4.conf.default.log_martians is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_tcp_syncookies:
+        type: bool
+        description:
+          - "3.3.1.18 Ensure net.ipv4.tcp_syncookies is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_forwarding:
+        type: bool
+        description:
+          - "3.3.2.1 Ensure net.ipv6.conf.all.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_forwarding:
+        type: bool
+        description:
+          - "3.3.2.2 Ensure net.ipv6.conf.default.forwarding is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.3 Ensure net.ipv6.conf.all.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.4 Ensure net.ipv6.conf.default.accept_redirects is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_source_route:
+        type: bool
+        description:
+          - "3.3.2.5 Ensure net.ipv6.conf.all.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_source_route:
+        type: bool
+        description:
+          - "3.3.2.6 Ensure net.ipv6.conf.default.accept_source_route is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_all_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.7 Ensure net.ipv6.conf.all.accept_ra is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_ipv6_default_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.8 Ensure net.ipv6.conf.default.accept_ra is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_ufw:
+        type: bool
+        description:
+          - "4.1.1 Ensure ufw is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_ufw:
+        type: bool
+        description:
+          - "4.1.2 Ensure ufw service is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_incoming:
+        type: bool
+        description:
+          - "4.1.3 Ensure ufw incoming default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_outgoing:
+        type: bool
+        description:
+          - "4.1.4 Ensure ufw outgoing default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ufw_default_routed:
+        type: bool
+        description:
+          - "4.1.5 Ensure ufw routed default is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_config_permissions:
+        type: bool
+        description:
+          - "5.1.1 Ensure access to /etc/ssh/sshd_config is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ssh_private_key_permissions:
+        type: bool
+        description:
+          - "5.1.2 Ensure access to SSH private host key files is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_ssh_public_key_permissions:
+        type: bool
+        description:
+          - "5.1.3 Ensure access to SSH public host key files is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_configure_sshd_access:
+        type: bool
+        description:
+          - "5.1.4 Ensure sshd access is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_banner:
+        type: bool
+        description:
+          - "5.1.5 Ensure sshd Banner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_ciphers:
+        type: bool
+        description:
+          - "5.1.6 Ensure sshd Ciphers are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_client_alive:
+        type: bool
+        description:
+          - "5.1.7 Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_disable_forwarding:
+        type: bool
+        description:
+          - "5.1.8 Ensure sshd DisableForwarding is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_gssapi:
+        type: bool
+        description:
+          - "5.1.9 Ensure sshd GSSAPIAuthentication is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_hostbased_auth:
+        type: bool
+        description:
+          - "5.1.10 Ensure sshd HostbasedAuthentication is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_ignore_rhosts:
+        type: bool
+        description:
+          - "5.1.11 Ensure sshd IgnoreRhosts is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_kex_algorithms:
+        type: bool
+        description:
+          - "5.1.12 Ensure sshd KexAlgorithms is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_login_grace_time:
+        type: bool
+        description:
+          - "5.1.13 Ensure sshd LoginGraceTime is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_log_level:
+        type: bool
+        description:
+          - "5.1.14 Ensure sshd LogLevel is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_macs:
+        type: bool
+        description:
+          - "5.1.15 Ensure sshd MACs are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_auth_tries:
+        type: bool
+        description:
+          - "5.1.16 Ensure sshd MaxAuthTries is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_startups:
+        type: bool
+        description:
+          - "5.1.17 Ensure sshd MaxStartups is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_max_sessions:
+        type: bool
+        description:
+          - "5.1.18 Ensure sshd MaxSessions is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_empty_passwords:
+        type: bool
+        description:
+          - "5.1.19 Ensure sshd PermitEmptyPasswords is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_root_login:
+        type: bool
+        description:
+          - "5.1.20 Ensure sshd PermitRootLogin is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_sshd_user_environment:
+        type: bool
+        description:
+          - "5.1.21 Ensure sshd PermitUserEnvironment is disabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_sshd_use_pam:
+        type: bool
+        description:
+          - "5.1.22 Ensure sshd UsePAM is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sshd_pq_kex:
+        type: bool
+        description:
+          - "5.1.23 Ensure sshd post-quantum cryptography key exchange algorithms are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sshd_listen_address:
+        type: bool
+        description:
+          - "5.1.24 Ensure sshd ListenAddress is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_sudo:
+        type: bool
+        description:
+          - "5.2.1 Ensure sudo is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_use_pty:
+        type: bool
+        description:
+          - "5.2.2 Ensure sudo commands use pty."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_logfile:
+        type: bool
+        description:
+          - "5.2.3 Ensure sudo log file exists."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sudo_nopasswd:
+        type: bool
+        description:
+          - "5.2.4 Ensure users must provide password for escalation."
+          - Unset follows cis_level and cis_profile.
+      cis_check_sudo_authenticate:
+        type: bool
+        description:
+          - "5.2.5 Ensure re-authentication for privilege escalation is not disabled globally."
+          - Unset follows cis_level and cis_profile.
+      cis_set_sudo_timestamp_timeout:
+        type: bool
+        description:
+          - "5.2.6 Ensure sudo timestamp_timeout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_restrict_su:
+        type: bool
+        description:
+          - "5.2.7 Ensure access to the su command is restricted."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_runtime:
+        type: bool
+        description:
+          - "5.3.1.1 Ensure latest version of pam is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_modules:
+        type: bool
+        description:
+          - "5.3.1.2 Ensure latest version of libpam-modules is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.1.3 Ensure latest version of libpam-pwquality is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_install_cracklib_runtime:
+        type: bool
+        description:
+          - "5.3.1.4 Ensure latest version of cracklib-runtime is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_unix:
+        type: bool
+        description:
+          - "5.3.2.1 Ensure pam_unix module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_faillock:
+        type: bool
+        description:
+          - "5.3.2.2 Ensure pam_faillock module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.2.3 Ensure pam_pwquality module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pam_pwhistory:
+        type: bool
+        description:
+          - "5.3.2.4 Ensure pam_pwhistory module is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_deny:
+        type: bool
+        description:
+          - "5.3.3.1.1 Ensure password failed attempts lockout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_unlock_time:
+        type: bool
+        description:
+          - "5.3.3.1.2 Ensure password unlock time is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_faillock_root:
+        type: bool
+        description:
+          - "5.3.3.1.3 Ensure password failed attempts lockout includes root account."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_difok:
+        type: bool
+        description:
+          - "5.3.3.2.1 Ensure password number of changed characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_minlen:
+        type: bool
+        description:
+          - "5.3.3.2.2 Ensure password length is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_complexity:
+        type: bool
+        description:
+          - "5.3.3.2.3 Ensure password complexity is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_maxrepeat:
+        type: bool
+        description:
+          - "5.3.3.2.4 Ensure password same consecutive characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_maxsequence:
+        type: bool
+        description:
+          - "5.3.3.2.5 Ensure password maximum sequential characters is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pwquality_dictcheck:
+        type: bool
+        description:
+          - "5.3.3.2.6 Ensure password dictionary check is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_pwquality_enforcing:
+        type: bool
+        description:
+          - "5.3.3.2.7 Ensure password quality checking is enforced."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwquality_root:
+        type: bool
+        description:
+          - "5.3.3.2.8 Ensure password quality is enforced for the root user."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_remember:
+        type: bool
+        description:
+          - "5.3.3.3.1 Ensure password history remember is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_root:
+        type: bool
+        description:
+          - "5.3.3.3.2 Ensure password history is enforced for the root user."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pwhistory_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.3.3 Ensure pam_pwhistory includes use_authtok."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_pam_unix_nullok:
+        type: bool
+        description:
+          - "5.3.3.4.1 Ensure pam_unix does not include nullok."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_pam_unix_remember:
+        type: bool
+        description:
+          - "5.3.3.4.2 Ensure pam_unix does not include remember."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_unix_hashing:
+        type: bool
+        description:
+          - "5.3.3.4.3 Ensure pam_unix includes a strong password hashing algorithm."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pam_unix_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.4.4 Ensure pam_unix includes use_authtok."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_max_days:
+        type: bool
+        description:
+          - "5.4.1.1 Ensure password expiration is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_min_days:
+        type: bool
+        description:
+          - "5.4.1.2 Ensure minimum password days is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_pass_warn_age:
+        type: bool
+        description:
+          - "5.4.1.3 Ensure password expiration warning days is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_encrypt_method:
+        type: bool
+        description:
+          - "5.4.1.4 Ensure strong password hashing algorithm is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_inactive_lock:
+        type: bool
+        description:
+          - "5.4.1.5 Ensure inactive password lock is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_password_change_dates:
+        type: bool
+        description:
+          - "5.4.1.6 Ensure all users last password change date is in the past."
+          - Unset follows cis_level and cis_profile.
+      cis_check_uid_0:
+        type: bool
+        description:
+          - "5.4.2.1 Ensure root is the only UID 0 account."
+          - Unset follows cis_level and cis_profile.
+      cis_check_root_gid_0:
+        type: bool
+        description:
+          - "5.4.2.2 Ensure root is the only GID 0 account."
+          - Unset follows cis_level and cis_profile.
+      cis_check_group_gid_0:
+        type: bool
+        description:
+          - "5.4.2.3 Ensure group root is the only GID 0 group."
+          - Unset follows cis_level and cis_profile.
+      cis_check_root_access:
+        type: bool
+        description:
+          - "5.4.2.4 Ensure root account access is controlled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_root_path:
+        type: bool
+        description:
+          - "5.4.2.5 Ensure root path integrity."
+          - Unset follows cis_level and cis_profile.
+      cis_set_root_umask:
+        type: bool
+        description:
+          - "5.4.2.6 Ensure root user umask is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_system_account_shells:
+        type: bool
+        description:
+          - "5.4.2.7 Ensure system accounts do not have a valid login shell."
+          - Unset follows cis_level and cis_profile.
+      cis_lock_nologin_accounts:
+        type: bool
+        description:
+          - "5.4.2.8 Ensure accounts without a valid login shell are locked."
+          - Unset follows cis_level and cis_profile.
+      cis_remove_nologin_from_shells:
+        type: bool
+        description:
+          - "5.4.3.1 Ensure nologin is not listed in /etc/shells."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shell_timeout:
+        type: bool
+        description:
+          - "5.4.3.2 Ensure default user shell timeout is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_default_umask:
+        type: bool
+        description:
+          - "5.4.3.3 Ensure default user umask is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_journald:
+        type: bool
+        description:
+          - "6.1.1.1.1 Ensure journald service is active."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_journal_remote:
+        type: bool
+        description:
+          - "6.1.1.1.2 Ensure systemd-journal-remote service is not in use."
+          - Unset follows cis_level and cis_profile.
+      cis_set_journald_forward_to_syslog:
+        type: bool
+        description:
+          - "6.1.1.1.3 Ensure journald is configured to send logs to rsyslog."
+          - Unset follows cis_level and cis_profile.
+      cis_check_journald_file_access:
+        type: bool
+        description:
+          - "6.1.1.1.4 Ensure journald log file access is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_journald_rotation:
+        type: bool
+        description:
+          - "6.1.1.1.5 Ensure journald log file rotation is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_journald_storage:
+        type: bool
+        description:
+          - "6.1.1.1.6 Ensure journald Storage is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_journald_compress:
+        type: bool
+        description:
+          - "6.1.1.1.7 Ensure journald Compress is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_rsyslog:
+        type: bool
+        description:
+          - "6.1.2.1 Ensure rsyslog is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_rsyslog:
+        type: bool
+        description:
+          - "6.1.2.2 Ensure rsyslog service is enabled and active."
+          - Unset follows cis_level and cis_profile.
+      cis_set_rsyslog_file_create_mode:
+        type: bool
+        description:
+          - "6.1.2.3 Ensure rsyslog log file creation mode is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_rsyslog_logging:
+        type: bool
+        description:
+          - "6.1.2.4 Ensure rsyslog logging is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_rsyslog_remote_host:
+        type: bool
+        description:
+          - "6.1.2.5 Ensure rsyslog is configured to send logs to a remote log host."
+          - Unset follows cis_level and cis_profile.
+      cis_disable_rsyslog_receive:
+        type: bool
+        description:
+          - "6.1.2.6 Ensure rsyslog is not configured to receive logs from a remote client."
+          - Unset follows cis_level and cis_profile.
+      cis_check_logrotate:
+        type: bool
+        description:
+          - "6.1.2.7 Ensure logrotate is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_rsyslog_gnutls:
+        type: bool
+        description:
+          - "6.1.2.8 Ensure rsyslog-gnutls is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_set_rsyslog_forward_gtls:
+        type: bool
+        description:
+          - "6.1.2.9 Ensure rsyslog forwarding uses gtls."
+          - Unset follows cis_level and cis_profile.
+      cis_set_rsyslog_ca_file:
+        type: bool
+        description:
+          - "6.1.2.10 Ensure rsyslog CA certificates are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_logfile_access:
+        type: bool
+        description:
+          - "6.1.3.1 Ensure access to all logfiles has been configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_auditd:
+        type: bool
+        description:
+          - "6.2.1.1 Ensure auditd packages are installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_auditd:
+        type: bool
+        description:
+          - "6.2.1.2 Ensure auditd service is enabled and active."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_audit_at_boot:
+        type: bool
+        description:
+          - "6.2.1.3 Ensure auditing for processes that start prior to auditd is enabled."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_backlog_limit:
+        type: bool
+        description:
+          - "6.2.1.4 Ensure audit_backlog_limit is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_auditd_max_log_file:
+        type: bool
+        description:
+          - "6.2.2.1 Ensure audit log storage size is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_auditd_keep_logs:
+        type: bool
+        description:
+          - "6.2.2.2 Ensure audit logs are not automatically deleted."
+          - Unset follows cis_level and cis_profile.
+      cis_set_auditd_disk_full_action:
+        type: bool
+        description:
+          - "6.2.2.3 Ensure system is disabled when audit logs are full."
+          - Unset follows cis_level and cis_profile.
+      cis_set_auditd_space_left_action:
+        type: bool
+        description:
+          - "6.2.2.4 Ensure system warns when audit logs are low on space."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_sudoers:
+        type: bool
+        description:
+          - "6.2.3.1 Ensure changes to system administration scope (sudoers) is collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_user_emulation:
+        type: bool
+        description:
+          - "6.2.3.2 Ensure actions as another user are always logged."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_sudo_log:
+        type: bool
+        description:
+          - "6.2.3.3 Ensure events that modify the sudo log file are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_time_change:
+        type: bool
+        description:
+          - "6.2.3.4 Ensure events that modify date and time information are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_hostname:
+        type: bool
+        description:
+          - "6.2.3.5 Ensure events that modify sethostname and setdomainname are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_issue:
+        type: bool
+        description:
+          - "6.2.3.6 Ensure events that modify /etc/issue and /etc/issue.net are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_hosts:
+        type: bool
+        description:
+          - "6.2.3.7 Ensure events that modify /etc/hosts and /etc/hostname are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_network:
+        type: bool
+        description:
+          - "6.2.3.8 Ensure events that modify /etc/network and /etc/networks are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_netplan:
+        type: bool
+        description:
+          - "6.2.3.9 Ensure events that modify /etc/netplan are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_privileged:
+        type: bool
+        description:
+          - "6.2.3.10 Ensure use of privileged commands are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_group:
+        type: bool
+        description:
+          - "6.2.3.11 Ensure events that modify /etc/group information are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_passwd:
+        type: bool
+        description:
+          - "6.2.3.12 Ensure events that modify /etc/passwd information are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_shadow:
+        type: bool
+        description:
+          - "6.2.3.13 Ensure events that modify /etc/shadow and /etc/gshadow are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_opasswd:
+        type: bool
+        description:
+          - "6.2.3.14 Ensure events that modify /etc/security/opasswd are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_nsswitch:
+        type: bool
+        description:
+          - "6.2.3.15 Ensure events that modify /etc/nsswitch.conf file are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_pam:
+        type: bool
+        description:
+          - "6.2.3.16 Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_access:
+        type: bool
+        description:
+          - "6.2.3.17 Ensure unsuccessful file access attempts are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_perm_mod:
+        type: bool
+        description:
+          - "6.2.3.18 Ensure discretionary access control permission modification events are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_mounts:
+        type: bool
+        description:
+          - "6.2.3.19 Ensure successful file system mounts are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_session:
+        type: bool
+        description:
+          - "6.2.3.20 Ensure session initiation information is collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_logins:
+        type: bool
+        description:
+          - "6.2.3.21 Ensure login and logout events are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_delete:
+        type: bool
+        description:
+          - "6.2.3.22 Ensure file deletion events by users are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_mac_policy:
+        type: bool
+        description:
+          - "6.2.3.23 Ensure events that modify the system's Mandatory Access Controls are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_chcon:
+        type: bool
+        description:
+          - "6.2.3.24 Ensure successful and unsuccessful attempts to use the chcon command are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_setfacl:
+        type: bool
+        description:
+          - "6.2.3.25 Ensure successful and unsuccessful attempts to use the setfacl command are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_chacl:
+        type: bool
+        description:
+          - "6.2.3.26 Ensure successful and unsuccessful attempts to use the chacl command are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_usermod:
+        type: bool
+        description:
+          - "6.2.3.27 Ensure successful and unsuccessful attempts to use the usermod command are collected."
+          - Unset follows cis_level and cis_profile.
+      cis_audit_kernel_modules:
+        type: bool
+        description:
+          - "6.2.3.28 Ensure kernel module loading unloading and modification is collected."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_immutable:
+        type: bool
+        description:
+          - "6.2.3.29 Ensure the audit configuration is immutable."
+          - Unset follows cis_level and cis_profile.
+      cis_check_audit_rules_loaded:
+        type: bool
+        description:
+          - "6.2.3.30 Ensure the running and on disk configuration is the same."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_log_dir_mode:
+        type: bool
+        description:
+          - "6.2.4.1 Ensure the audit log file directory mode is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_log_mode:
+        type: bool
+        description:
+          - "6.2.4.2 Ensure audit log files mode is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_log_owner:
+        type: bool
+        description:
+          - "6.2.4.3 Ensure audit log files owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_log_group:
+        type: bool
+        description:
+          - "6.2.4.4 Ensure audit log files group owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_conf_mode:
+        type: bool
+        description:
+          - "6.2.4.5 Ensure audit configuration files mode is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_conf_owner:
+        type: bool
+        description:
+          - "6.2.4.6 Ensure audit configuration files owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_conf_group:
+        type: bool
+        description:
+          - "6.2.4.7 Ensure audit configuration files group owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_tools_mode:
+        type: bool
+        description:
+          - "6.2.4.8 Ensure audit tools mode is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_tools_owner:
+        type: bool
+        description:
+          - "6.2.4.9 Ensure audit tools owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_audit_tools_group:
+        type: bool
+        description:
+          - "6.2.4.10 Ensure audit tools group owner is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_install_aide:
+        type: bool
+        description:
+          - "6.3.1 Ensure AIDE is installed."
+          - Unset follows cis_level and cis_profile.
+      cis_enable_aide_check:
+        type: bool
+        description:
+          - "6.3.2 Ensure filesystem integrity is regularly checked."
+          - Unset follows cis_level and cis_profile.
+      cis_set_aide_audit_tools:
+        type: bool
+        description:
+          - "6.3.3 Ensure cryptographic mechanisms are used to protect the integrity of audit tools."
+          - Unset follows cis_level and cis_profile.
+      cis_set_passwd_permissions:
+        type: bool
+        description:
+          - "7.1.1 Ensure access to /etc/passwd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_passwd_backup_permissions:
+        type: bool
+        description:
+          - "7.1.2 Ensure access to /etc/passwd- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_group_permissions:
+        type: bool
+        description:
+          - "7.1.3 Ensure access to /etc/group is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_group_backup_permissions:
+        type: bool
+        description:
+          - "7.1.4 Ensure access to /etc/group- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shadow_permissions:
+        type: bool
+        description:
+          - "7.1.5 Ensure access to /etc/shadow is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.6 Ensure access to /etc/shadow- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_gshadow_permissions:
+        type: bool
+        description:
+          - "7.1.7 Ensure access to /etc/gshadow is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_gshadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.8 Ensure access to /etc/gshadow- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shells_permissions:
+        type: bool
+        description:
+          - "7.1.9 Ensure access to /etc/shells is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_opasswd_permissions:
+        type: bool
+        description:
+          - "7.1.10 Ensure access to /etc/security/opasswd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_secure_world_writable:
+        type: bool
+        description:
+          - "7.1.11 Ensure world writable files and directories are secured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_unowned_files:
+        type: bool
+        description:
+          - "7.1.12 Ensure no files or directories without an owner and a group exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_suid_sgid_files:
+        type: bool
+        description:
+          - "7.1.13 Ensure SUID and SGID files are reviewed."
+          - Unset follows cis_level and cis_profile.
+      cis_check_shadowed_passwords:
+        type: bool
+        description:
+          - "7.2.1 Ensure accounts in /etc/passwd use shadowed passwords."
+          - Unset follows cis_level and cis_profile.
+      cis_check_empty_passwords:
+        type: bool
+        description:
+          - "7.2.2 Ensure /etc/shadow password fields are not empty."
+          - Unset follows cis_level and cis_profile.
+      cis_check_passwd_groups:
+        type: bool
+        description:
+          - "7.2.3 Ensure all groups in /etc/passwd exist in /etc/group."
+          - Unset follows cis_level and cis_profile.
+      cis_check_shadow_group:
+        type: bool
+        description:
+          - "7.2.4 Ensure shadow group is empty."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_uids:
+        type: bool
+        description:
+          - "7.2.5 Ensure no duplicate UIDs exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_gids:
+        type: bool
+        description:
+          - "7.2.6 Ensure no duplicate GIDs exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_user_names:
+        type: bool
+        description:
+          - "7.2.7 Ensure no duplicate user names exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_group_names:
+        type: bool
+        description:
+          - "7.2.8 Ensure no duplicate group names exist."
+          - Unset follows cis_level and cis_profile.
+      cis_set_home_directories:
+        type: bool
+        description:
+          - "7.2.9 Ensure local interactive user home directories are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dot_files:
+        type: bool
+        description:
+          - "7.2.10 Ensure local interactive user dot files access is configured."
           - Unset follows cis_level and cis_profile.

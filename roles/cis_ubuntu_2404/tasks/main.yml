@@ -11,6 +11,10 @@
         __cis_rules: "{{ __cis_ubuntu_2404_rules }}"
       tags: always
 
+    - name: Check the rules would not lock out the connecting account
+      ansible.builtin.import_tasks: 00_lockout_check.yml
+      tags: always
+
     - name: Filesystem kernel modules (1.1.1)
       ansible.builtin.import_tasks: 01_kernel_modules.yml
       tags: cis_ubuntu_2404_kernel_modules
@@ -54,6 +58,54 @@
     - name: Time synchronization (2.3)
       ansible.builtin.import_tasks: 11_time_sync.yml
       tags: cis_ubuntu_2404_ntp
+
+    - name: Job schedulers (2.4)
+      ansible.builtin.import_tasks: 12_cron.yml
+      tags: cis_ubuntu_2404_cron
+
+    - name: Network (3.1 to 3.3)
+      ansible.builtin.import_tasks: 13_network.yml
+      tags: cis_ubuntu_2404_network
+
+    - name: Firewall (4.1)
+      ansible.builtin.import_tasks: 14_firewall.yml
+      tags: cis_ubuntu_2404_firewall
+
+    - name: SSH server (5.1)
+      ansible.builtin.import_tasks: 15_ssh.yml
+      tags: cis_ubuntu_2404_ssh
+
+    - name: Sudo (5.2)
+      ansible.builtin.import_tasks: 16_sudo.yml
+      tags: cis_ubuntu_2404_sudo
+
+    - name: PAM (5.3)
+      ansible.builtin.import_tasks: 17_pam.yml
+      tags: cis_ubuntu_2404_pam
+
+    - name: User accounts and environment (5.4)
+      ansible.builtin.import_tasks: 18_accounts.yml
+      tags: cis_ubuntu_2404_accounts
+
+    - name: Logging (6.1)
+      ansible.builtin.import_tasks: 19_logging.yml
+      tags: cis_ubuntu_2404_logging
+
+    - name: Audit daemon (6.2)
+      ansible.builtin.import_tasks: 20_auditd.yml
+      tags: cis_ubuntu_2404_auditd
+
+    - name: AIDE (6.3)
+      ansible.builtin.import_tasks: 21_aide.yml
+      tags: cis_ubuntu_2404_aide
+
+    - name: System files (7.1)
+      ansible.builtin.import_tasks: 22_system_files.yml
+      tags: cis_ubuntu_2404_system_files
+
+    - name: Users and groups (7.2)
+      ansible.builtin.import_tasks: 23_users_groups.yml
+      tags: cis_ubuntu_2404_users_groups
 
     - name: Run handlers
       ansible.builtin.meta: flush_handlers

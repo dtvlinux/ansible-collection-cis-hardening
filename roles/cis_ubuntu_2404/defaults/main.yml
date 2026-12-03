@@ -35,6 +35,9 @@ cis_gdm_banner_text: |
   By logging in, you consent to this
   monitoring.
 
+# Banner file for the SSH Banner option (1.6.5, 1.6.10).
+cis_sshd_banner_file: /etc/issue.net
+
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
@@ -47,6 +50,103 @@ cis_grub_unrestricted_boot: true
 
 # kernel.yama.ptrace_scope value for cis_restrict_ptrace: 1, 2 or 3.
 cis_ptrace_scope: 1
+
+# sshd values (5.1). The "-" lists remove weak algorithms from the OpenSSH
+# defaults. chacha20-poly1305 is removed as the benchmark does; drop it from
+# the list if CVE-2023-48795 is patched and site policy allows it.
+cis_sshd_ciphers: "-3des-cbc,aes128-cbc,aes192-cbc,aes256-cbc,chacha20-poly1305@openssh.com"
+cis_sshd_kex_algorithms: "-diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1"
+cis_sshd_macs: >-
+  -hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com
+cis_sshd_client_alive_interval: 15
+cis_sshd_client_alive_count_max: 3
+cis_sshd_login_grace_time: 60
+cis_sshd_log_level: VERBOSE
+cis_sshd_max_auth_tries: 4
+cis_sshd_max_startups: "10:30:60"
+cis_sshd_max_sessions: 10
+# 5.1.4: users and groups allowed to log in over SSH. While both are empty
+# the rule is reported as manual and nothing is set. Include your own user.
+cis_sshd_allow_users: []
+cis_sshd_allow_groups: []
+# 5.1.24: addresses for ListenAddress. While empty the rule is manual.
+cis_sshd_listen_addresses: []
+
+# sudo (5.2).
+cis_sudo_logfile: /var/log/sudo.log
+cis_sudo_timestamp_timeout: 15
+# 5.2.7: empty group allowed to use su. Only root can su after this.
+cis_su_group: sugroup
+
+# PAM (5.3).
+cis_faillock_deny: 5
+cis_faillock_unlock_time: 900
+cis_faillock_root_unlock_time: 60
+cis_pwquality_difok: 2
+cis_pwquality_minlen: 14
+# 5.3.3.2.3 is manual in the benchmark. minclass 4 needs all four classes.
+cis_pwquality_minclass: 4
+cis_pwquality_maxrepeat: 3
+cis_pwquality_maxsequence: 3
+cis_pwhistory_remember: 24
+
+# Password aging and accounts (5.4).
+cis_pass_max_days: 365
+cis_pass_min_days: 1
+cis_pass_warn_age: 7
+# YESCRYPT or SHA512.
+cis_encrypt_method: YESCRYPT
+cis_inactive_days: 45
+# Also apply the aging values to existing users with a password (chage).
+# Off by default: a user whose password is older than the new maximum is
+# expired at once and can be locked out. The report lists them instead.
+cis_password_aging_existing_users: false
+# Extra accounts left out of chage, on top of the connecting account and root.
+cis_password_aging_exclude_users: []
+cis_shell_timeout: 900
+cis_default_umask: "027"
+
+# Logging (6.1). rsyslog is the log system, with journald forwarding to it.
+# For journald only, turn off 6.1.1.1.3 and the 6.1.2 rsyslog rules.
+# 6.1.2.5: remote log host for rsyslog. While empty the rule is manual.
+cis_rsyslog_remote_host: ""
+cis_rsyslog_remote_port: 514
+# 6.1.2.10: CA file for forwarding over TLS. With 6.1.2.9 on, set the port
+# the log host uses for TLS, usually 6514.
+cis_rsyslog_ca_file: /etc/ssl/certs/ca-certificates.crt
+
+# auditd (6.2). Kernel parameters need a reboot to take effect.
+cis_audit_backlog_limit: 8192
+# Size in MB.
+cis_auditd_max_log_file: 8
+# Least disruptive values CIS accepts. single drops the host to single-user
+# mode, email needs an MTA or it only logs, halt is also valid. Override or
+# turn the rules off; see the README.
+cis_auditd_disk_full_action: single
+cis_auditd_disk_error_action: syslog
+cis_auditd_space_left_action: email
+cis_auditd_admin_space_left_action: single
+
+# AIDE (6.3). Build the AIDE database when there is none. This can take a
+# few minutes.
+cis_aide_init: true
+
+# ufw (4.1). The SSH ports from sshd -T are allowed before ufw is enabled.
+# Turn this off only if cis_ufw_allow_in already lets you in.
+cis_ufw_allow_ssh: true
+# Extra incoming rules, as community.general.ufw options: port, proto,
+# from_ip, comment. Example: {port: "443", proto: tcp}
+cis_ufw_allow_in: []
+# Outgoing rules, used only when cis_set_ufw_default_outgoing is on.
+cis_ufw_allow_out:
+  - {port: "53", proto: any, comment: DNS}
+  - {port: "67", proto: udp, comment: DHCP}
+  - {port: "80", proto: tcp, comment: HTTP}
+  - {port: "123", proto: udp, comment: NTP}
+  - {port: "443", proto: tcp, comment: HTTPS}
+# Default policies: deny or reject.
+cis_ufw_default_incoming: deny
+cis_ufw_default_outgoing: deny
 
 # Time daemon: systemd-timesyncd or chrony. The other one is removed.
 cis_ntp_daemon: systemd-timesyncd
@@ -173,6 +273,24 @@ cis_set_var_log_audit_nosuid: ~
 cis_set_var_log_audit_noexec: ~
 
 # 1.2 Package management
+# 1.2.1.1 - Ensure the source.list and .source files use the Signed-By option
+cis_check_apt_signed_by: ~
+# 1.2.1.2 - Ensure weak dependencies are configured
+cis_disable_apt_weak_dependencies: ~
+# 1.2.1.3 - Ensure access to gpg key files are configured
+cis_set_apt_key_permissions: ~
+# 1.2.1.4 - Ensure access to /etc/apt/trusted.gpg.d directory is configured
+cis_set_apt_trusted_gpg_dir_permissions: ~
+# 1.2.1.5 - Ensure access to /etc/apt/auth.conf.d directory is configured
+cis_set_apt_auth_conf_dir_permissions: ~
+# 1.2.1.6 - Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured
+cis_set_apt_auth_conf_permissions: ~
+# 1.2.1.7 - Ensure access to /usr/share/keyrings directory is configured
+cis_set_keyrings_dir_permissions: ~
+# 1.2.1.8 - Ensure access to /etc/apt/sources.list.d directory is configured
+cis_set_apt_sources_dir_permissions: ~
+# 1.2.1.9 - Ensure access to files in /etc/apt/sources.list.d are configured
+cis_set_apt_sources_permissions: ~
 # 1.2.2.1 - Ensure updates, patches, and additional security software are installed
 cis_check_package_updates: ~
 
@@ -183,6 +301,8 @@ cis_install_apparmor: ~
 cis_enable_apparmor_bootloader: ~
 # 1.3.1.3 - Ensure all AppArmor Profiles are enforcing
 cis_enforce_apparmor_profiles: ~
+# 1.3.1.4 - Ensure apparmor_restrict_unprivileged_unconfined is enabled
+cis_restrict_unprivileged_unconfined: ~
 
 # 1.4 Bootloader
 # 1.4.1 - Ensure bootloader password is set
@@ -223,12 +343,20 @@ cis_configure_motd: ~
 cis_configure_issue: ~
 # 1.6.3 - Ensure /etc/issue.net is configured
 cis_configure_issue_net: ~
+# 1.6.4 - Ensure pam_motd is configured
+cis_check_pam_motd: ~
+# 1.6.5 - Ensure sshd warning Banner is configured
+cis_configure_sshd_banner: ~
 # 1.6.6 - Ensure access to /etc/motd is configured
 cis_set_motd_permissions: ~
 # 1.6.7 - Ensure access to /etc/issue is configured
 cis_set_issue_permissions: ~
 # 1.6.8 - Ensure access to /etc/issue.net is configured
 cis_set_issue_net_permissions: ~
+# 1.6.9 - Ensure access to pam_motd file is configured
+cis_set_pam_motd_permissions: ~
+# 1.6.10 - Ensure access to sshd warning banner is configured
+cis_set_sshd_banner_permissions: ~
 
 # 1.7 GNOME Display Manager
 # 1.7.1 - Ensure GDM login banner is configured
@@ -249,6 +377,8 @@ cis_enable_gdm_autorun_never: ~
 cis_lock_gdm_autorun_never: ~
 # 1.7.6 - Ensure XDMCP is not enabled
 cis_disable_xdmcp: ~
+# 1.7.7 - Ensure Xwayland is configured
+cis_disable_xwayland: ~
 
 # 2.1 Server services
 # 2.1.1 - Ensure autofs services are not in use
@@ -325,3 +455,445 @@ cis_configure_chrony: ~
 cis_run_chrony_as_chrony_user: ~
 # 2.3.3.3 - Ensure chrony is enabled and running
 cis_enable_chrony: ~
+
+# 2.4 Job schedulers
+# 2.4.1.1 - Ensure cron daemon is enabled and active
+cis_enable_cron: ~
+# 2.4.1.2 - Ensure access to /etc/crontab is configured
+cis_set_crontab_permissions: ~
+# 2.4.1.3 - Ensure access to /etc/cron.hourly is configured
+cis_set_cron_hourly_permissions: ~
+# 2.4.1.4 - Ensure access to /etc/cron.daily is configured
+cis_set_cron_daily_permissions: ~
+# 2.4.1.5 - Ensure access to /etc/cron.weekly is configured
+cis_set_cron_weekly_permissions: ~
+# 2.4.1.6 - Ensure access to /etc/cron.monthly is configured
+cis_set_cron_monthly_permissions: ~
+# 2.4.1.7 - Ensure access to /etc/cron.yearly is configured
+cis_set_cron_yearly_permissions: ~
+# 2.4.1.8 - Ensure access to /etc/cron.d is configured
+cis_set_cron_d_permissions: ~
+# 2.4.1.9 - Ensure access to crontab is configured
+cis_restrict_crontab: ~
+# 2.4.2.1 - Ensure access to at is configured
+cis_restrict_at: ~
+
+# 3 Network
+# 3.1.1 - Ensure IPv6 status is identified
+cis_check_ipv6_status: ~
+# 3.1.2 - Ensure wireless interfaces are not available
+cis_disable_wireless: ~
+# 3.1.3 - Ensure bluetooth services are not in use
+cis_disable_bluetooth: ~
+# 3.2.1 - Ensure atm kernel module is not available
+cis_disable_atm: ~
+# 3.2.2 - Ensure can kernel module is not available
+cis_disable_can: ~
+# 3.2.3 - Ensure dccp kernel module is not available
+cis_disable_dccp: ~
+# 3.2.4 - Ensure rds kernel module is not available
+cis_disable_rds: ~
+# 3.2.5 - Ensure sctp kernel module is not available
+cis_disable_sctp: ~
+# 3.2.6 - Ensure tipc kernel module is not available
+cis_disable_tipc: ~
+# 3.3.1.1 - Ensure net.ipv4.ip_forward is configured
+cis_disable_ip_forward: ~
+# 3.3.1.2 - Ensure net.ipv4.conf.all.forwarding is configured
+cis_disable_ipv4_all_forwarding: ~
+# 3.3.1.3 - Ensure net.ipv4.conf.default.forwarding is configured
+cis_disable_ipv4_default_forwarding: ~
+# 3.3.1.4 - Ensure net.ipv4.conf.all.send_redirects is configured
+cis_disable_ipv4_all_send_redirects: ~
+# 3.3.1.5 - Ensure net.ipv4.conf.default.send_redirects is configured
+cis_disable_ipv4_default_send_redirects: ~
+# 3.3.1.6 - Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured
+cis_ignore_bogus_icmp_responses: ~
+# 3.3.1.7 - Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured
+cis_ignore_icmp_broadcasts: ~
+# 3.3.1.8 - Ensure net.ipv4.conf.all.accept_redirects is configured
+cis_disable_ipv4_all_accept_redirects: ~
+# 3.3.1.9 - Ensure net.ipv4.conf.default.accept_redirects is configured
+cis_disable_ipv4_default_accept_redirects: ~
+# 3.3.1.10 - Ensure net.ipv4.conf.all.secure_redirects is configured
+cis_disable_ipv4_all_secure_redirects: ~
+# 3.3.1.11 - Ensure net.ipv4.conf.default.secure_redirects is configured
+cis_disable_ipv4_default_secure_redirects: ~
+# 3.3.1.12 - Ensure net.ipv4.conf.all.rp_filter is configured
+cis_enable_ipv4_all_rp_filter: ~
+# 3.3.1.13 - Ensure net.ipv4.conf.default.rp_filter is configured
+cis_enable_ipv4_default_rp_filter: ~
+# 3.3.1.14 - Ensure net.ipv4.conf.all.accept_source_route is configured
+cis_disable_ipv4_all_source_route: ~
+# 3.3.1.15 - Ensure net.ipv4.conf.default.accept_source_route is configured
+cis_disable_ipv4_default_source_route: ~
+# 3.3.1.16 - Ensure net.ipv4.conf.all.log_martians is configured
+cis_enable_ipv4_all_log_martians: ~
+# 3.3.1.17 - Ensure net.ipv4.conf.default.log_martians is configured
+cis_enable_ipv4_default_log_martians: ~
+# 3.3.1.18 - Ensure net.ipv4.tcp_syncookies is configured
+cis_enable_tcp_syncookies: ~
+# 3.3.2.1 - Ensure net.ipv6.conf.all.forwarding is configured
+cis_disable_ipv6_all_forwarding: ~
+# 3.3.2.2 - Ensure net.ipv6.conf.default.forwarding is configured
+cis_disable_ipv6_default_forwarding: ~
+# 3.3.2.3 - Ensure net.ipv6.conf.all.accept_redirects is configured
+cis_disable_ipv6_all_accept_redirects: ~
+# 3.3.2.4 - Ensure net.ipv6.conf.default.accept_redirects is configured
+cis_disable_ipv6_default_accept_redirects: ~
+# 3.3.2.5 - Ensure net.ipv6.conf.all.accept_source_route is configured
+cis_disable_ipv6_all_source_route: ~
+# 3.3.2.6 - Ensure net.ipv6.conf.default.accept_source_route is configured
+cis_disable_ipv6_default_source_route: ~
+# 3.3.2.7 - Ensure net.ipv6.conf.all.accept_ra is configured
+cis_disable_ipv6_all_accept_ra: ~
+# 3.3.2.8 - Ensure net.ipv6.conf.default.accept_ra is configured
+cis_disable_ipv6_default_accept_ra: ~
+
+# 4 Host based firewall
+# 4.1.1 - Ensure ufw is installed
+cis_install_ufw: ~
+# 4.1.2 - Ensure ufw service is configured
+cis_enable_ufw: ~
+# 4.1.3 - Ensure ufw incoming default is configured
+cis_set_ufw_default_incoming: ~
+# 4.1.4 - Ensure ufw outgoing default is configured
+cis_set_ufw_default_outgoing: ~
+# 4.1.5 - Ensure ufw routed default is configured
+cis_set_ufw_default_routed: ~
+
+# 5 Access, authentication and authorization
+# 5.1.1 - Ensure access to /etc/ssh/sshd_config is configured
+cis_set_sshd_config_permissions: ~
+# 5.1.2 - Ensure access to SSH private host key files is configured
+cis_set_ssh_private_key_permissions: ~
+# 5.1.3 - Ensure access to SSH public host key files is configured
+cis_set_ssh_public_key_permissions: ~
+# 5.1.4 - Ensure sshd access is configured
+cis_configure_sshd_access: ~
+# 5.1.5 - Ensure sshd Banner is configured
+cis_set_sshd_banner: ~
+# 5.1.6 - Ensure sshd Ciphers are configured
+cis_set_sshd_ciphers: ~
+# 5.1.7 - Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured
+cis_set_sshd_client_alive: ~
+# 5.1.8 - Ensure sshd DisableForwarding is enabled
+cis_set_sshd_disable_forwarding: ~
+# 5.1.9 - Ensure sshd GSSAPIAuthentication is disabled
+cis_disable_sshd_gssapi: ~
+# 5.1.10 - Ensure sshd HostbasedAuthentication is disabled
+cis_disable_sshd_hostbased_auth: ~
+# 5.1.11 - Ensure sshd IgnoreRhosts is enabled
+cis_set_sshd_ignore_rhosts: ~
+# 5.1.12 - Ensure sshd KexAlgorithms is configured
+cis_set_sshd_kex_algorithms: ~
+# 5.1.13 - Ensure sshd LoginGraceTime is configured
+cis_set_sshd_login_grace_time: ~
+# 5.1.14 - Ensure sshd LogLevel is configured
+cis_set_sshd_log_level: ~
+# 5.1.15 - Ensure sshd MACs are configured
+cis_set_sshd_macs: ~
+# 5.1.16 - Ensure sshd MaxAuthTries is configured
+cis_set_sshd_max_auth_tries: ~
+# 5.1.17 - Ensure sshd MaxStartups is configured
+cis_set_sshd_max_startups: ~
+# 5.1.18 - Ensure sshd MaxSessions is configured
+cis_set_sshd_max_sessions: ~
+# 5.1.19 - Ensure sshd PermitEmptyPasswords is disabled
+cis_disable_sshd_empty_passwords: ~
+# 5.1.20 - Ensure sshd PermitRootLogin is disabled
+cis_disable_sshd_root_login: ~
+# 5.1.21 - Ensure sshd PermitUserEnvironment is disabled
+cis_disable_sshd_user_environment: ~
+# 5.1.22 - Ensure sshd UsePAM is enabled
+cis_enable_sshd_use_pam: ~
+# 5.1.23 - Ensure sshd post-quantum cryptography key exchange algorithms are configured
+cis_check_sshd_pq_kex: ~
+# 5.1.24 - Ensure sshd ListenAddress is configured
+cis_set_sshd_listen_address: ~
+# 5.2.1 - Ensure sudo is installed
+cis_install_sudo: ~
+# 5.2.2 - Ensure sudo commands use pty
+cis_set_sudo_use_pty: ~
+# 5.2.3 - Ensure sudo log file exists
+cis_set_sudo_logfile: ~
+# 5.2.4 - Ensure users must provide password for escalation
+cis_check_sudo_nopasswd: ~
+# 5.2.5 - Ensure re-authentication for privilege escalation is not disabled globally
+cis_check_sudo_authenticate: ~
+# 5.2.6 - Ensure sudo timestamp_timeout is configured
+cis_set_sudo_timestamp_timeout: ~
+# 5.2.7 - Ensure access to the su command is restricted
+cis_restrict_su: ~
+# 5.3.1.1 - Ensure latest version of pam is installed
+cis_install_pam_runtime: ~
+# 5.3.1.2 - Ensure latest version of libpam-modules is installed
+cis_install_pam_modules: ~
+# 5.3.1.3 - Ensure latest version of libpam-pwquality is installed
+cis_install_pam_pwquality: ~
+# 5.3.1.4 - Ensure latest version of cracklib-runtime is installed
+cis_install_cracklib_runtime: ~
+# 5.3.2.1 - Ensure pam_unix module is enabled
+cis_enable_pam_unix: ~
+# 5.3.2.2 - Ensure pam_faillock module is enabled
+cis_enable_pam_faillock: ~
+# 5.3.2.3 - Ensure pam_pwquality module is enabled
+cis_enable_pam_pwquality: ~
+# 5.3.2.4 - Ensure pam_pwhistory module is enabled
+cis_enable_pam_pwhistory: ~
+# 5.3.3.1.1 - Ensure password failed attempts lockout is configured
+cis_set_faillock_deny: ~
+# 5.3.3.1.2 - Ensure password unlock time is configured
+cis_set_faillock_unlock_time: ~
+# 5.3.3.1.3 - Ensure password failed attempts lockout includes root account
+cis_set_faillock_root: ~
+# 5.3.3.2.1 - Ensure password number of changed characters is configured
+cis_set_pwquality_difok: ~
+# 5.3.3.2.2 - Ensure password length is configured
+cis_set_pwquality_minlen: ~
+# 5.3.3.2.3 - Ensure password complexity is configured
+cis_set_pwquality_complexity: ~
+# 5.3.3.2.4 - Ensure password same consecutive characters is configured
+cis_set_pwquality_maxrepeat: ~
+# 5.3.3.2.5 - Ensure password maximum sequential characters is configured
+cis_set_pwquality_maxsequence: ~
+# 5.3.3.2.6 - Ensure password dictionary check is enabled
+cis_enable_pwquality_dictcheck: ~
+# 5.3.3.2.7 - Ensure password quality checking is enforced
+cis_enable_pwquality_enforcing: ~
+# 5.3.3.2.8 - Ensure password quality is enforced for the root user
+cis_set_pwquality_root: ~
+# 5.3.3.3.1 - Ensure password history remember is configured
+cis_set_pwhistory_remember: ~
+# 5.3.3.3.2 - Ensure password history is enforced for the root user
+cis_set_pwhistory_root: ~
+# 5.3.3.3.3 - Ensure pam_pwhistory includes use_authtok
+cis_set_pwhistory_use_authtok: ~
+# 5.3.3.4.1 - Ensure pam_unix does not include nullok
+cis_remove_pam_unix_nullok: ~
+# 5.3.3.4.2 - Ensure pam_unix does not include remember
+cis_remove_pam_unix_remember: ~
+# 5.3.3.4.3 - Ensure pam_unix includes a strong password hashing algorithm
+cis_set_pam_unix_hashing: ~
+# 5.3.3.4.4 - Ensure pam_unix includes use_authtok
+cis_set_pam_unix_use_authtok: ~
+# 5.4.1.1 - Ensure password expiration is configured
+cis_set_pass_max_days: ~
+# 5.4.1.2 - Ensure minimum password days is configured
+cis_set_pass_min_days: ~
+# 5.4.1.3 - Ensure password expiration warning days is configured
+cis_set_pass_warn_age: ~
+# 5.4.1.4 - Ensure strong password hashing algorithm is configured
+cis_set_encrypt_method: ~
+# 5.4.1.5 - Ensure inactive password lock is configured
+cis_set_inactive_lock: ~
+# 5.4.1.6 - Ensure all users last password change date is in the past
+cis_check_password_change_dates: ~
+# 5.4.2.1 - Ensure root is the only UID 0 account
+cis_check_uid_0: ~
+# 5.4.2.2 - Ensure root is the only GID 0 account
+cis_check_root_gid_0: ~
+# 5.4.2.3 - Ensure group root is the only GID 0 group
+cis_check_group_gid_0: ~
+# 5.4.2.4 - Ensure root account access is controlled
+cis_check_root_access: ~
+# 5.4.2.5 - Ensure root path integrity
+cis_set_root_path: ~
+# 5.4.2.6 - Ensure root user umask is configured
+cis_set_root_umask: ~
+# 5.4.2.7 - Ensure system accounts do not have a valid login shell
+cis_set_system_account_shells: ~
+# 5.4.2.8 - Ensure accounts without a valid login shell are locked
+cis_lock_nologin_accounts: ~
+# 5.4.3.1 - Ensure nologin is not listed in /etc/shells
+cis_remove_nologin_from_shells: ~
+# 5.4.3.2 - Ensure default user shell timeout is configured
+cis_set_shell_timeout: ~
+# 5.4.3.3 - Ensure default user umask is configured
+cis_set_default_umask: ~
+# 6 Logging and auditing
+# 6.1.1.1.1 - Ensure journald service is active
+cis_enable_journald: ~
+# 6.1.1.1.2 - Ensure systemd-journal-remote service is not in use
+cis_disable_journal_remote: ~
+# 6.1.1.1.3 - Ensure journald is configured to send logs to rsyslog
+cis_set_journald_forward_to_syslog: ~
+# 6.1.1.1.4 - Ensure journald log file access is configured
+cis_check_journald_file_access: ~
+# 6.1.1.1.5 - Ensure journald log file rotation is configured
+cis_check_journald_rotation: ~
+# 6.1.1.1.6 - Ensure journald Storage is configured
+cis_set_journald_storage: ~
+# 6.1.1.1.7 - Ensure journald Compress is configured
+cis_set_journald_compress: ~
+# 6.1.2.1 - Ensure rsyslog is installed
+cis_install_rsyslog: ~
+# 6.1.2.2 - Ensure rsyslog service is enabled and active
+cis_enable_rsyslog: ~
+# 6.1.2.3 - Ensure rsyslog log file creation mode is configured
+cis_set_rsyslog_file_create_mode: ~
+# 6.1.2.4 - Ensure rsyslog logging is configured
+cis_check_rsyslog_logging: ~
+# 6.1.2.5 - Ensure rsyslog is configured to send logs to a remote log host
+cis_set_rsyslog_remote_host: ~
+# 6.1.2.6 - Ensure rsyslog is not configured to receive logs from a remote client
+cis_disable_rsyslog_receive: ~
+# 6.1.2.7 - Ensure logrotate is configured
+cis_check_logrotate: ~
+# 6.1.2.8 - Ensure rsyslog-gnutls is installed
+cis_install_rsyslog_gnutls: ~
+# 6.1.2.9 - Ensure rsyslog forwarding uses gtls
+cis_set_rsyslog_forward_gtls: ~
+# 6.1.2.10 - Ensure rsyslog CA certificates are configured
+cis_set_rsyslog_ca_file: ~
+# 6.1.3.1 - Ensure access to all logfiles has been configured
+cis_set_logfile_access: ~
+# 6.2.1.1 - Ensure auditd packages are installed
+cis_install_auditd: ~
+# 6.2.1.2 - Ensure auditd service is enabled and active
+cis_enable_auditd: ~
+# 6.2.1.3 - Ensure auditing for processes that start prior to auditd is enabled
+cis_enable_audit_at_boot: ~
+# 6.2.1.4 - Ensure audit_backlog_limit is configured
+cis_set_audit_backlog_limit: ~
+# 6.2.2.1 - Ensure audit log storage size is configured
+cis_set_auditd_max_log_file: ~
+# 6.2.2.2 - Ensure audit logs are not automatically deleted
+cis_set_auditd_keep_logs: ~
+# 6.2.2.3 - Ensure system is disabled when audit logs are full
+cis_set_auditd_disk_full_action: ~
+# 6.2.2.4 - Ensure system warns when audit logs are low on space
+cis_set_auditd_space_left_action: ~
+# 6.2.3.1 - Ensure changes to system administration scope (sudoers) is collected
+cis_audit_sudoers: ~
+# 6.2.3.2 - Ensure actions as another user are always logged
+cis_audit_user_emulation: ~
+# 6.2.3.3 - Ensure events that modify the sudo log file are collected
+cis_audit_sudo_log: ~
+# 6.2.3.4 - Ensure events that modify date and time information are collected
+cis_audit_time_change: ~
+# 6.2.3.5 - Ensure events that modify sethostname and setdomainname are collected
+cis_audit_hostname: ~
+# 6.2.3.6 - Ensure events that modify /etc/issue and /etc/issue.net are collected
+cis_audit_issue: ~
+# 6.2.3.7 - Ensure events that modify /etc/hosts and /etc/hostname are collected
+cis_audit_hosts: ~
+# 6.2.3.8 - Ensure events that modify /etc/network and /etc/networks are collected
+cis_audit_network: ~
+# 6.2.3.9 - Ensure events that modify /etc/netplan are collected
+cis_audit_netplan: ~
+# 6.2.3.10 - Ensure use of privileged commands are collected
+cis_audit_privileged: ~
+# 6.2.3.11 - Ensure events that modify /etc/group information are collected
+cis_audit_group: ~
+# 6.2.3.12 - Ensure events that modify /etc/passwd information are collected
+cis_audit_passwd: ~
+# 6.2.3.13 - Ensure events that modify /etc/shadow and /etc/gshadow are collected
+cis_audit_shadow: ~
+# 6.2.3.14 - Ensure events that modify /etc/security/opasswd are collected
+cis_audit_opasswd: ~
+# 6.2.3.15 - Ensure events that modify /etc/nsswitch.conf file are collected
+cis_audit_nsswitch: ~
+# 6.2.3.16 - Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected
+cis_audit_pam: ~
+# 6.2.3.17 - Ensure unsuccessful file access attempts are collected
+cis_audit_access: ~
+# 6.2.3.18 - Ensure discretionary access control permission modification events are collected
+cis_audit_perm_mod: ~
+# 6.2.3.19 - Ensure successful file system mounts are collected
+cis_audit_mounts: ~
+# 6.2.3.20 - Ensure session initiation information is collected
+cis_audit_session: ~
+# 6.2.3.21 - Ensure login and logout events are collected
+cis_audit_logins: ~
+# 6.2.3.22 - Ensure file deletion events by users are collected
+cis_audit_delete: ~
+# 6.2.3.23 - Ensure events that modify the system's Mandatory Access Controls are collected
+cis_audit_mac_policy: ~
+# 6.2.3.24 - Ensure successful and unsuccessful attempts to use the chcon command are collected
+cis_audit_chcon: ~
+# 6.2.3.25 - Ensure successful and unsuccessful attempts to use the setfacl command are collected
+cis_audit_setfacl: ~
+# 6.2.3.26 - Ensure successful and unsuccessful attempts to use the chacl command are collected
+cis_audit_chacl: ~
+# 6.2.3.27 - Ensure successful and unsuccessful attempts to use the usermod command are collected
+cis_audit_usermod: ~
+# 6.2.3.28 - Ensure kernel module loading unloading and modification is collected
+cis_audit_kernel_modules: ~
+# 6.2.3.29 - Ensure the audit configuration is immutable
+cis_set_audit_immutable: ~
+# 6.2.3.30 - Ensure the running and on disk configuration is the same
+cis_check_audit_rules_loaded: ~
+# 6.2.4.1 - Ensure the audit log file directory mode is configured
+cis_set_audit_log_dir_mode: ~
+# 6.2.4.2 - Ensure audit log files mode is configured
+cis_set_audit_log_mode: ~
+# 6.2.4.3 - Ensure audit log files owner is configured
+cis_set_audit_log_owner: ~
+# 6.2.4.4 - Ensure audit log files group owner is configured
+cis_set_audit_log_group: ~
+# 6.2.4.5 - Ensure audit configuration files mode is configured
+cis_set_audit_conf_mode: ~
+# 6.2.4.6 - Ensure audit configuration files owner is configured
+cis_set_audit_conf_owner: ~
+# 6.2.4.7 - Ensure audit configuration files group owner is configured
+cis_set_audit_conf_group: ~
+# 6.2.4.8 - Ensure audit tools mode is configured
+cis_set_audit_tools_mode: ~
+# 6.2.4.9 - Ensure audit tools owner is configured
+cis_set_audit_tools_owner: ~
+# 6.2.4.10 - Ensure audit tools group owner is configured
+cis_set_audit_tools_group: ~
+# 6.3.1 - Ensure AIDE is installed
+cis_install_aide: ~
+# 6.3.2 - Ensure filesystem integrity is regularly checked
+cis_enable_aide_check: ~
+# 6.3.3 - Ensure cryptographic mechanisms are used to protect the integrity of audit tools
+cis_set_aide_audit_tools: ~
+# 7 System maintenance
+# 7.1.1 - Ensure access to /etc/passwd is configured
+cis_set_passwd_permissions: ~
+# 7.1.2 - Ensure access to /etc/passwd- is configured
+cis_set_passwd_backup_permissions: ~
+# 7.1.3 - Ensure access to /etc/group is configured
+cis_set_group_permissions: ~
+# 7.1.4 - Ensure access to /etc/group- is configured
+cis_set_group_backup_permissions: ~
+# 7.1.5 - Ensure access to /etc/shadow is configured
+cis_set_shadow_permissions: ~
+# 7.1.6 - Ensure access to /etc/shadow- is configured
+cis_set_shadow_backup_permissions: ~
+# 7.1.7 - Ensure access to /etc/gshadow is configured
+cis_set_gshadow_permissions: ~
+# 7.1.8 - Ensure access to /etc/gshadow- is configured
+cis_set_gshadow_backup_permissions: ~
+# 7.1.9 - Ensure access to /etc/shells is configured
+cis_set_shells_permissions: ~
+# 7.1.10 - Ensure access to /etc/security/opasswd is configured
+cis_set_opasswd_permissions: ~
+# 7.1.11 - Ensure world writable files and directories are secured
+cis_secure_world_writable: ~
+# 7.1.12 - Ensure no files or directories without an owner and a group exist
+cis_check_unowned_files: ~
+# 7.1.13 - Ensure SUID and SGID files are reviewed
+cis_check_suid_sgid_files: ~
+# 7.2.1 - Ensure accounts in /etc/passwd use shadowed passwords
+cis_check_shadowed_passwords: ~
+# 7.2.2 - Ensure /etc/shadow password fields are not empty
+cis_check_empty_passwords: ~
+# 7.2.3 - Ensure all groups in /etc/passwd exist in /etc/group
+cis_check_passwd_groups: ~
+# 7.2.4 - Ensure shadow group is empty
+cis_check_shadow_group: ~
+# 7.2.5 - Ensure no duplicate UIDs exist
+cis_check_duplicate_uids: ~
+# 7.2.6 - Ensure no duplicate GIDs exist
+cis_check_duplicate_gids: ~
+# 7.2.7 - Ensure no duplicate user names exist
+cis_check_duplicate_user_names: ~
+# 7.2.8 - Ensure no duplicate group names exist
+cis_check_duplicate_group_names: ~
+# 7.2.9 - Ensure local interactive user home directories are configured
+cis_set_home_directories: ~
+# 7.2.10 - Ensure local interactive user dot files access is configured
+cis_set_dot_files: ~
