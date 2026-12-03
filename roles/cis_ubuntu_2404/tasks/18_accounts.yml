@@ -254,16 +254,18 @@
       {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and __cis_acct.risk -%}
       {%- set forced = __cis_acct.risk | reject('in', __cis_acct.skip) | list -%}
       {%- set kept = __cis_acct.risk | select('in', __cis_acct.skip) | list -%}
+      {%- set ns.parts = [] -%}
       {%- if forced -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
-            'status': 'failed' if aging else 'changed',
-            'detail': ('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
-                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')}] -%}
+      {%- set ns.parts = ns.parts + [('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
+                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')] -%}
       {%- endif -%}
       {%- if kept -%}
+      {%- set ns.parts = ns.parts + ['left unchanged, a forced password change would break non-interactive login: ' ~ kept | join(', ')] -%}
+      {%- endif -%}
+      {%- if ns.parts -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
-            'status': 'failed',
-            'detail': 'left unchanged, a forced password change would break non-interactive login: ' ~ kept | join(', ')}] -%}
+            'status': 'failed' if (aging or kept) else 'changed',
+            'detail': ns.parts | join('; ')}] -%}
       {%- endif -%}
       {%- endif -%}
       {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}

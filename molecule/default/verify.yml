@@ -609,7 +609,7 @@
               umask 077
               getent shadow molecule root > /root/cis-aging-shadow.bak
               if ! getent passwd cistage >/dev/null; then
-                useradd -M -s /bin/bash cistage
+                useradd -m -s /bin/bash cistage
               fi
               # A prehashed password, so pam_pwquality is not applied.
               hash="$(openssl passwd -6 -salt cishardening 'Aa1!Bb2@Cc3#')"
@@ -687,7 +687,7 @@
                 rm -f /root/cis-aging-shadow.bak
               fi
               if getent passwd cistage >/dev/null; then
-                userdel cistage
+                userdel -r cistage
               fi
             executable: /bin/bash
           changed_when: true
