@@ -32,6 +32,24 @@
 - name: Gather service facts
   ansible.builtin.service_facts:
 
+# The account Ansible logs in as, before become. SUDO_USER covers a local run
+# under sudo. Rules that could lock this account out check it.
+- name: Find the account Ansible connects as
+  ansible.builtin.shell:
+    cmd: |
+      u="${SUDO_USER:-$(id -un)}"
+      echo "$u"
+      id -Gn "$u" 2>/dev/null || true
+  become: false
+  register: __cis_connect
+  changed_when: false
+  check_mode: false
+
+- name: Set the connecting account
+  ansible.builtin.set_fact:
+    __cis_connect_user: "{{ __cis_connect.stdout_lines[0] }}"
+    __cis_connect_groups: "{{ (__cis_connect.stdout_lines[1] | default('')).split() }}"
+
 - name: Set run mode and profile
   ansible.builtin.set_fact:
     __cis_audit: "{{ cis_audit_only | bool or ansible_check_mode }}"

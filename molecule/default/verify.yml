@@ -513,3 +513,30 @@
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
         fail_msg: "Unexpected audit report: {{ audit_report.summary }} {{ audit_report.rules | selectattr('status', 'equalto', 'failed') | list }}"
         success_msg: "Audit report: {{ audit_report.summary }}"
+
+    # The account Ansible connects as is molecule, in group sudo. AllowUsers
+    # without it must be left out and reported, AllowGroups with sudo is fine.
+    - name: Audit with an AllowUsers list that does not include the connecting user
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_audit_only: true
+        cis_configure_sshd_access: true
+        cis_sshd_allow_users: [nobody]
+        cis_sshd_allow_groups: [sudo]
+        cis_report_dir: "{{ report_root }}/verify-audit-lockout"
+
+    - name: Read the lockout audit report
+      ansible.builtin.set_fact:
+        lockout_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit-lockout/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the lockout guard reported AllowUsers and not AllowGroups
+      vars:
+        access_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first }}"
+      ansible.builtin.assert:
+        that:
+          - access_row.status == 'failed'
+          - access_row.detail is search('did not set AllowUsers')
+          - access_row.detail is search('molecule')
+          - access_row.detail is not search('AllowGroups')
+        fail_msg: "Unexpected row: {{ access_row }}"

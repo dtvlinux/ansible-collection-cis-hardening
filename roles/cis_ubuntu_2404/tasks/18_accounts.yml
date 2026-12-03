@@ -102,11 +102,13 @@
   changed_when: true
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# Never take the shell away from the account Ansible connects as. It is
+# reported as failed below.
 - name: Set nologin on system accounts (5.4.2.7)
   ansible.builtin.user:
     name: "{{ item }}"
     shell: /usr/sbin/nologin
-  loop: "{{ __cis_acct.shell }}"
+  loop: "{{ __cis_acct.shell | reject('equalto', __cis_connect_user) | list }}"
   when: __cis_rule_state['cis_set_system_account_shells'].enabled
   register: __cis_sys_shells
   check_mode: "{{ __cis_audit }}"
@@ -240,6 +242,10 @@
                           ('cis_lock_nologin_accounts', __cis_acct.lock)] if __cis_rule_state[t].enabled and not todo -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to change'}] -%}
       {%- endfor -%}
+      {%- if __cis_rule_state['cis_set_system_account_shells'].enabled and __cis_connect_user in __cis_acct.shell -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_system_account_shells', 'status': 'failed',
+            'detail': 'kept the shell of ' ~ __cis_connect_user ~ ', the account Ansible connects as; change it by hand or connect as another account'}] -%}
+      {%- endif -%}
       {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pass_min_days', 'status': 'manual',
             'detail': 'PASS_MIN_DAYS ' ~ cis_pass_min_days ~ ', check it matches site policy'}] -%}
