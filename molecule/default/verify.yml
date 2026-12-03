@@ -362,6 +362,14 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_default_umask') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shadow_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_secure_world_writable') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_suid_sgid_files') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_empty_passwords') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_duplicate_uids') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_home_directories') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_dot_files') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_journald') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_journald_storage') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).status == 'manual'
@@ -433,6 +441,26 @@
           - s6v.aidetools | int == 6
           - s6v.aidetimer == 'enabled'
         fail_msg: "{{ s6.stdout_lines }}"
+
+    - name: Read system file settings (7.1, 7.2)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          stat -c '%n %a %U %G' /etc/passwd /etc/shadow /etc/gshadow /etc/shells
+          awk -F: '$1 == "shadow" {print "shadow members:" $4}' /etc/group
+        executable: /bin/bash
+      register: s7
+      changed_when: false
+
+    - name: Assert system file settings (7.1, 7.2)
+      ansible.builtin.assert:
+        that:
+          - "'/etc/passwd 644 root root' in s7.stdout_lines"
+          - "'/etc/shadow 640 root shadow' in s7.stdout_lines"
+          - "'/etc/gshadow 640 root shadow' in s7.stdout_lines"
+          - "'/etc/shells 644 root root' in s7.stdout_lines"
+          - "'shadow members:' in s7.stdout_lines"
+        fail_msg: "{{ s7.stdout_lines }}"
 
     - name: Check for /snap/bin
       ansible.builtin.stat:

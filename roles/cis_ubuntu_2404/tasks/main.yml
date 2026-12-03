@@ -95,6 +95,14 @@
       ansible.builtin.import_tasks: 21_aide.yml
       tags: cis_ubuntu_2404_aide
 
+    - name: System files (7.1)
+      ansible.builtin.import_tasks: 22_system_files.yml
+      tags: cis_ubuntu_2404_system_files
+
+    - name: Users and groups (7.2)
+      ansible.builtin.import_tasks: 23_users_groups.yml
+      tags: cis_ubuntu_2404_users_groups
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

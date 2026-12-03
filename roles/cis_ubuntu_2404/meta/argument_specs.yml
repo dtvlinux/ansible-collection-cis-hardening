@@ -1921,3 +1921,118 @@ argument_specs:
         description:
           - "6.3.3 Ensure cryptographic mechanisms are used to protect the integrity of audit tools."
           - Unset follows cis_level and cis_profile.
+      cis_set_passwd_permissions:
+        type: bool
+        description:
+          - "7.1.1 Ensure access to /etc/passwd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_passwd_backup_permissions:
+        type: bool
+        description:
+          - "7.1.2 Ensure access to /etc/passwd- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_group_permissions:
+        type: bool
+        description:
+          - "7.1.3 Ensure access to /etc/group is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_group_backup_permissions:
+        type: bool
+        description:
+          - "7.1.4 Ensure access to /etc/group- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shadow_permissions:
+        type: bool
+        description:
+          - "7.1.5 Ensure access to /etc/shadow is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.6 Ensure access to /etc/shadow- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_gshadow_permissions:
+        type: bool
+        description:
+          - "7.1.7 Ensure access to /etc/gshadow is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_gshadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.8 Ensure access to /etc/gshadow- is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_shells_permissions:
+        type: bool
+        description:
+          - "7.1.9 Ensure access to /etc/shells is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_opasswd_permissions:
+        type: bool
+        description:
+          - "7.1.10 Ensure access to /etc/security/opasswd is configured."
+          - Unset follows cis_level and cis_profile.
+      cis_secure_world_writable:
+        type: bool
+        description:
+          - "7.1.11 Ensure world writable files and directories are secured."
+          - Unset follows cis_level and cis_profile.
+      cis_check_unowned_files:
+        type: bool
+        description:
+          - "7.1.12 Ensure no files or directories without an owner and a group exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_suid_sgid_files:
+        type: bool
+        description:
+          - "7.1.13 Ensure SUID and SGID files are reviewed."
+          - Unset follows cis_level and cis_profile.
+      cis_check_shadowed_passwords:
+        type: bool
+        description:
+          - "7.2.1 Ensure accounts in /etc/passwd use shadowed passwords."
+          - Unset follows cis_level and cis_profile.
+      cis_check_empty_passwords:
+        type: bool
+        description:
+          - "7.2.2 Ensure /etc/shadow password fields are not empty."
+          - Unset follows cis_level and cis_profile.
+      cis_check_passwd_groups:
+        type: bool
+        description:
+          - "7.2.3 Ensure all groups in /etc/passwd exist in /etc/group."
+          - Unset follows cis_level and cis_profile.
+      cis_check_shadow_group:
+        type: bool
+        description:
+          - "7.2.4 Ensure shadow group is empty."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_uids:
+        type: bool
+        description:
+          - "7.2.5 Ensure no duplicate UIDs exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_gids:
+        type: bool
+        description:
+          - "7.2.6 Ensure no duplicate GIDs exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_user_names:
+        type: bool
+        description:
+          - "7.2.7 Ensure no duplicate user names exist."
+          - Unset follows cis_level and cis_profile.
+      cis_check_duplicate_group_names:
+        type: bool
+        description:
+          - "7.2.8 Ensure no duplicate group names exist."
+          - Unset follows cis_level and cis_profile.
+      cis_set_home_directories:
+        type: bool
+        description:
+          - "7.2.9 Ensure local interactive user home directories are configured."
+          - Unset follows cis_level and cis_profile.
+      cis_set_dot_files:
+        type: bool
+        description:
+          - "7.2.10 Ensure local interactive user dot files access is configured."
+          - Unset follows cis_level and cis_profile.

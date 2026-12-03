@@ -436,6 +436,29 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_install_aide` | 6.3.1 | Ensure AIDE is installed | 1 | 1 |
 | `cis_enable_aide_check` | 6.3.2 | Ensure filesystem integrity is regularly checked | 1 | 1 |
 | `cis_set_aide_audit_tools` | 6.3.3 | Ensure cryptographic mechanisms are used to protect the integrity of audit tools | 2 | 2 |
+| `cis_set_passwd_permissions` | 7.1.1 | Ensure access to /etc/passwd is configured | 1 | 1 |
+| `cis_set_passwd_backup_permissions` | 7.1.2 | Ensure access to /etc/passwd- is configured | 1 | 1 |
+| `cis_set_group_permissions` | 7.1.3 | Ensure access to /etc/group is configured | 1 | 1 |
+| `cis_set_group_backup_permissions` | 7.1.4 | Ensure access to /etc/group- is configured | 1 | 1 |
+| `cis_set_shadow_permissions` | 7.1.5 | Ensure access to /etc/shadow is configured | 1 | 1 |
+| `cis_set_shadow_backup_permissions` | 7.1.6 | Ensure access to /etc/shadow- is configured | 1 | 1 |
+| `cis_set_gshadow_permissions` | 7.1.7 | Ensure access to /etc/gshadow is configured | 1 | 1 |
+| `cis_set_gshadow_backup_permissions` | 7.1.8 | Ensure access to /etc/gshadow- is configured | 1 | 1 |
+| `cis_set_shells_permissions` | 7.1.9 | Ensure access to /etc/shells is configured | 1 | 1 |
+| `cis_set_opasswd_permissions` | 7.1.10 | Ensure access to /etc/security/opasswd is configured | 1 | 1 |
+| `cis_secure_world_writable` | 7.1.11 | Ensure world writable files and directories are secured | 1 | 1 |
+| `cis_check_unowned_files` | 7.1.12 | Ensure no files or directories without an owner and a group exist | 1 | 1 |
+| `cis_check_suid_sgid_files` | 7.1.13 | Ensure SUID and SGID files are reviewed | 1 | 1 |
+| `cis_check_shadowed_passwords` | 7.2.1 | Ensure accounts in /etc/passwd use shadowed passwords | 1 | 1 |
+| `cis_check_empty_passwords` | 7.2.2 | Ensure /etc/shadow password fields are not empty | 1 | 1 |
+| `cis_check_passwd_groups` | 7.2.3 | Ensure all groups in /etc/passwd exist in /etc/group | 1 | 1 |
+| `cis_check_shadow_group` | 7.2.4 | Ensure shadow group is empty | 1 | 1 |
+| `cis_check_duplicate_uids` | 7.2.5 | Ensure no duplicate UIDs exist | 1 | 1 |
+| `cis_check_duplicate_gids` | 7.2.6 | Ensure no duplicate GIDs exist | 1 | 1 |
+| `cis_check_duplicate_user_names` | 7.2.7 | Ensure no duplicate user names exist | 1 | 1 |
+| `cis_check_duplicate_group_names` | 7.2.8 | Ensure no duplicate group names exist | 1 | 1 |
+| `cis_set_home_directories` | 7.2.9 | Ensure local interactive user home directories are configured | 1 | 1 |
+| `cis_set_dot_files` | 7.2.10 | Ensure local interactive user dot files access is configured | 1 | 1 |
 
 ## Report
 
@@ -476,6 +499,10 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_audit_privileged` (6.2.3.10) writes a rule for every setuid and setgid program found on local file systems not mounted nosuid or noexec. Run the role again after installing software that adds one.
 - `cis_check_audit_rules_loaded` (6.2.3.30) is manual. The report shows the `augenrules --check` result.
 - `cis_install_aide` (6.3.1) builds the AIDE database with `aideinit` when there is none. This reads the whole file system and can take several minutes. Set `cis_aide_init: false` to build it yourself.
+- `cis_secure_world_writable` (7.1.11) removes write for others from world writable files and adds the sticky bit to world writable directories on local file systems. An application that relies on a shared writable file stops working until it is set up another way.
+- `cis_check_unowned_files` (7.1.12) only lists files without an owner or group, and `cis_check_suid_sgid_files` (7.1.13) lists setuid and setgid files as manual. Both walk every local file system, so they take a while on big disks.
+- `cis_check_empty_passwords` (7.2.2) locks accounts with an empty password, and `cis_check_shadow_group` (7.2.4) removes all members from the shadow group. The other 7.2 checks only report.
+- `cis_set_home_directories` (7.2.9) and `cis_set_dot_files` (7.2.10) fix the owner, group and mode of the home directories and dot files of users who can log in. .forward and .rhost files are listed to remove by hand.
 - The ufw rules (4.1) can lock you out. The SSH ports from `sshd -T` are allowed before ufw is enabled (`cis_ufw_allow_ssh`), but anything else the host serves needs a rule in `cis_ufw_allow_in` first. `cis_set_ufw_default_outgoing` (level 2) blocks all outgoing traffic except `cis_ufw_allow_out`, so check that list covers DNS, DHCP, NTP, package mirrors and anything else the host talks to. Test on a host with console access first.
 - Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.

@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - cis_ubuntu_2404 - new v2.0.0 system file rules (7.1.1 - 7.1.13), including world writable files, files without an owner and a setuid and setgid list.
+  - cis_ubuntu_2404 - new v2.0.0 local user and group rules (7.2.1 - 7.2.10), including home directories and dot files of users who can log in.
