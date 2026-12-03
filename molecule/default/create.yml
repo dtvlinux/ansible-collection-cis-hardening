@@ -16,6 +16,8 @@
           - "{{ item.port | default(2230) | string }}"
           - --memory
           - "{{ item.memory | default(2048) | string }}"
+          - --cpus
+          - "{{ item.cpus | default(2) | string }}"
           - --timeout
           - "360"
       loop: "{{ molecule_yml.platforms }}"

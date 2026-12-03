@@ -2,7 +2,7 @@
 # Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
 #
 # Usage:
-#   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048]
+#   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
@@ -30,6 +30,7 @@ IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/24.04/release"
 IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
 DEFAULT_PORT=2230
 DEFAULT_MEMORY=2048
+DEFAULT_CPUS=2
 DEFAULT_TIMEOUT=300
 # kvm or tcg.
 ACCEL="${MOLECULE_QEMU_ACCEL:-kvm}"
@@ -44,7 +45,7 @@ usage() {
 Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
 
 Usage:
-  run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048]
+  run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 USAGE
@@ -83,6 +84,7 @@ parse_args() {
   NAME=""
   PORT="$DEFAULT_PORT"
   MEMORY="$DEFAULT_MEMORY"
+  CPUS="$DEFAULT_CPUS"
   TIMEOUT="$DEFAULT_TIMEOUT"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -95,6 +97,7 @@ parse_args() {
         ;;
       --port) PORT="${2:-}"; shift 2 ;;
       --memory) MEMORY="${2:-}"; shift 2 ;;
+      --cpus) CPUS="${2:-}"; shift 2 ;;
       --timeout) TIMEOUT="${2:-}"; shift 2 ;;
       -h|--help) usage ;;
       *) die "unknown argument: $1" ;;
@@ -121,6 +124,9 @@ parse_args() {
   fi
   if ! [[ "$MEMORY" =~ ^[0-9]+$ ]] || [ "$MEMORY" -lt 1024 ]; then
     die "--memory must be an integer MiB value (got: $MEMORY)"
+  fi
+  if ! [[ "$CPUS" =~ ^[0-9]+$ ]] || [ "$CPUS" -lt 1 ]; then
+    die "--cpus must be an integer >= 1 (got: $CPUS)"
   fi
 }
 
@@ -332,11 +338,11 @@ cmd_start() {
     *) die "MOLECULE_QEMU_ACCEL must be kvm or tcg, not ${ACCEL}" ;;
   esac
 
-  log "starting QEMU (${ACCEL}, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
+  log "starting QEMU (${ACCEL}, ${CPUS} CPUs, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
   # BIOS boot.
   setsid nohup "${SUDO[@]}" qemu-system-x86_64 \
     -name "${QEMU_NAME_PREFIX}-${NAME}" \
-    "${accel_args[@]}" -smp 2 -m "$MEMORY" \
+    "${accel_args[@]}" -smp "$CPUS" -m "$MEMORY" \
     -drive "file=${overlay},if=virtio,format=qcow2" \
     -drive "file=${rdir}/seed.iso,if=virtio,format=raw,readonly=on" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:${PORT}-:22" \

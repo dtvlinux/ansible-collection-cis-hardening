@@ -9,10 +9,12 @@ driver:
 platforms:
   - name: ubuntu-2404
     # Set MOLECULE_VM_NAME and MOLECULE_SSH_PORT to run a second test at
-    # the same time without a clash.
+    # the same time without a clash. MOLECULE_VM_CPUS and MOLECULE_VM_MEM
+    # raise the VM size; the defaults stay modest.
     vm_name: ${MOLECULE_VM_NAME:-ubuntu-2404}
     port: ${MOLECULE_SSH_PORT:-2230}
-    memory: 2048
+    cpus: ${MOLECULE_VM_CPUS:-2}
+    memory: ${MOLECULE_VM_MEM:-2048}
 provisioner:
   name: ansible
   log: true
