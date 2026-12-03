@@ -1541,7 +1541,7 @@ argument_specs:
         description:
           - "5.4.2.4 Ensure root account access is controlled."
           - Unset follows cis_level and cis_profile.
-      cis_check_root_path:
+      cis_set_root_path:
         type: bool
         description:
           - "5.4.2.5 Ensure root path integrity."

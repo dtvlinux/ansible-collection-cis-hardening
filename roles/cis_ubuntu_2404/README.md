@@ -109,7 +109,7 @@ These come from the ``cis_common`` role defaults.
 
 Every rule has a toggle. Leave it unset to follow `cis_level` and `cis_profile`, or set it to `true` or `false`. The Server and Workstation columns show the CIS level, `-` means the rule is not part of that profile.
 
-Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed. The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is also unconfirmed, see below.
+Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is listed in the benchmark appendix but has no body page, so its level is unconfirmed.
 
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
@@ -162,13 +162,13 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_set_var_log_audit_noexec` | 1.1.2.7.4 | Ensure noexec option set on /var/log/audit partition | 1 | 1 |
 | `cis_check_apt_signed_by` | 1.2.1.1 | Ensure the source.list and .source files use the Signed-By option | 1 | 1 |
 | `cis_disable_apt_weak_dependencies` | 1.2.1.2 | Ensure weak dependencies are configured | 2 | 2 |
-| `cis_set_apt_key_permissions` | 1.2.1.3 | Ensure access to gpg key files are configured | 2 | - |
-| `cis_set_apt_trusted_gpg_dir_permissions` | 1.2.1.4 | Ensure access to /etc/apt/trusted.gpg.d directory is configured | 2 | - |
-| `cis_set_apt_auth_conf_dir_permissions` | 1.2.1.5 | Ensure access to /etc/apt/auth.conf.d directory is configured | 2 | - |
+| `cis_set_apt_key_permissions` | 1.2.1.3 | Ensure access to gpg key files are configured | 1 | - |
+| `cis_set_apt_trusted_gpg_dir_permissions` | 1.2.1.4 | Ensure access to /etc/apt/trusted.gpg.d directory is configured | 1 | - |
+| `cis_set_apt_auth_conf_dir_permissions` | 1.2.1.5 | Ensure access to /etc/apt/auth.conf.d directory is configured | 1 | - |
 | `cis_set_apt_auth_conf_permissions` | 1.2.1.6 | Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured | 1 | 1 |
-| `cis_set_keyrings_dir_permissions` | 1.2.1.7 | Ensure access to /usr/share/keyrings directory is configured | 2 | - |
-| `cis_set_apt_sources_dir_permissions` | 1.2.1.8 | Ensure access to /etc/apt/sources.list.d directory is configured | 2 | - |
-| `cis_set_apt_sources_permissions` | 1.2.1.9 | Ensure access to files in /etc/apt/sources.list.d are configured | 2 | - |
+| `cis_set_keyrings_dir_permissions` | 1.2.1.7 | Ensure access to /usr/share/keyrings directory is configured | 1 | - |
+| `cis_set_apt_sources_dir_permissions` | 1.2.1.8 | Ensure access to /etc/apt/sources.list.d directory is configured | 1 | - |
+| `cis_set_apt_sources_permissions` | 1.2.1.9 | Ensure access to files in /etc/apt/sources.list.d are configured | 1 | - |
 | `cis_check_package_updates` | 1.2.2.1 | Ensure updates, patches, and additional security software are installed | 1 | 1 |
 | `cis_install_apparmor` | 1.3.1.1 | Ensure apparmor packages are installed | 1 | 1 |
 | `cis_enable_apparmor_bootloader` | 1.3.1.2 | Ensure AppArmor is enabled | 1 | 1 |
@@ -360,7 +360,7 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_check_root_gid_0` | 5.4.2.2 | Ensure root is the only GID 0 account | 1 | 1 |
 | `cis_check_group_gid_0` | 5.4.2.3 | Ensure group root is the only GID 0 group | 1 | 1 |
 | `cis_check_root_access` | 5.4.2.4 | Ensure root account access is controlled | 1 | 1 |
-| `cis_check_root_path` | 5.4.2.5 | Ensure root path integrity | 1 | 1 |
+| `cis_set_root_path` | 5.4.2.5 | Ensure root path integrity | 1 | 1 |
 | `cis_set_root_umask` | 5.4.2.6 | Ensure root user umask is configured | 1 | 1 |
 | `cis_set_system_account_shells` | 5.4.2.7 | Ensure system accounts do not have a valid login shell | 1 | 1 |
 | `cis_lock_nologin_accounts` | 5.4.2.8 | Ensure accounts without a valid login shell are locked | 1 | 1 |
@@ -491,6 +491,7 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - The PAM rules (5.3) add pam-auth-update profiles for faillock and pwhistory in /usr/share/pam-configs, remove nullok and remember from the unix profile, and run `pam-auth-update`. If /etc/pam.d/common-* were edited by hand, pam-auth-update leaves them and the rules are reported as failed. faillock locks an account for 15 minutes after 5 failed passwords, root included when `cis_set_faillock_root` (level 2) is on. Keep a console or SSH key login open while testing.
 - Password aging (5.4.1) is set in /etc/login.defs for new users. Existing users are only changed when `cis_password_aging_existing_users` is true, because a user whose password is older than `cis_pass_max_days` plus `cis_inactive_days` is locked at once. Otherwise the report lists the users to fix.
 - `cis_set_system_account_shells` (5.4.2.7) sets nologin on system accounts and `cis_lock_nologin_accounts` (5.4.2.8) locks the password of accounts without a login shell. Check service accounts that need a shell first.
+- `cis_set_root_path` (5.4.2.5) removes missing directories, empty entries and "." from PATH in /etc/environment and ENV_SUPATH and ENV_PATH in /etc/login.defs, and adds /etc/profile.d/zz-cis_hardening-root-path.sh to drop them at root login when a package script adds one, for example /snap/bin before any snap is installed. The PATH directories are made root owned and not group or other writable. A PATH line in /root/.profile or /root/.bashrc is not changed, it is reported.
 - `cis_set_shell_timeout` (5.4.3.2) makes TMOUT read-only, so users cannot turn the idle logout off.
 - Logging (6.1) uses rsyslog, with journald forwarding to it. For journald only, turn off `cis_set_journald_forward_to_syslog` and the 6.1.2 rsyslog rules. `cis_set_journald_storage` keeps the journal on disk, so check /var/log has room.
 - `cis_set_logfile_access` (6.1.3.1) removes extra permissions from files in /var/log and changes the owner or group to root where it is not one the benchmark allows. A service that writes its own log as another user may need its logging set up again.
@@ -508,7 +509,6 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.
 - `cis_disable_wireless` (3.1.2) blocks the driver modules of wireless interfaces found on the host. A loaded driver is unloaded only when nothing uses it, otherwise it is blocked from the next boot. `cis_disable_bluetooth` (3.1.3) stops and masks bluetooth.service.
 - IPv6 rules (3.3.2) pass with a note when IPv6 is disabled in the kernel. `cis_check_ipv6_status` (3.1.1) is always manual.
-- The server level of 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 is unconfirmed. The v2.0.0 PDF lists both Level 1 and Level 2 Server for them and no workstation level. The role uses server 2 and no workstation level until this is confirmed.
 - `cis_disable_xwayland` (1.7.7, level 2) turns off Wayland in GDM with `WaylandEnable=false` in /etc/gdm3/custom.conf, the Ubuntu path (the benchmark text says /etc/gdm/custom.conf). Desktops then use Xorg.
 - The 1.5.10 server and workstation levels are unconfirmed. The v2.0.0 PDF lists the rule in the appendix but has no body page. 1/1 follows 1.5.11 and 1.5.12.
 

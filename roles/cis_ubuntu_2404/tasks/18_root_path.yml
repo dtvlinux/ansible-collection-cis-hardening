@@ -1,0 +1,189 @@
+---
+# 5.4.2.5: root's PATH may only hold existing directories that root owns
+# and only root can write. No empty entries, no "." and no trailing colon.
+# Ubuntu sets it in /etc/environment (pam_env), ENV_SUPATH and ENV_PATH in
+# /etc/login.defs (su), and profile.d scripts such as snapd's, which adds
+# /snap/bin even when it does not exist yet.
+- name: Read the root PATH settings (5.4.2.5)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      env_path=$(sed -nE 's/^\s*PATH\s*=\s*"?([^"]*)"?\s*$/\1/p' /etc/environment 2>/dev/null | tail -1)
+      su_path=$(awk '$1 == "ENV_SUPATH" {sub(/^PATH=/, "", $2); print $2}' /etc/login.defs | tail -1)
+      user_path=$(awk '$1 == "ENV_PATH" {sub(/^PATH=/, "", $2); print $2}' /etc/login.defs | tail -1)
+      start=${env_path:-${su_path:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}}
+      login_path=$(env -i HOME=/root TERM=dumb PATH="$start" bash -lc 'printf %s "$PATH"' 2>/dev/null)
+      echo "ENV=$env_path"
+      echo "SUPATH=$su_path"
+      echo "USERPATH=$user_path"
+      echo "LOGIN=$login_path"
+      IFS=: read -ra dirs <<< "$env_path:$su_path:$user_path:$login_path"
+      for d in "${dirs[@]}"; do
+        [ -n "$d" ] && [ "$d" != . ] && [ -d "$d" ] && echo "DIR=$d"
+      done | sort -u
+      grep -HnE '^[^#]*\bPATH=' /root/.profile /root/.bashrc /root/.bash_profile 2>/dev/null | sed 's/^/DOT=/'
+      true
+    executable: /bin/bash
+  register: __cis_rp_read
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_set_root_path'].enabled
+
+- name: Work out the clean root PATH values (5.4.2.5)
+  ansible.builtin.set_fact:
+    __cis_rp: >-
+      {%- set out = __cis_rp_read.stdout_lines -%}
+      {%- set dirs = out | select('match', '^DIR=') | map('regex_replace', '^DIR=', '') | list -%}
+      {%- set ns = namespace(val={}, clean={}) -%}
+      {%- for l in out if l is match('^(ENV|SUPATH|USERPATH|LOGIN)=') -%}
+      {%- set k, v = l.split('=', 1) -%}
+      {%- set ns.val = ns.val | combine({k: v}) -%}
+      {%- set ns.clean = ns.clean | combine({k: v.split(':') | select('in', dirs) | join(':')}) -%}
+      {%- endfor -%}
+      {{ {'value': ns.val, 'clean': ns.clean, 'dirs': dirs,
+          'dot': out | select('match', '^DOT=') | map('regex_replace', '^DOT=', '') | list} }}
+  when: __cis_rule_state['cis_set_root_path'].enabled
+
+- name: Clean PATH in /etc/environment (5.4.2.5)
+  ansible.builtin.lineinfile:
+    path: /etc/environment
+    regexp: '^\s*PATH\s*='
+    line: PATH="{{ __cis_rp.clean.ENV }}"
+  register: __cis_rp_env
+  when:
+    - __cis_rule_state['cis_set_root_path'].enabled
+    - __cis_rp.value.ENV | length > 0
+    - __cis_rp.value.ENV != __cis_rp.clean.ENV
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Clean ENV_SUPATH and ENV_PATH in /etc/login.defs (5.4.2.5)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^\s*{{ item.key }}\s'
+    line: "{{ item.key }}\tPATH={{ __cis_rp.clean[item.value] }}"
+  loop: "{{ {'ENV_SUPATH': 'SUPATH', 'ENV_PATH': 'USERPATH'} | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: __cis_rp_defs
+  when:
+    - __cis_rule_state['cis_set_root_path'].enabled
+    - __cis_rp.value[item.value] | length > 0
+    - __cis_rp.value[item.value] != __cis_rp.clean[item.value]
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# Package scripts in profile.d can add directories that do not exist, so a
+# last profile.d script drops them for root at login.
+- name: Drop bad entries from root's PATH at login (5.4.2.5)
+  ansible.builtin.copy:
+    dest: "{{ __cis_ubuntu_2404_root_path_file }}"
+    content: |
+      # Managed by dtvlinux.cis_hardening (5.4.2.5).
+      # Keep only existing directories in root's PATH, no empty entries or ".".
+      if [ "$(id -u)" -eq 0 ]; then
+        cis_path=
+        cis_ifs=$IFS
+        IFS=:
+        for cis_dir in $PATH; do
+          if [ -n "$cis_dir" ] && [ "$cis_dir" != . ] && [ -d "$cis_dir" ]; then
+            cis_path=${cis_path:+$cis_path:}$cis_dir
+          fi
+        done
+        IFS=$cis_ifs
+        PATH=$cis_path
+        export PATH
+        unset cis_path cis_ifs cis_dir
+      fi
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_rp_profile
+  when:
+    - __cis_rule_state['cis_set_root_path'].enabled
+    - __cis_rp.value.LOGIN != __cis_rp.clean.LOGIN
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the owner and mode of the root PATH directories (5.4.2.5)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ __cis_rp.dirs | default([]) }}"
+  register: __cis_rp_stat
+  check_mode: false
+  when: __cis_rule_state['cis_set_root_path'].enabled
+
+- name: Make the root PATH directories root owned and not group or other writable (5.4.2.5)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    mode: go-w
+  loop: >-
+    {%- set ns = namespace(out=[]) -%}
+    {%- for r in __cis_rp_stat.results | default([]) if r.stat is defined and r.stat.exists and not r.stat.islnk
+          and (r.stat.pw_name != 'root' or r.stat.wgrp or r.stat.woth) -%}
+    {%- set ns.out = ns.out + [r.item] -%}
+    {%- endfor -%}
+    {{ ns.out }}
+  register: __cis_rp_dirs
+  when: __cis_rule_state['cis_set_root_path'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# After the changes (in audit mode, as it is). Anything left, for example a
+# PATH line in /root/.profile, is reported.
+- name: Check root's login PATH (5.4.2.5)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      env_path=$(sed -nE 's/^\s*PATH\s*=\s*"?([^"]*)"?\s*$/\1/p' /etc/environment 2>/dev/null | tail -1)
+      p=$(env -i HOME=/root TERM=dumb PATH="${env_path:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}" \
+          bash -lc 'printf %s "$PATH"' 2>/dev/null)
+      case ":$p:" in *::*) echo "empty entry";; esac
+      IFS=: read -ra dirs <<< "$p"
+      for d in "${dirs[@]}"; do
+        [ "$d" = . ] && { echo ". in PATH"; continue; }
+        [ -z "$d" ] && continue
+        [ -d "$d" ] || { echo "$d does not exist"; continue; }
+        [ "$(stat -Lc %U "$d")" = root ] || echo "$d is not owned by root"
+        m=$(stat -Lc %a "$d"); (( (8#$m & 8#022) == 0 )) || echo "$d is group or other writable"
+      done
+      true
+    executable: /bin/bash
+  register: __cis_rp_check
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_set_root_path'].enabled
+
+- name: Record the root PATH check (5.4.2.5)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set left = __cis_rp_check.stdout_lines | default([]) | unique | list -%}
+      {%- set dot = __cis_rp.dot | default([]) -%}
+      {%- if left -%}
+      {{ __cis_rows + [{'toggle': 'cis_set_root_path', 'status': 'failed',
+          'detail': 'root PATH: ' ~ left | join(', ') ~ ((', check ' ~ dot | join('; ')) if dot else '')}] }}
+      {%- else -%}
+      {{ __cis_rows + [{'toggle': 'cis_set_root_path', 'status': 'passed', 'detail': 'checked'}] }}
+      {%- endif -%}
+  when: __cis_rule_state['cis_set_root_path'].enabled
+
+- name: Record root PATH results (5.4.2.5)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_rp_env }}"
+        what: clean PATH in /etc/environment
+        toggles: [cis_set_root_path]
+      - result: "{{ __cis_rp_defs }}"
+        what: clean ENV_SUPATH and ENV_PATH in /etc/login.defs
+        toggles: [cis_set_root_path]
+      - result: "{{ __cis_rp_profile }}"
+        what: write {{ __cis_ubuntu_2404_root_path_file }}
+        toggles: [cis_set_root_path]
+      - result: "{{ __cis_rp_dirs }}"
+        what: make the PATH directory root owned and not group or other writable
+        toggles: [cis_set_root_path]

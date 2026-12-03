@@ -321,7 +321,7 @@
           - converge_report.summary.failed == 0
           - converge_report.summary.changed == 0
           - converge_report.rules | length == converge_csv.splitlines() | length - 1
-          - converge_csv.splitlines()[0] == 'id,v1_id,toggle,title,level,status,detail,warning'
+          - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_package_updates') | first).status in ['passed', 'manual']
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_grub_password') | first).status == 'manual'
@@ -362,6 +362,7 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_default_umask') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_root_path') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shadow_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_secure_world_writable') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
@@ -442,6 +443,23 @@
           - s6v.aidetimer == 'enabled'
         fail_msg: "{{ s6.stdout_lines }}"
 
+    - name: Read root's login PATH (5.4.2.5)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          env_path=$(sed -nE 's/^PATH="?([^"]*)"?$/\1/p' /etc/environment)
+          env -i HOME=/root PATH="$env_path" bash -lc 'printf %s "$PATH"'
+        executable: /bin/bash
+      register: root_login_path
+      changed_when: false
+
+    - name: Assert root's login PATH has only existing directories (5.4.2.5)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ root_login_path.stdout.split(':') }}"
+      register: root_path_dirs
+      failed_when: item in ['', '.'] or not root_path_dirs.stat.isdir | default(false)
+
     - name: Read system file settings (7.1, 7.2)
       ansible.builtin.shell:
         cmd: |
@@ -462,19 +480,13 @@
           - "'shadow members:' in s7.stdout_lines"
         fail_msg: "{{ s7.stdout_lines }}"
 
-    - name: Check for /snap/bin
-      ansible.builtin.stat:
-        path: /snap/bin
-      register: snap_bin
-
-    - name: Audit with udf, squashfs and root PATH turned on
+    - name: Audit with udf and squashfs turned on
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404
       vars:
         cis_audit_only: true
         cis_disable_udf: true
         cis_disable_squashfs: true
-        cis_check_root_path: true
         cis_skip_rules_in_use: true
         cis_report_dir: "{{ report_root }}/verify-audit"
 
@@ -487,13 +499,12 @@
         src: /etc/modprobe.d/cis_hardening.conf
       register: audit_modprobe_file
 
-    - name: Check the audit flagged udf and root PATH, skipped squashfs and changed nothing
+    - name: Check the audit flagged udf, skipped squashfs and changed nothing
       ansible.builtin.assert:
         that:
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
-          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | sort
-            == (['cis_disable_udf'] + ([] if snap_bin.stat.exists else ['cis_check_root_path'])) | sort
+          - audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list == ['cis_disable_udf']
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"

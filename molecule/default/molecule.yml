@@ -44,15 +44,9 @@ provisioner:
         # Level 2 rules turned on for this scenario.
         cis_disable_overlay: true
         cis_disable_apt_weak_dependencies: true
-        cis_set_apt_key_permissions: true
-        cis_set_apt_sources_dir_permissions: true
-        cis_set_apt_sources_permissions: true
         cis_disable_ip_forward: true
         cis_set_sshd_disable_forwarding: true
         cis_check_sudo_nopasswd: true
-        # The login PATH has /snap/bin, which does not exist on this image, so
-        # 5.4.2.5 fails. That is a real finding. verify.yml checks it in audit.
-        cis_check_root_path: false
         # auditd (6.2) and the other level 2 rules in section 6. Immutable mode
         # (6.2.3.29) stays off so the rules can still be loaded.
         cis_install_auditd: true

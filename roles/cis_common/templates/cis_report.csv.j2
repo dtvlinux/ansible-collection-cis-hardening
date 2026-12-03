@@ -1,5 +1,5 @@
 {% macro c(v) %}"{{ v | default('', true) | string | replace('"', '""') | replace('\n', ' ') }}"{% endmacro %}
-id,v1_id,toggle,title,level,status,detail,warning
+id,toggle,title,level,status,detail,warning
 {% for r in cis_report.rules %}
-{{ c(r.id) }},{{ c(r.v1_id) }},{{ c(r.toggle) }},{{ c(r.title) }},{{ c(r.level) }},{{ c(r.status) }},{{ c(r.detail) }},{{ c(r.warning) }}
+{{ c(r.id) }},{{ c(r.toggle) }},{{ c(r.title) }},{{ c(r.level) }},{{ c(r.status) }},{{ c(r.detail) }},{{ c(r.warning) }}
 {% endfor %}

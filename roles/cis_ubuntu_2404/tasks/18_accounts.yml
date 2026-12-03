@@ -122,22 +122,11 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Check root access, root PATH and umask settings (5.4.2.4 - 5.4.2.6, 5.4.3.2, 5.4.3.3)
+- name: Check root access and umask settings (5.4.2.4, 5.4.2.6, 5.4.3.2, 5.4.3.3)
   ansible.builtin.shell:
     cmd: |
       set -o pipefail
       echo "ROOTSTATUS=$(passwd -S root | awk '{print $2}')"
-      p=$(env -i HOME=/root TERM=dumb bash -lc 'printf %s "$PATH"' 2>/dev/null)
-      echo "ROOTPATH=$p"
-      case ":$p:" in *::*) echo "PATHBAD=empty directory in PATH";; esac
-      [[ "$p" == *: ]] && echo "PATHBAD=trailing colon in PATH"
-      IFS=: read -ra dirs <<< "$p"
-      for d in "${dirs[@]}"; do
-        [ "$d" = "." ] && { echo "PATHBAD=. in PATH"; continue; }
-        [ -d "$d" ] || { echo "PATHBAD=$d is not a directory"; continue; }
-        [ "$(stat -Lc %U "$d")" = root ] || echo "PATHBAD=$d is not owned by root"
-        m=$(stat -Lc %a "$d"); [ $(( 8#$m & 022 )) -eq 0 ] || echo "PATHBAD=$d is group or other writable"
-      done
       for f in /root/.bash_profile /root/.bashrc /root/.profile; do
         [ -f "$f" ] && grep -HPn '^\s*umask\s+' "$f" | sed 's/^/ROOTUMASK=/'
       done
@@ -223,12 +212,14 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+- name: Root PATH (5.4.2.5)
+  ansible.builtin.import_tasks: 18_root_path.yml
+
 - name: Record account checks (5.4)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set out = __cis_env_check.stdout_lines -%}
       {%- set rootst = (out | select('match', '^ROOTSTATUS=') | first | default('ROOTSTATUS='))[11:] -%}
-      {%- set pathbad = out | select('match', '^PATHBAD=') | map('regex_replace', '^PATHBAD=', '') | list -%}
       {%- set aging = not (cis_password_aging_existing_users | bool) or __cis_audit -%}
       {%- set checks = [
             ('cis_set_pass_max_days', __cis_acct.max if aging else [], 'users to fix with chage --maxdays: '),
@@ -240,7 +231,6 @@
             ('cis_check_root_gid_0', __cis_acct.gid0, 'GID 0 problem: '),
             ('cis_check_group_gid_0', __cis_acct.grp0, 'other GID 0 groups: '),
             ('cis_check_root_access', [] if rootst in ['P', 'L'] else ['root status ' ~ (rootst or 'unknown')], 'set a root password or lock root: '),
-            ('cis_check_root_path', pathbad, 'root PATH: '),
             ('cis_set_shell_timeout', __cis_env.tmout, 'other TMOUT lines to fix: ')] -%}
       {%- set ns = namespace(out=__cis_rows) -%}
       {%- for t, bad, text in checks if __cis_rule_state[t].enabled -%}
