@@ -83,6 +83,18 @@
       ansible.builtin.import_tasks: 18_accounts.yml
       tags: cis_ubuntu_2404_accounts
 
+    - name: Logging (6.1)
+      ansible.builtin.import_tasks: 19_logging.yml
+      tags: cis_ubuntu_2404_logging
+
+    - name: Audit daemon (6.2)
+      ansible.builtin.import_tasks: 20_auditd.yml
+      tags: cis_ubuntu_2404_auditd
+
+    - name: AIDE (6.3)
+      ansible.builtin.import_tasks: 21_aide.yml
+      tags: cis_ubuntu_2404_aide
+
     - name: Run handlers
       ansible.builtin.meta: flush_handlers
       tags: always

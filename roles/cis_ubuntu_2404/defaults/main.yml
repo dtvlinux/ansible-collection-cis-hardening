@@ -104,6 +104,32 @@ cis_password_aging_existing_users: false
 cis_shell_timeout: 900
 cis_default_umask: "027"
 
+# Logging (6.1). rsyslog is the log system, with journald forwarding to it.
+# For journald only, turn off 6.1.1.1.3 and the 6.1.2 rsyslog rules.
+# 6.1.2.5: remote log host for rsyslog. While empty the rule is manual.
+cis_rsyslog_remote_host: ""
+cis_rsyslog_remote_port: 514
+# 6.1.2.10: CA file for forwarding over TLS. With 6.1.2.9 on, set the port
+# the log host uses for TLS, usually 6514.
+cis_rsyslog_ca_file: /etc/ssl/certs/ca-certificates.crt
+
+# auditd (6.2). Kernel parameters need a reboot to take effect.
+cis_audit_backlog_limit: 8192
+# Size in MB.
+cis_auditd_max_log_file: 8
+# halt or single. Both stop normal use of the host when the disk is full.
+cis_auditd_disk_full_action: single
+# syslog, single or halt.
+cis_auditd_disk_error_action: syslog
+# email, exec, single or halt. email needs a working MTA.
+cis_auditd_space_left_action: email
+# single or halt.
+cis_auditd_admin_space_left_action: single
+
+# AIDE (6.3). Build the AIDE database when there is none. This can take a
+# few minutes.
+cis_aide_init: true
+
 # ufw (4.1). The SSH ports from sshd -T are allowed before ufw is enabled.
 # Turn this off only if cis_ufw_allow_in already lets you in.
 cis_ufw_allow_ssh: true
@@ -684,3 +710,142 @@ cis_remove_nologin_from_shells: ~
 cis_set_shell_timeout: ~
 # 5.4.3.3 - Ensure default user umask is configured
 cis_set_default_umask: ~
+# 6 Logging and auditing
+# 6.1.1.1.1 - Ensure journald service is active
+cis_enable_journald: ~
+# 6.1.1.1.2 - Ensure systemd-journal-remote service is not in use
+cis_disable_journal_remote: ~
+# 6.1.1.1.3 - Ensure journald is configured to send logs to rsyslog
+cis_set_journald_forward_to_syslog: ~
+# 6.1.1.1.4 - Ensure journald log file access is configured
+cis_check_journald_file_access: ~
+# 6.1.1.1.5 - Ensure journald log file rotation is configured
+cis_check_journald_rotation: ~
+# 6.1.1.1.6 - Ensure journald Storage is configured
+cis_set_journald_storage: ~
+# 6.1.1.1.7 - Ensure journald Compress is configured
+cis_set_journald_compress: ~
+# 6.1.2.1 - Ensure rsyslog is installed
+cis_install_rsyslog: ~
+# 6.1.2.2 - Ensure rsyslog service is enabled and active
+cis_enable_rsyslog: ~
+# 6.1.2.3 - Ensure rsyslog log file creation mode is configured
+cis_set_rsyslog_file_create_mode: ~
+# 6.1.2.4 - Ensure rsyslog logging is configured
+cis_check_rsyslog_logging: ~
+# 6.1.2.5 - Ensure rsyslog is configured to send logs to a remote log host
+cis_set_rsyslog_remote_host: ~
+# 6.1.2.6 - Ensure rsyslog is not configured to receive logs from a remote client
+cis_disable_rsyslog_receive: ~
+# 6.1.2.7 - Ensure logrotate is configured
+cis_check_logrotate: ~
+# 6.1.2.8 - Ensure rsyslog-gnutls is installed
+cis_install_rsyslog_gnutls: ~
+# 6.1.2.9 - Ensure rsyslog forwarding uses gtls
+cis_set_rsyslog_forward_gtls: ~
+# 6.1.2.10 - Ensure rsyslog CA certificates are configured
+cis_set_rsyslog_ca_file: ~
+# 6.1.3.1 - Ensure access to all logfiles has been configured
+cis_set_logfile_access: ~
+# 6.2.1.1 - Ensure auditd packages are installed
+cis_install_auditd: ~
+# 6.2.1.2 - Ensure auditd service is enabled and active
+cis_enable_auditd: ~
+# 6.2.1.3 - Ensure auditing for processes that start prior to auditd is enabled
+cis_enable_audit_at_boot: ~
+# 6.2.1.4 - Ensure audit_backlog_limit is configured
+cis_set_audit_backlog_limit: ~
+# 6.2.2.1 - Ensure audit log storage size is configured
+cis_set_auditd_max_log_file: ~
+# 6.2.2.2 - Ensure audit logs are not automatically deleted
+cis_set_auditd_keep_logs: ~
+# 6.2.2.3 - Ensure system is disabled when audit logs are full
+cis_set_auditd_disk_full_action: ~
+# 6.2.2.4 - Ensure system warns when audit logs are low on space
+cis_set_auditd_space_left_action: ~
+# 6.2.3.1 - Ensure changes to system administration scope (sudoers) is collected
+cis_audit_sudoers: ~
+# 6.2.3.2 - Ensure actions as another user are always logged
+cis_audit_user_emulation: ~
+# 6.2.3.3 - Ensure events that modify the sudo log file are collected
+cis_audit_sudo_log: ~
+# 6.2.3.4 - Ensure events that modify date and time information are collected
+cis_audit_time_change: ~
+# 6.2.3.5 - Ensure events that modify sethostname and setdomainname are collected
+cis_audit_hostname: ~
+# 6.2.3.6 - Ensure events that modify /etc/issue and /etc/issue.net are collected
+cis_audit_issue: ~
+# 6.2.3.7 - Ensure events that modify /etc/hosts and /etc/hostname are collected
+cis_audit_hosts: ~
+# 6.2.3.8 - Ensure events that modify /etc/network and /etc/networks are collected
+cis_audit_network: ~
+# 6.2.3.9 - Ensure events that modify /etc/netplan are collected
+cis_audit_netplan: ~
+# 6.2.3.10 - Ensure use of privileged commands are collected
+cis_audit_privileged: ~
+# 6.2.3.11 - Ensure events that modify /etc/group information are collected
+cis_audit_group: ~
+# 6.2.3.12 - Ensure events that modify /etc/passwd information are collected
+cis_audit_passwd: ~
+# 6.2.3.13 - Ensure events that modify /etc/shadow and /etc/gshadow are collected
+cis_audit_shadow: ~
+# 6.2.3.14 - Ensure events that modify /etc/security/opasswd are collected
+cis_audit_opasswd: ~
+# 6.2.3.15 - Ensure events that modify /etc/nsswitch.conf file are collected
+cis_audit_nsswitch: ~
+# 6.2.3.16 - Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected
+cis_audit_pam: ~
+# 6.2.3.17 - Ensure unsuccessful file access attempts are collected
+cis_audit_access: ~
+# 6.2.3.18 - Ensure discretionary access control permission modification events are collected
+cis_audit_perm_mod: ~
+# 6.2.3.19 - Ensure successful file system mounts are collected
+cis_audit_mounts: ~
+# 6.2.3.20 - Ensure session initiation information is collected
+cis_audit_session: ~
+# 6.2.3.21 - Ensure login and logout events are collected
+cis_audit_logins: ~
+# 6.2.3.22 - Ensure file deletion events by users are collected
+cis_audit_delete: ~
+# 6.2.3.23 - Ensure events that modify the system's Mandatory Access Controls are collected
+cis_audit_mac_policy: ~
+# 6.2.3.24 - Ensure successful and unsuccessful attempts to use the chcon command are collected
+cis_audit_chcon: ~
+# 6.2.3.25 - Ensure successful and unsuccessful attempts to use the setfacl command are collected
+cis_audit_setfacl: ~
+# 6.2.3.26 - Ensure successful and unsuccessful attempts to use the chacl command are collected
+cis_audit_chacl: ~
+# 6.2.3.27 - Ensure successful and unsuccessful attempts to use the usermod command are collected
+cis_audit_usermod: ~
+# 6.2.3.28 - Ensure kernel module loading unloading and modification is collected
+cis_audit_kernel_modules: ~
+# 6.2.3.29 - Ensure the audit configuration is immutable
+cis_set_audit_immutable: ~
+# 6.2.3.30 - Ensure the running and on disk configuration is the same
+cis_check_audit_rules_loaded: ~
+# 6.2.4.1 - Ensure the audit log file directory mode is configured
+cis_set_audit_log_dir_mode: ~
+# 6.2.4.2 - Ensure audit log files mode is configured
+cis_set_audit_log_mode: ~
+# 6.2.4.3 - Ensure audit log files owner is configured
+cis_set_audit_log_owner: ~
+# 6.2.4.4 - Ensure audit log files group owner is configured
+cis_set_audit_log_group: ~
+# 6.2.4.5 - Ensure audit configuration files mode is configured
+cis_set_audit_conf_mode: ~
+# 6.2.4.6 - Ensure audit configuration files owner is configured
+cis_set_audit_conf_owner: ~
+# 6.2.4.7 - Ensure audit configuration files group owner is configured
+cis_set_audit_conf_group: ~
+# 6.2.4.8 - Ensure audit tools mode is configured
+cis_set_audit_tools_mode: ~
+# 6.2.4.9 - Ensure audit tools owner is configured
+cis_set_audit_tools_owner: ~
+# 6.2.4.10 - Ensure audit tools group owner is configured
+cis_set_audit_tools_group: ~
+# 6.3.1 - Ensure AIDE is installed
+cis_install_aide: ~
+# 6.3.2 - Ensure filesystem integrity is regularly checked
+cis_enable_aide_check: ~
+# 6.3.3 - Ensure cryptographic mechanisms are used to protect the integrity of audit tools
+cis_set_aide_audit_tools: ~

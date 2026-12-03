@@ -1556,6 +1556,420 @@ __cis_ubuntu_2404_rules:
     title: "Ensure default user umask is configured"
     type: automated
     levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_journald
+    id: "6.1.1.1.1"
+    v1_id: ""
+    title: "Ensure journald service is active"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_journal_remote
+    id: "6.1.1.1.2"
+    v1_id: ""
+    title: "Ensure systemd-journal-remote service is not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_forward_to_syslog
+    id: "6.1.1.1.3"
+    v1_id: ""
+    title: "Ensure journald is configured to send logs to rsyslog"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_journald_file_access
+    id: "6.1.1.1.4"
+    v1_id: ""
+    title: "Ensure journald log file access is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_journald_rotation
+    id: "6.1.1.1.5"
+    v1_id: ""
+    title: "Ensure journald log file rotation is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_storage
+    id: "6.1.1.1.6"
+    v1_id: ""
+    title: "Ensure journald Storage is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_compress
+    id: "6.1.1.1.7"
+    v1_id: ""
+    title: "Ensure journald Compress is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_rsyslog
+    id: "6.1.2.1"
+    v1_id: ""
+    title: "Ensure rsyslog is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_rsyslog
+    id: "6.1.2.2"
+    v1_id: ""
+    title: "Ensure rsyslog service is enabled and active"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_rsyslog_file_create_mode
+    id: "6.1.2.3"
+    v1_id: ""
+    title: "Ensure rsyslog log file creation mode is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_rsyslog_logging
+    id: "6.1.2.4"
+    v1_id: ""
+    title: "Ensure rsyslog logging is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_rsyslog_remote_host
+    id: "6.1.2.5"
+    v1_id: ""
+    title: "Ensure rsyslog is configured to send logs to a remote log host"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_rsyslog_receive
+    id: "6.1.2.6"
+    v1_id: ""
+    title: "Ensure rsyslog is not configured to receive logs from a remote client"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_logrotate
+    id: "6.1.2.7"
+    v1_id: ""
+    title: "Ensure logrotate is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_rsyslog_gnutls
+    id: "6.1.2.8"
+    v1_id: ""
+    title: "Ensure rsyslog-gnutls is installed"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_rsyslog_forward_gtls
+    id: "6.1.2.9"
+    v1_id: ""
+    title: "Ensure rsyslog forwarding uses gtls"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_rsyslog_ca_file
+    id: "6.1.2.10"
+    v1_id: ""
+    title: "Ensure rsyslog CA certificates are configured"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_logfile_access
+    id: "6.1.3.1"
+    v1_id: ""
+    title: "Ensure access to all logfiles has been configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_auditd
+    id: "6.2.1.1"
+    v1_id: ""
+    title: "Ensure auditd packages are installed"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_enable_auditd
+    id: "6.2.1.2"
+    v1_id: ""
+    title: "Ensure auditd service is enabled and active"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_enable_audit_at_boot
+    id: "6.2.1.3"
+    v1_id: ""
+    title: "Ensure auditing for processes that start prior to auditd is enabled"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_backlog_limit
+    id: "6.2.1.4"
+    v1_id: ""
+    title: "Ensure audit_backlog_limit is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_max_log_file
+    id: "6.2.2.1"
+    v1_id: ""
+    title: "Ensure audit log storage size is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_keep_logs
+    id: "6.2.2.2"
+    v1_id: ""
+    title: "Ensure audit logs are not automatically deleted"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_disk_full_action
+    id: "6.2.2.3"
+    v1_id: ""
+    title: "Ensure system is disabled when audit logs are full"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_space_left_action
+    id: "6.2.2.4"
+    v1_id: ""
+    title: "Ensure system warns when audit logs are low on space"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_sudoers
+    id: "6.2.3.1"
+    v1_id: ""
+    title: "Ensure changes to system administration scope (sudoers) is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_user_emulation
+    id: "6.2.3.2"
+    v1_id: ""
+    title: "Ensure actions as another user are always logged"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_sudo_log
+    id: "6.2.3.3"
+    v1_id: ""
+    title: "Ensure events that modify the sudo log file are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_time_change
+    id: "6.2.3.4"
+    v1_id: ""
+    title: "Ensure events that modify date and time information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_hostname
+    id: "6.2.3.5"
+    v1_id: ""
+    title: "Ensure events that modify sethostname and setdomainname are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_issue
+    id: "6.2.3.6"
+    v1_id: ""
+    title: "Ensure events that modify /etc/issue and /etc/issue.net are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_hosts
+    id: "6.2.3.7"
+    v1_id: ""
+    title: "Ensure events that modify /etc/hosts and /etc/hostname are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_network
+    id: "6.2.3.8"
+    v1_id: ""
+    title: "Ensure events that modify /etc/network and /etc/networks are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_netplan
+    id: "6.2.3.9"
+    v1_id: ""
+    title: "Ensure events that modify /etc/netplan are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_privileged
+    id: "6.2.3.10"
+    v1_id: ""
+    title: "Ensure use of privileged commands are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_group
+    id: "6.2.3.11"
+    v1_id: ""
+    title: "Ensure events that modify /etc/group information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_passwd
+    id: "6.2.3.12"
+    v1_id: ""
+    title: "Ensure events that modify /etc/passwd information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_shadow
+    id: "6.2.3.13"
+    v1_id: ""
+    title: "Ensure events that modify /etc/shadow and /etc/gshadow are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_opasswd
+    id: "6.2.3.14"
+    v1_id: ""
+    title: "Ensure events that modify /etc/security/opasswd are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_nsswitch
+    id: "6.2.3.15"
+    v1_id: ""
+    title: "Ensure events that modify /etc/nsswitch.conf file are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_pam
+    id: "6.2.3.16"
+    v1_id: ""
+    title: "Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_access
+    id: "6.2.3.17"
+    v1_id: ""
+    title: "Ensure unsuccessful file access attempts are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_perm_mod
+    id: "6.2.3.18"
+    v1_id: ""
+    title: "Ensure discretionary access control permission modification events are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_mounts
+    id: "6.2.3.19"
+    v1_id: ""
+    title: "Ensure successful file system mounts are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_session
+    id: "6.2.3.20"
+    v1_id: ""
+    title: "Ensure session initiation information is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_logins
+    id: "6.2.3.21"
+    v1_id: ""
+    title: "Ensure login and logout events are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_delete
+    id: "6.2.3.22"
+    v1_id: ""
+    title: "Ensure file deletion events by users are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_mac_policy
+    id: "6.2.3.23"
+    v1_id: ""
+    title: "Ensure events that modify the system's Mandatory Access Controls are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chcon
+    id: "6.2.3.24"
+    v1_id: ""
+    title: "Ensure successful and unsuccessful attempts to use the chcon command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_setfacl
+    id: "6.2.3.25"
+    v1_id: ""
+    title: "Ensure successful and unsuccessful attempts to use the setfacl command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chacl
+    id: "6.2.3.26"
+    v1_id: ""
+    title: "Ensure successful and unsuccessful attempts to use the chacl command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_usermod
+    id: "6.2.3.27"
+    v1_id: ""
+    title: "Ensure successful and unsuccessful attempts to use the usermod command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_kernel_modules
+    id: "6.2.3.28"
+    v1_id: ""
+    title: "Ensure kernel module loading unloading and modification is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_immutable
+    id: "6.2.3.29"
+    v1_id: ""
+    title: "Ensure the audit configuration is immutable"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_check_audit_rules_loaded
+    id: "6.2.3.30"
+    v1_id: ""
+    title: "Ensure the running and on disk configuration is the same"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_dir_mode
+    id: "6.2.4.1"
+    v1_id: ""
+    title: "Ensure the audit log file directory mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_mode
+    id: "6.2.4.2"
+    v1_id: ""
+    title: "Ensure audit log files mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_owner
+    id: "6.2.4.3"
+    v1_id: ""
+    title: "Ensure audit log files owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_group
+    id: "6.2.4.4"
+    v1_id: ""
+    title: "Ensure audit log files group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_mode
+    id: "6.2.4.5"
+    v1_id: ""
+    title: "Ensure audit configuration files mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_owner
+    id: "6.2.4.6"
+    v1_id: ""
+    title: "Ensure audit configuration files owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_group
+    id: "6.2.4.7"
+    v1_id: ""
+    title: "Ensure audit configuration files group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_mode
+    id: "6.2.4.8"
+    v1_id: ""
+    title: "Ensure audit tools mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_owner
+    id: "6.2.4.9"
+    v1_id: ""
+    title: "Ensure audit tools owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_group
+    id: "6.2.4.10"
+    v1_id: ""
+    title: "Ensure audit tools group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_install_aide
+    id: "6.3.1"
+    v1_id: ""
+    title: "Ensure AIDE is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_aide_check
+    id: "6.3.2"
+    v1_id: ""
+    title: "Ensure filesystem integrity is regularly checked"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_aide_audit_tools
+    id: "6.3.3"
+    v1_id: ""
+    title: "Ensure cryptographic mechanisms are used to protect the integrity of audit tools"
+    type: automated
+    levels: {server: 2, workstation: 2}
 
 __cis_ubuntu_2404_kernel_modules:
   - toggle: cis_disable_cramfs
@@ -1690,6 +2104,10 @@ __cis_ubuntu_2404_packages:
   - {toggle: cis_install_pam_modules, packages: [libpam-modules], state: latest}
   - {toggle: cis_install_pam_pwquality, packages: [libpam-pwquality], state: latest}
   - {toggle: cis_install_cracklib_runtime, packages: [cracklib-runtime], state: latest}
+  - {toggle: cis_install_rsyslog, packages: [rsyslog], state: present}
+  - {toggle: cis_install_rsyslog_gnutls, packages: [rsyslog-gnutls], state: present}
+  - {toggle: cis_install_auditd, packages: [auditd, audispd-plugins], state: present}
+  - {toggle: cis_install_aide, packages: [aide, aide-common], state: present}
   - toggle: cis_install_sudo
     packages: [sudo]
     state: present
@@ -1889,6 +2307,31 @@ __cis_ubuntu_2404_services:
     state: stopped
     enabled: false
     masked: true
+  - toggle: cis_enable_journald
+    units: [systemd-journald.service]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_disable_journal_remote
+    units: [systemd-journal-remote.socket, systemd-journal-remote.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_rsyslog
+    units: [rsyslog.service]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_auditd
+    units: [auditd]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_aide_check
+    units: [dailyaidecheck.timer]
+    state: started
+    enabled: true
+    masked: false
 
 __cis_ubuntu_2404_sysctl:
   - toggle: cis_set_protected_hardlinks
@@ -2258,3 +2701,201 @@ __cis_ubuntu_2404_login_defs:
 # profile.d files (5.4.3.2, 5.4.3.3).
 __cis_ubuntu_2404_tmout_file: /etc/profile.d/50-cis_hardening-tmout.sh
 __cis_ubuntu_2404_umask_file: /etc/profile.d/50-cis_hardening-umask.sh
+
+# Logging (6.1).
+__cis_ubuntu_2404_journald_file: /etc/systemd/journald.conf.d/60-cis_hardening.conf
+__cis_ubuntu_2404_journald:
+  - {toggle: cis_set_journald_forward_to_syslog, key: ForwardToSyslog, value: "yes"}
+  - {toggle: cis_set_journald_storage, key: Storage, value: persistent}
+  - {toggle: cis_set_journald_compress, key: Compress, value: "yes"}
+# 10- so it comes before the default rules in 50-default.conf.
+__cis_ubuntu_2404_rsyslog_file: /etc/rsyslog.d/10-cis_hardening.conf
+__cis_ubuntu_2404_rsyslog_forward_file: /etc/rsyslog.d/60-cis_hardening-forward.conf
+# 6.1.2.6: lines that make rsyslog listen for remote logs.
+__cis_ubuntu_2404_rsyslog_receive: >-
+  ^(\s*)(module\(load="imtcp"\)|input\(type="imtcp".*|\$ModLoad\s+imtcp|\$InputTCPServerRun.*)$
+
+# auditd (6.2).
+__cis_ubuntu_2404_grub_params:
+  - {toggle: cis_enable_audit_at_boot, key: audit, value: "1"}
+  - {toggle: cis_set_audit_backlog_limit, key: audit_backlog_limit, value: "{{ cis_audit_backlog_limit }}"}
+__cis_ubuntu_2404_auditd_conf:
+  - {toggle: cis_set_auditd_max_log_file, key: max_log_file, value: "{{ cis_auditd_max_log_file }}"}
+  - {toggle: cis_set_auditd_keep_logs, key: max_log_file_action, value: keep_logs}
+  - {toggle: cis_set_auditd_disk_full_action, key: disk_full_action, value: "{{ cis_auditd_disk_full_action }}"}
+  - {toggle: cis_set_auditd_disk_full_action, key: disk_error_action, value: "{{ cis_auditd_disk_error_action }}"}
+  - {toggle: cis_set_auditd_space_left_action, key: space_left_action, value: "{{ cis_auditd_space_left_action }}"}
+  - {toggle: cis_set_auditd_space_left_action, key: admin_space_left_action, value: "{{ cis_auditd_admin_space_left_action }}"}
+  - {toggle: cis_set_audit_log_group, key: log_group, value: adm}
+# Audit rules from the benchmark, one file each in /etc/audit/rules.d.
+# UID_MIN is filled in from /etc/login.defs. 6.2.3.10 and 6.2.3.29 are
+# done in the tasks.
+__cis_ubuntu_2404_audit_rules:
+  - toggle: cis_audit_sudoers
+    file: 50-scope.rules
+    rules:
+      - -w /etc/sudoers -p wa -k scope
+      - -w /etc/sudoers.d -p wa -k scope
+  - toggle: cis_audit_user_emulation
+    file: 50-user_emulation.rules
+    rules:
+      - -a always,exit -F arch=b64 -C euid!=uid -F auid!=unset -S execve -k user_emulation
+      - -a always,exit -F arch=b32 -C euid!=uid -F auid!=unset -S execve -k user_emulation
+  - toggle: cis_audit_sudo_log
+    file: 50-sudo.rules
+    rules:
+      - -w {{ cis_sudo_logfile }} -p wa -k sudo_log_file
+  - toggle: cis_audit_time_change
+    file: 50-time-change.rules
+    rules:
+      - -a always,exit -F arch=b64 -S adjtimex,settimeofday -k time-change
+      - -a always,exit -F arch=b32 -S adjtimex,settimeofday -k time-change
+      - -a always,exit -F arch=b64 -S clock_settime -F a0=0x0 -k time-change
+      - -a always,exit -F arch=b32 -S clock_settime -F a0=0x0 -k time-change
+      - -w /etc/localtime -p wa -k time-change
+  - toggle: cis_audit_hostname
+    file: 50-system_locale.rules
+    rules:
+      - -a always,exit -F arch=b64 -S sethostname,setdomainname -k system-locale
+      - -a always,exit -F arch=b32 -S sethostname,setdomainname -k system-locale
+  - toggle: cis_audit_issue
+    file: 50-etc_issue_system_locale.rules
+    rules:
+      - -w /etc/issue -p wa -k system-locale
+      - -w /etc/issue.net -p wa -k system-locale
+  - toggle: cis_audit_hosts
+    file: 50-etc_host_system_locale.rules
+    rules:
+      - -w /etc/hosts -p wa -k system-locale
+      - -w /etc/hostname -p wa -k system-locale
+  - toggle: cis_audit_network
+    file: 50-etc_sysconfig_system_locale.rules
+    rules:
+      - -w /etc/networks -p wa -k system-locale
+      - -w /etc/network -p wa -k system-locale
+  # A watch on a missing directory is an error. No /etc/netplan passes.
+  - toggle: cis_audit_netplan
+    file: 50-netplan_system_locale.rules
+    needs: /etc/netplan
+    rules:
+      - -w /etc/netplan -p wa -k system-locale
+  - toggle: cis_audit_group
+    file: 50-identity-group.rules
+    rules:
+      - -w /etc/group -p wa -k identity
+  - toggle: cis_audit_passwd
+    file: 50-identity-passwd.rules
+    rules:
+      - -w /etc/passwd -p wa -k identity
+  - toggle: cis_audit_shadow
+    file: 50-identity-shadow.rules
+    rules:
+      - -w /etc/gshadow -p wa -k identity
+      - -w /etc/shadow -p wa -k identity
+  - toggle: cis_audit_opasswd
+    file: 50-identity-opasswd.rules
+    rules:
+      - -w /etc/security/opasswd -p wa -k identity
+  - toggle: cis_audit_nsswitch
+    file: 50-identity-nsswitch.rules
+    rules:
+      - -w /etc/nsswitch.conf -p wa -k identity
+  - toggle: cis_audit_pam
+    file: 50-identity-pam.rules
+    rules:
+      - -w /etc/pam.conf -p wa -k identity
+      - -w /etc/pam.d -p wa -k identity
+  - toggle: cis_audit_access
+    file: 50-access.rules
+    rules:
+      - -a always,exit -F arch=b64 -S creat,open,openat,truncate,ftruncate -F exit=-EACCES -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b64 -S creat,open,openat,truncate,ftruncate -F exit=-EPERM -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EACCES -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EPERM -F auid>=UID_MIN -F auid!=unset -k access
+  - toggle: cis_audit_perm_mod
+    file: 50-perm_mod.rules
+    rules:
+      - -a always,exit -F arch=b64 -S chmod,fchmod,fchmodat -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+      - -a always,exit -F arch=b64 -S chown,fchown,lchown,fchownat -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+      - -a always,exit -F arch=b32 -S chmod,fchmod,fchmodat -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+      - -a always,exit -F arch=b32 -S lchown,fchown,chown,fchownat -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+      - >-
+        -a always,exit -F arch=b64 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr
+        -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+      - >-
+        -a always,exit -F arch=b32 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr
+        -F auid>=UID_MIN -F auid!=unset -F key=perm_mod
+  - toggle: cis_audit_mounts
+    file: 50-mounts.rules
+    rules:
+      - -a always,exit -F arch=b32 -S mount -F auid>=UID_MIN -F auid!=unset -k mounts
+      - -a always,exit -F arch=b64 -S mount -F auid>=UID_MIN -F auid!=unset -k mounts
+  - toggle: cis_audit_session
+    file: 50-session.rules
+    rules:
+      - -w /var/run/utmp -p wa -k session
+      - -w /var/log/wtmp -p wa -k session
+      - -w /var/log/btmp -p wa -k session
+  - toggle: cis_audit_logins
+    file: 50-login.rules
+    rules:
+      - -w /var/log/lastlog -p wa -k logins
+      - -w /var/run/faillock -p wa -k logins
+  - toggle: cis_audit_delete
+    file: 50-delete.rules
+    rules:
+      - -a always,exit -F arch=b64 -S rename,unlink,unlinkat,renameat,renameat2 -F auid>=UID_MIN -F auid!=unset -F key=delete
+      - -a always,exit -F arch=b32 -S rename,unlink,unlinkat,renameat,renameat2 -F auid>=UID_MIN -F auid!=unset -F key=delete
+  - toggle: cis_audit_mac_policy
+    file: 50-MAC-policy.rules
+    rules:
+      - -w /etc/apparmor/ -p wa -k MAC-policy
+      - -w /etc/apparmor.d/ -p wa -k MAC-policy
+  - toggle: cis_audit_chcon
+    file: 50-perm_chng-chcon.rules
+    rules:
+      - -a always,exit -F path=/usr/bin/chcon -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_setfacl
+    file: 50-perm_chng-setfacl.rules
+    rules:
+      - -a always,exit -F path=/usr/bin/setfacl -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_chacl
+    file: 50-perm_chng-chacl.rules
+    rules:
+      - -a always,exit -F path=/usr/bin/chacl -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_usermod
+    file: 50-usermod.rules
+    rules:
+      - -a always,exit -F path=/usr/sbin/usermod -F perm=x -F auid>=UID_MIN -F auid!=unset -k usermod
+  - toggle: cis_audit_kernel_modules
+    file: 50-kernel_modules.rules
+    rules:
+      - >-
+        -a always,exit -F arch=b32 -S init_module,finit_module,delete_module,create_module,query_module
+        -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+      - >-
+        -a always,exit -F arch=b64 -S init_module,finit_module,delete_module,create_module,query_module
+        -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+      - -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+__cis_ubuntu_2404_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, augenrules]
+__cis_ubuntu_2404_audit_access: >-
+  {%- set ns = namespace(out=[]) -%}
+  {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'contents': true, 'group': ['adm', 'root'],
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd'}] -%}
+  {%- endfor -%}
+  {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
+  {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'contents': true, 'patterns': ['*.conf', '*.rules'],
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
+  {%- for f in __cis_ubuntu_2404_audit_tools -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'mode': 'g-w,o-rwx', 'package': 'auditd'}] }}
+
+# AIDE (6.3).
+__cis_ubuntu_2404_aide_conf: /etc/aide/aide.conf

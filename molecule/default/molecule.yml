@@ -53,6 +53,57 @@ provisioner:
         # The login PATH has /snap/bin, which does not exist on this image, so
         # 5.4.2.5 fails. That is a real finding. verify.yml checks it in audit.
         cis_check_root_path: false
+        # auditd (6.2) and the other level 2 rules in section 6. Immutable mode
+        # (6.2.3.29) stays off so the rules can still be loaded.
+        cis_install_auditd: true
+        cis_enable_auditd: true
+        cis_enable_audit_at_boot: true
+        cis_set_audit_backlog_limit: true
+        cis_set_auditd_max_log_file: true
+        cis_set_auditd_keep_logs: true
+        cis_set_auditd_disk_full_action: true
+        cis_set_auditd_space_left_action: true
+        cis_audit_sudoers: true
+        cis_audit_user_emulation: true
+        cis_audit_sudo_log: true
+        cis_audit_time_change: true
+        cis_audit_hostname: true
+        cis_audit_issue: true
+        cis_audit_hosts: true
+        cis_audit_network: true
+        cis_audit_netplan: true
+        cis_audit_privileged: true
+        cis_audit_group: true
+        cis_audit_passwd: true
+        cis_audit_shadow: true
+        cis_audit_opasswd: true
+        cis_audit_nsswitch: true
+        cis_audit_pam: true
+        cis_audit_access: true
+        cis_audit_perm_mod: true
+        cis_audit_mounts: true
+        cis_audit_session: true
+        cis_audit_logins: true
+        cis_audit_delete: true
+        cis_audit_mac_policy: true
+        cis_audit_chcon: true
+        cis_audit_setfacl: true
+        cis_audit_chacl: true
+        cis_audit_usermod: true
+        cis_audit_kernel_modules: true
+        cis_check_audit_rules_loaded: true
+        cis_set_audit_log_dir_mode: true
+        cis_set_audit_log_mode: true
+        cis_set_audit_log_owner: true
+        cis_set_audit_log_group: true
+        cis_set_audit_conf_mode: true
+        cis_set_audit_conf_owner: true
+        cis_set_audit_conf_group: true
+        cis_set_audit_tools_mode: true
+        cis_set_audit_tools_owner: true
+        cis_set_audit_tools_group: true
+        cis_install_rsyslog_gnutls: true
+        cis_set_aide_audit_tools: true
 verifier:
   name: ansible
 scenario:

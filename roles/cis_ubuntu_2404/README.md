@@ -86,6 +86,16 @@ These come from the ``cis_common`` role defaults.
 | `cis_password_aging_existing_users` | `false` | Apply the aging values to existing users with chage. Can lock out users with old passwords. |
 | `cis_shell_timeout` | `900` | TMOUT in seconds (5.4.3.2). |
 | `cis_default_umask` | `027` | Default umask (5.4.3.3). |
+| `cis_rsyslog_remote_host` | `""` | Remote log host for rsyslog (6.1.2.5). While empty 6.1.2.5 is manual. |
+| `cis_rsyslog_remote_port` | `514` | Port of the remote log host. With 6.1.2.9 on, use the TLS port, usually 6514. |
+| `cis_rsyslog_ca_file` | `/etc/ssl/certs/ca-certificates.crt` | CA file for forwarding over TLS (6.1.2.10). |
+| `cis_audit_backlog_limit` | `8192` | audit_backlog_limit kernel parameter (6.2.1.4). |
+| `cis_auditd_max_log_file` | `8` | max_log_file in MB (6.2.2.1). |
+| `cis_auditd_disk_full_action` | `single` | `halt` or `single` (6.2.2.3). |
+| `cis_auditd_disk_error_action` | `syslog` | `syslog`, `single` or `halt` (6.2.2.3). |
+| `cis_auditd_space_left_action` | `email` | `email`, `exec`, `single` or `halt` (6.2.2.4). `email` needs a working MTA. |
+| `cis_auditd_admin_space_left_action` | `single` | `single` or `halt` (6.2.2.4). |
+| `cis_aide_init` | `true` | Build the AIDE database when there is none (6.3.1). |
 | `cis_ufw_allow_ssh` | `true` | Allow the SSH ports from `sshd -T` in ufw before it is enabled. |
 | `cis_ufw_allow_in` | `[]` | Extra incoming ufw rules: `port`, `proto`, `from_ip`, `comment`. |
 | `cis_ufw_allow_out` | DNS, DHCP, HTTP, NTP, HTTPS | Outgoing ufw rules, used only when `cis_set_ufw_default_outgoing` is on. |
@@ -357,6 +367,75 @@ Rules that are not in v2.0.0 were removed. Every rule has a v2.0.0 ID. 1.5.10 is
 | `cis_remove_nologin_from_shells` | 5.4.3.1 | Ensure nologin is not listed in /etc/shells | 2 | 2 |
 | `cis_set_shell_timeout` | 5.4.3.2 | Ensure default user shell timeout is configured | 1 | 1 |
 | `cis_set_default_umask` | 5.4.3.3 | Ensure default user umask is configured | 1 | 1 |
+| `cis_enable_journald` | 6.1.1.1.1 | Ensure journald service is active | 1 | 1 |
+| `cis_disable_journal_remote` | 6.1.1.1.2 | Ensure systemd-journal-remote service is not in use | 1 | 1 |
+| `cis_set_journald_forward_to_syslog` | 6.1.1.1.3 | Ensure journald is configured to send logs to rsyslog | 1 | 1 |
+| `cis_check_journald_file_access` | 6.1.1.1.4 | Ensure journald log file access is configured | 1 | 1 |
+| `cis_check_journald_rotation` | 6.1.1.1.5 | Ensure journald log file rotation is configured | 1 | 1 |
+| `cis_set_journald_storage` | 6.1.1.1.6 | Ensure journald Storage is configured | 1 | 1 |
+| `cis_set_journald_compress` | 6.1.1.1.7 | Ensure journald Compress is configured | 1 | 1 |
+| `cis_install_rsyslog` | 6.1.2.1 | Ensure rsyslog is installed | 1 | 1 |
+| `cis_enable_rsyslog` | 6.1.2.2 | Ensure rsyslog service is enabled and active | 1 | 1 |
+| `cis_set_rsyslog_file_create_mode` | 6.1.2.3 | Ensure rsyslog log file creation mode is configured | 1 | 1 |
+| `cis_check_rsyslog_logging` | 6.1.2.4 | Ensure rsyslog logging is configured | 1 | 1 |
+| `cis_set_rsyslog_remote_host` | 6.1.2.5 | Ensure rsyslog is configured to send logs to a remote log host | 1 | 1 |
+| `cis_disable_rsyslog_receive` | 6.1.2.6 | Ensure rsyslog is not configured to receive logs from a remote client | 1 | 1 |
+| `cis_check_logrotate` | 6.1.2.7 | Ensure logrotate is configured | 1 | 1 |
+| `cis_install_rsyslog_gnutls` | 6.1.2.8 | Ensure rsyslog-gnutls is installed | 2 | 2 |
+| `cis_set_rsyslog_forward_gtls` | 6.1.2.9 | Ensure rsyslog forwarding uses gtls | 2 | 2 |
+| `cis_set_rsyslog_ca_file` | 6.1.2.10 | Ensure rsyslog CA certificates are configured | 2 | 2 |
+| `cis_set_logfile_access` | 6.1.3.1 | Ensure access to all logfiles has been configured | 1 | 1 |
+| `cis_install_auditd` | 6.2.1.1 | Ensure auditd packages are installed | 2 | 2 |
+| `cis_enable_auditd` | 6.2.1.2 | Ensure auditd service is enabled and active | 2 | 2 |
+| `cis_enable_audit_at_boot` | 6.2.1.3 | Ensure auditing for processes that start prior to auditd is enabled | 2 | 2 |
+| `cis_set_audit_backlog_limit` | 6.2.1.4 | Ensure audit_backlog_limit is configured | 2 | 2 |
+| `cis_set_auditd_max_log_file` | 6.2.2.1 | Ensure audit log storage size is configured | 2 | 2 |
+| `cis_set_auditd_keep_logs` | 6.2.2.2 | Ensure audit logs are not automatically deleted | 2 | 2 |
+| `cis_set_auditd_disk_full_action` | 6.2.2.3 | Ensure system is disabled when audit logs are full | 2 | 2 |
+| `cis_set_auditd_space_left_action` | 6.2.2.4 | Ensure system warns when audit logs are low on space | 2 | 2 |
+| `cis_audit_sudoers` | 6.2.3.1 | Ensure changes to system administration scope (sudoers) is collected | 2 | 2 |
+| `cis_audit_user_emulation` | 6.2.3.2 | Ensure actions as another user are always logged | 2 | 2 |
+| `cis_audit_sudo_log` | 6.2.3.3 | Ensure events that modify the sudo log file are collected | 2 | 2 |
+| `cis_audit_time_change` | 6.2.3.4 | Ensure events that modify date and time information are collected | 2 | 2 |
+| `cis_audit_hostname` | 6.2.3.5 | Ensure events that modify sethostname and setdomainname are collected | 2 | 2 |
+| `cis_audit_issue` | 6.2.3.6 | Ensure events that modify /etc/issue and /etc/issue.net are collected | 2 | 2 |
+| `cis_audit_hosts` | 6.2.3.7 | Ensure events that modify /etc/hosts and /etc/hostname are collected | 2 | 2 |
+| `cis_audit_network` | 6.2.3.8 | Ensure events that modify /etc/network and /etc/networks are collected | 2 | 2 |
+| `cis_audit_netplan` | 6.2.3.9 | Ensure events that modify /etc/netplan are collected | 2 | 2 |
+| `cis_audit_privileged` | 6.2.3.10 | Ensure use of privileged commands are collected | 2 | 2 |
+| `cis_audit_group` | 6.2.3.11 | Ensure events that modify /etc/group information are collected | 2 | 2 |
+| `cis_audit_passwd` | 6.2.3.12 | Ensure events that modify /etc/passwd information are collected | 2 | 2 |
+| `cis_audit_shadow` | 6.2.3.13 | Ensure events that modify /etc/shadow and /etc/gshadow are collected | 2 | 2 |
+| `cis_audit_opasswd` | 6.2.3.14 | Ensure events that modify /etc/security/opasswd are collected | 2 | 2 |
+| `cis_audit_nsswitch` | 6.2.3.15 | Ensure events that modify /etc/nsswitch.conf file are collected | 2 | 2 |
+| `cis_audit_pam` | 6.2.3.16 | Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected | 2 | 2 |
+| `cis_audit_access` | 6.2.3.17 | Ensure unsuccessful file access attempts are collected | 2 | 2 |
+| `cis_audit_perm_mod` | 6.2.3.18 | Ensure discretionary access control permission modification events are collected | 2 | 2 |
+| `cis_audit_mounts` | 6.2.3.19 | Ensure successful file system mounts are collected | 2 | 2 |
+| `cis_audit_session` | 6.2.3.20 | Ensure session initiation information is collected | 2 | 2 |
+| `cis_audit_logins` | 6.2.3.21 | Ensure login and logout events are collected | 2 | 2 |
+| `cis_audit_delete` | 6.2.3.22 | Ensure file deletion events by users are collected | 2 | 2 |
+| `cis_audit_mac_policy` | 6.2.3.23 | Ensure events that modify the system's Mandatory Access Controls are collected | 2 | 2 |
+| `cis_audit_chcon` | 6.2.3.24 | Ensure successful and unsuccessful attempts to use the chcon command are collected | 2 | 2 |
+| `cis_audit_setfacl` | 6.2.3.25 | Ensure successful and unsuccessful attempts to use the setfacl command are collected | 2 | 2 |
+| `cis_audit_chacl` | 6.2.3.26 | Ensure successful and unsuccessful attempts to use the chacl command are collected | 2 | 2 |
+| `cis_audit_usermod` | 6.2.3.27 | Ensure successful and unsuccessful attempts to use the usermod command are collected | 2 | 2 |
+| `cis_audit_kernel_modules` | 6.2.3.28 | Ensure kernel module loading unloading and modification is collected | 2 | 2 |
+| `cis_set_audit_immutable` | 6.2.3.29 | Ensure the audit configuration is immutable | 2 | 2 |
+| `cis_check_audit_rules_loaded` | 6.2.3.30 | Ensure the running and on disk configuration is the same | 2 | 2 |
+| `cis_set_audit_log_dir_mode` | 6.2.4.1 | Ensure the audit log file directory mode is configured | 2 | 2 |
+| `cis_set_audit_log_mode` | 6.2.4.2 | Ensure audit log files mode is configured | 2 | 2 |
+| `cis_set_audit_log_owner` | 6.2.4.3 | Ensure audit log files owner is configured | 2 | 2 |
+| `cis_set_audit_log_group` | 6.2.4.4 | Ensure audit log files group owner is configured | 2 | 2 |
+| `cis_set_audit_conf_mode` | 6.2.4.5 | Ensure audit configuration files mode is configured | 2 | 2 |
+| `cis_set_audit_conf_owner` | 6.2.4.6 | Ensure audit configuration files owner is configured | 2 | 2 |
+| `cis_set_audit_conf_group` | 6.2.4.7 | Ensure audit configuration files group owner is configured | 2 | 2 |
+| `cis_set_audit_tools_mode` | 6.2.4.8 | Ensure audit tools mode is configured | 2 | 2 |
+| `cis_set_audit_tools_owner` | 6.2.4.9 | Ensure audit tools owner is configured | 2 | 2 |
+| `cis_set_audit_tools_group` | 6.2.4.10 | Ensure audit tools group owner is configured | 2 | 2 |
+| `cis_install_aide` | 6.3.1 | Ensure AIDE is installed | 1 | 1 |
+| `cis_enable_aide_check` | 6.3.2 | Ensure filesystem integrity is regularly checked | 1 | 1 |
+| `cis_set_aide_audit_tools` | 6.3.3 | Ensure cryptographic mechanisms are used to protect the integrity of audit tools | 2 | 2 |
 
 ## Report
 
@@ -390,6 +469,13 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - Password aging (5.4.1) is set in /etc/login.defs for new users. Existing users are only changed when `cis_password_aging_existing_users` is true, because a user whose password is older than `cis_pass_max_days` plus `cis_inactive_days` is locked at once. Otherwise the report lists the users to fix.
 - `cis_set_system_account_shells` (5.4.2.7) sets nologin on system accounts and `cis_lock_nologin_accounts` (5.4.2.8) locks the password of accounts without a login shell. Check service accounts that need a shell first.
 - `cis_set_shell_timeout` (5.4.3.2) makes TMOUT read-only, so users cannot turn the idle logout off.
+- Logging (6.1) uses rsyslog, with journald forwarding to it. For journald only, turn off `cis_set_journald_forward_to_syslog` and the 6.1.2 rsyslog rules. `cis_set_journald_storage` keeps the journal on disk, so check /var/log has room.
+- `cis_set_logfile_access` (6.1.3.1) removes extra permissions from files in /var/log and changes the owner or group to root where it is not one the benchmark allows. A service that writes its own log as another user may need its logging set up again.
+- auditd (6.2) is level 2. `cis_enable_audit_at_boot` and `cis_set_audit_backlog_limit` change the kernel command line, which needs a reboot; the report says so. `cis_auditd_disk_full_action` and `cis_auditd_admin_space_left_action` drop the host to single user mode (or halt it) when the audit disk fills, so give /var/log/audit its own space. The default `cis_auditd_space_left_action` is `email`, which only warns if a working MTA can deliver mail to root (2.1.2 keeps it local only); without one, set it to `exec` with a script or to `single`.
+- `cis_set_audit_immutable` (6.2.3.29) adds `-e 2`. After that the audit rules cannot change until the next boot, so later rule changes are reported as needing a reboot. Turn it on last.
+- `cis_audit_privileged` (6.2.3.10) writes a rule for every setuid and setgid program found on local file systems not mounted nosuid or noexec. Run the role again after installing software that adds one.
+- `cis_check_audit_rules_loaded` (6.2.3.30) is manual. The report shows the `augenrules --check` result.
+- `cis_install_aide` (6.3.1) builds the AIDE database with `aideinit` when there is none. This reads the whole file system and can take several minutes. Set `cis_aide_init: false` to build it yourself.
 - The ufw rules (4.1) can lock you out. The SSH ports from `sshd -T` are allowed before ufw is enabled (`cis_ufw_allow_ssh`), but anything else the host serves needs a rule in `cis_ufw_allow_in` first. `cis_set_ufw_default_outgoing` (level 2) blocks all outgoing traffic except `cis_ufw_allow_out`, so check that list covers DNS, DHCP, NTP, package mirrors and anything else the host talks to. Test on a host with console access first.
 - Network rules (3.3) can break hosts that route traffic. `cis_disable_ip_forward` and the forwarding rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) passing traffic. The `accept_ra` rules (3.3.2.7, 3.3.2.8) stop IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these off where needed.
 - If /etc/ufw/sysctl.conf sets one of the 3.3 parameters to a different value, the line is changed to the CIS value, because ufw loads that file after /etc/sysctl.d.

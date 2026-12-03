@@ -362,6 +362,21 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_default_umask') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_journald') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_journald_storage') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_file_create_mode') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_remote_host') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_logfile_access') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_audit_at_boot') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_keep_logs') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_audit_sudoers') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_audit_privileged') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_audit_rules_loaded') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_install_aide') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_aide_check') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_aide_audit_tools') | first).status == 'passed'
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 
@@ -381,6 +396,43 @@
           - "'blacklist fat' not in cis_modprobe_text"
         fail_msg: "fat row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
       when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'in', ['vfat', 'msdos', 'fat']) | list | length > 0
+
+    - name: Read logging, auditd and AIDE settings (6.1 - 6.3)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "journald=$(grep -v '^#' /etc/systemd/journald.conf.d/60-cis_hardening.conf | sort | paste -sd,)"
+          echo "rsyslog=$(systemctl is-active rsyslog)"
+          echo "auditd=$(systemctl is-active auditd)"
+          echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
+          echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
+          echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
+          echo "check=$(augenrules --check 2>&1 | tail -1)"
+          echo "logdir=$(stat -c %a /var/log/audit)"
+          echo "aidedb=$(test -f /var/lib/aide/aide.db && echo yes)"
+          echo "aidetools=$(grep -c '^/usr/sbin/au.* p+i+n+u+g+s+b+acl+xattrs+sha512' /etc/aide/aide.conf)"
+          echo "aidetimer=$(systemctl is-enabled dailyaidecheck.timer)"
+        executable: /bin/bash
+      register: s6
+      changed_when: false
+
+    - name: Assert logging, auditd and AIDE settings (6.1 - 6.3)
+      vars:
+        s6v: "{{ dict(s6.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - s6v.journald == '[Journal],Compress=yes,ForwardToSyslog=yes,Storage=persistent'
+          - s6v.rsyslog == 'active'
+          - s6v.auditd == 'active'
+          - s6v.grub | int > 0
+          - s6v.keep == 'keep_logs'
+          - s6v.loaded | int >= 4
+          - s6v.check is search('No change')
+          - s6v.logdir in ['700', '710', '740', '750']
+          - s6v.aidedb == 'yes'
+          - s6v.aidetools | int == 6
+          - s6v.aidetimer == 'enabled'
+        fail_msg: "{{ s6.stdout_lines }}"
 
     - name: Check for /snap/bin
       ansible.builtin.stat:

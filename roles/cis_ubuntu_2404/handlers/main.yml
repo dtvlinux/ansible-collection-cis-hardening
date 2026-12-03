@@ -43,3 +43,36 @@
     cmd: sshd -t && systemctl try-reload-or-restart ssh
   changed_when: false
   when: not __cis_audit
+
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart rsyslog
+  ansible.builtin.systemd_service:
+    name: rsyslog
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+# auditd rereads auditd.conf on SIGHUP.
+- name: Reload auditd
+  ansible.builtin.command:
+    cmd: pkill -HUP -x auditd
+  changed_when: false
+  failed_when: false
+  when: not __cis_audit
+
+# While the rules are immutable they only load at boot.
+- name: Load audit rules
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      auditctl -s | grep -q '^enabled 2' && exit 0
+      augenrules --load
+    executable: /bin/bash
+  changed_when: false
+  when: not __cis_audit
