@@ -396,6 +396,12 @@
       loop_control:
         label: "{{ item.id }}"
 
+    - name: Check no rule was skipped for lack of a result
+      ansible.builtin.assert:
+        that:
+          - converge_report.rules | selectattr('status', 'equalto', 'skipped') | map(attribute='detail') | select('search', 'no result') | list | length == 0
+        fail_msg: A rule has no result, a task result may have been replaced
+
     - name: Check the ext4 in-use warning
       ansible.builtin.assert:
         that:
