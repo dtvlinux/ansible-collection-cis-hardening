@@ -17,6 +17,22 @@
   when: __cis_rule_state['cis_secure_world_writable'].enabled
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# The report keeps the first 20 paths. The full list goes to a file on the
+# host, so a change can be undone.
+- name: Write the full list of world writable changes (7.1.11)
+  ansible.builtin.copy:
+    dest: /var/log/cis_hardening_world_writable_{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.log
+    content: "{{ __cis_world_writable.stdout_lines | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_ww_list
+  when:
+    - __cis_rule_state['cis_secure_world_writable'].enabled
+    - not __cis_audit
+    - __cis_world_writable.stdout_lines | default([]) | length > 0
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
 - name: Find files without an owner or group (7.1.12)
   ansible.builtin.script:
     cmd: cis_local_files.sh unowned
@@ -45,7 +61,8 @@
       {%- set si = __cis_setid.stdout_lines | default([]) -%}
       {%- if __cis_world_writable.stdout_lines is defined -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_secure_world_writable', 'status': fix if ww else 'passed',
-            'detail': (('not compliant: ' if __cis_audit else 'fixed: ') ~ ww[:20] | join('; ')) if ww else 'none found'}] -%}
+            'detail': (('not compliant: ' if __cis_audit else 'fixed ' ~ ww | length ~ ', first 20: ') ~ ww[:20] | join('; ')
+                       ~ ((', full list in ' ~ __cis_ww_list.dest) if __cis_ww_list.dest is defined else '')) if ww else 'none found'}] -%}
       {%- endif -%}
       {%- if __cis_unowned.stdout_lines is defined -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_check_unowned_files', 'status': 'failed' if uo else 'passed',

@@ -53,9 +53,38 @@ argument_specs:
         description: Report file formats.
       cis_banner_text:
         type: str
+        default: |
+          #--------------------------------------------------------------#
+          #                                                              #
+          #               WARNING - AUTHORIZED ACCESS ONLY               #
+          #                                                              #
+          #  This system is intended for authorized business use only.   #
+          #  All activity on this system is monitored and recorded.      #
+          #                                                              #
+          #  Unauthorized access or use is prohibited and may be subject #
+          #  to disciplinary action and/or legal prosecution.            #
+          #                                                              #
+          #  By logging in, you consent to this monitoring.              #
+          #                                                              #
+          #--------------------------------------------------------------#
         description: Banner text for /etc/motd, /etc/issue and /etc/issue.net.
       cis_gdm_banner_text:
         type: str
+        default: |
+          WARNING - AUTHORIZED ACCESS ONLY
+
+          This system is intended for authorized
+          business use only.
+
+          All activity on this system is
+          monitored and recorded.
+
+          Unauthorized access or use is prohibited
+          and may be subject to disciplinary action
+          and/or legal prosecution.
+
+          By logging in, you consent to this
+          monitoring.
         description: Banner text for the GDM login screen.
       cis_sshd_banner_file:
         type: path
@@ -82,12 +111,17 @@ argument_specs:
         description: kernel.yama.ptrace_scope value for cis_restrict_ptrace.
       cis_sshd_ciphers:
         type: str
+        default: -3des-cbc,aes128-cbc,aes192-cbc,aes256-cbc,chacha20-poly1305@openssh.com
         description: Ciphers value for sshd. A leading - removes them from the defaults.
       cis_sshd_kex_algorithms:
         type: str
+        default: -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
         description: KexAlgorithms value for sshd.
       cis_sshd_macs:
         type: str
+        default: "-hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,\
+          hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,\
+          hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com"
         description: MACs value for sshd.
       cis_sshd_client_alive_interval:
         type: int
@@ -280,6 +314,22 @@ argument_specs:
       cis_ufw_allow_out:
         type: list
         elements: dict
+        default:
+          - port: '53'
+            proto: any
+            comment: DNS
+          - port: '67'
+            proto: udp
+            comment: DHCP
+          - port: '80'
+            proto: tcp
+            comment: HTTP
+          - port: '123'
+            proto: udp
+            comment: NTP
+          - port: '443'
+            proto: tcp
+            comment: HTTPS
         description:
           - Outgoing ufw rules (port, proto, to_ip, comment).
           - Used only when cis_set_ufw_default_outgoing is on.
@@ -301,10 +351,24 @@ argument_specs:
       cis_ntp_pools:
         type: list
         elements: dict
+        default:
+          - name: ntp.ubuntu.com
+            options: iburst maxsources 4
+          - name: 0.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 1.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 2.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 3.ubuntu.pool.ntp.org
+            options: iburst maxsources 2
         description: Time pools, each with name and options.
       cis_ntp_servers:
         type: list
         elements: dict
+        default:
+          - name: time.google.com
+            options: iburst
         description: Time servers, each with name and options.
       cis_disable_cramfs:
         type: bool

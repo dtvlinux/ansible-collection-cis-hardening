@@ -53,6 +53,7 @@
   when:
     - __cis_rule_state['cis_set_root_path'].enabled
     - __cis_rp.value.ENV | length > 0
+    - __cis_rp.clean.ENV | length > 0
     - __cis_rp.value.ENV != __cis_rp.clean.ENV
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
@@ -69,6 +70,7 @@
   when:
     - __cis_rule_state['cis_set_root_path'].enabled
     - __cis_rp.value[item.value] | length > 0
+    - __cis_rp.clean[item.value] | length > 0
     - __cis_rp.value[item.value] != __cis_rp.clean[item.value]
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"

@@ -15,6 +15,25 @@
       {%- endfor -%}
       {{ ns.out }}
 
+# ufw sits next to any other firewall that is already managing rules. The
+# rules are not touched, the report shows a warning.
+- name: Warn about other firewalls (4.1)
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set svc = ansible_facts.services | default({}) -%}
+      {%- set ns = namespace(found=[]) -%}
+      {%- for name, label in {'firewalld.service': 'firewalld', 'nftables.service': 'nftables'}.items()
+            if name in svc and (svc[name].state | default('') == 'running' or svc[name].status | default('') == 'enabled') -%}
+      {%- set ns.found = ns.found + [label] -%}
+      {%- endfor -%}
+      {%- for pkg in ['iptables-persistent', 'netfilter-persistent'] if pkg in ansible_facts.packages and pkg not in ns.found -%}
+      {%- set ns.found = ns.found + [pkg] -%}
+      {%- endfor -%}
+      {%- set t = 'cis_enable_ufw' if 'cis_enable_ufw' in __cis_ufw_on else (__cis_ufw_on | first | default('')) -%}
+      {{ __cis_warnings | combine({t: 'other firewall found: ' ~ ns.found | join(', ')
+            ~ '; ufw does not manage its rules, check they do not conflict'} if ns.found and t else {}) }}
+  when: __cis_ufw_installed and __cis_ufw_on | length > 0
+
 - name: Report that ufw is not installed (4.1.2 - 4.1.5)
   ansible.builtin.set_fact:
     __cis_rows: >-

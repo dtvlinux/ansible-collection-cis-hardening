@@ -300,10 +300,10 @@ cis_install_apparmor: ~
 cis_enable_apparmor_bootloader: ~
 # 1.3.1.3 - Ensure all AppArmor Profiles are enforcing
 cis_enforce_apparmor_profiles: ~
-
-# 1.4 Bootloader
 # 1.3.1.4 - Ensure apparmor_restrict_unprivileged_unconfined is enabled
 cis_restrict_unprivileged_unconfined: ~
+
+# 1.4 Bootloader
 # 1.4.1 - Ensure bootloader password is set
 cis_set_grub_password: ~
 # 1.4.2 - Ensure access to bootloader config is configured

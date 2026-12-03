@@ -106,14 +106,23 @@
   register: __cis_pwquality_files
   check_mode: false
 
-# Lines elsewhere would fight with ours, so comment them out.
+- name: Check for /etc/security/pwquality.conf (5.3.3.2)
+  ansible.builtin.stat:
+    path: /etc/security/pwquality.conf
+  register: __cis_pwquality_conf
+  check_mode: false
+
+# Lines elsewhere would fight with ours, so comment them out. The main file
+# is left out when it does not exist yet, for example before libpam-pwquality
+# is installed.
 - name: Comment out other pwquality settings (5.3.3.2)
   ansible.builtin.replace:
     path: "{{ item.0 }}"
     regexp: '^(\s*{{ item.1.key }}\b{{ item.1.match | default("") }}.*)$'
     replace: '# \1'
   loop: >-
-    {{ (['/etc/security/pwquality.conf'] + __cis_pwquality_files.files | map(attribute='path') | list)
+    {{ ((['/etc/security/pwquality.conf'] if __cis_pwquality_conf.stat.exists else [])
+       + __cis_pwquality_files.files | map(attribute='path') | list)
        | product(__cis_ubuntu_2404_pwquality
                  + [{'toggle': 'cis_enable_pwquality_dictcheck', 'key': 'dictcheck', 'match': '\s*=\s*0\b'},
                     {'toggle': 'cis_enable_pwquality_enforcing', 'key': 'enforcing', 'match': '\s*=\s*0\b'}]

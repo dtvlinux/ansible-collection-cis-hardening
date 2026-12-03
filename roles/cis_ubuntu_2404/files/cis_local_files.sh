@@ -17,8 +17,11 @@ mounts() {
   done
 }
 
-# Paths other tools own and change all the time.
+# Paths other tools own and change all the time. Docker and LXD keep their
+# image layers and containers under */docker/* and */lxd/*, and a change
+# there can break a container.
 prune=( \( -path '*/containers/storage/*' -o -path '*/containerd/*' -o -path '*/kubelet/*'
+          -o -path '*/docker/*' -o -path '*/lxd/*'
           -o -path '/snap/*' -o -path '/boot/efi/*' \) -prune -o )
 
 while IFS= read -r m; do
