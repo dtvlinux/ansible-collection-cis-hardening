@@ -78,14 +78,14 @@
       {%- endfor -%}
       {{ {'max': ns.max, 'min': ns.min, 'warn': ns.warn, 'inactive': ns.inactive, 'risk': ns.risk, 'future': ns.future, 'uid0': ns.uid0,
           'gid0': ns.gid0, 'grp0': ns.grp0, 'shell': ns.shell | sort, 'lock': ns.lock | sort,
-          'skip': [__cis_connect_user, 'root'] | unique | list} }}
+          'skip': ([__cis_connect_user, 'root'] + (cis_password_aging_exclude_users | default([]))) | unique | list} }}
 
 - name: Build the chage list (5.4.1)
   ansible.builtin.set_fact:
     __cis_chage: >-
       {%- set ns = namespace(out=[]) -%}
       {#- A user the inactive lock would hit at once gets a password change at next login instead. -#}
-      {#- The connecting account and root are left alone; a forced change would break non-interactive login. -#}
+      {#- The connecting account, root, and cis_password_aging_exclude_users are left alone. -#}
       {%- if __cis_rule_state['cis_set_inactive_lock'].enabled -%}
       {%- for u in __cis_acct.risk if u not in __cis_acct.skip -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock', 'opt': '--lastday', 'value': '0', 'user': u}] -%}
@@ -96,7 +96,7 @@
             ('cis_set_pass_min_days', '--mindays', cis_pass_min_days, 'min'),
             ('cis_set_pass_warn_age', '--warndays', cis_pass_warn_age, 'warn'),
             ('cis_set_inactive_lock', '--inactive', cis_inactive_days, 'inactive')] if __cis_rule_state[t].enabled -%}
-      {%- for u in __cis_acct[key] if not (u in __cis_acct.skip and u in __cis_acct.risk) -%}
+      {%- for u in __cis_acct[key] if u not in __cis_acct.skip -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'opt': opt, 'value': val | string, 'user': u}] -%}
       {%- endfor -%}
       {%- endfor -%}
@@ -233,10 +233,10 @@
       {%- set rootst = (out | select('match', '^ROOTSTATUS=') | first | default('ROOTSTATUS='))[11:] -%}
       {%- set aging = not (cis_password_aging_existing_users | bool) or __cis_audit -%}
       {%- set checks = [
-            ('cis_set_pass_max_days', __cis_acct.max if aging else [], 'users to fix with chage --maxdays: '),
-            ('cis_set_pass_min_days', __cis_acct.min if aging else [], 'users to fix with chage --mindays: '),
-            ('cis_set_pass_warn_age', __cis_acct.warn if aging else [], 'users to fix with chage --warndays: '),
-            ('cis_set_inactive_lock', __cis_acct.inactive if aging else [], 'users to fix with chage --inactive: '),
+            ('cis_set_pass_max_days', (__cis_acct.max | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --maxdays: '),
+            ('cis_set_pass_min_days', (__cis_acct.min | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --mindays: '),
+            ('cis_set_pass_warn_age', (__cis_acct.warn | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --warndays: '),
+            ('cis_set_inactive_lock', (__cis_acct.inactive | reject('in', __cis_acct.skip) | list) if aging else [], 'users to fix with chage --inactive: '),
             ('cis_check_password_change_dates', __cis_acct.future, 'last password change in the future: '),
             ('cis_check_uid_0', __cis_acct.uid0, 'other UID 0 accounts: '),
             ('cis_check_root_gid_0', __cis_acct.gid0, 'GID 0 problem: '),
@@ -251,27 +251,35 @@
                           ('cis_lock_nologin_accounts', __cis_acct.lock)] if __cis_rule_state[t].enabled and not todo -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to change'}] -%}
       {%- endfor -%}
-      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and __cis_acct.risk -%}
       {%- set forced = __cis_acct.risk | reject('in', __cis_acct.skip) | list -%}
-      {%- set kept = __cis_acct.risk | select('in', __cis_acct.skip) | list -%}
-      {%- set ns.parts = [] -%}
-      {%- if forced -%}
-      {%- set ns.parts = ns.parts + [('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
-                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')] -%}
-      {%- endif -%}
-      {%- if kept -%}
-      {%- set ns.parts = ns.parts + ['left unchanged, a forced password change would break non-interactive login: ' ~ kept | join(', ')] -%}
-      {%- endif -%}
-      {%- if ns.parts -%}
+      {%- if __cis_rule_state['cis_set_inactive_lock'].enabled and forced -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_inactive_lock',
-            'status': 'failed' if (aging or kept) else 'changed',
-            'detail': ns.parts | join('; ')}] -%}
-      {%- endif -%}
+            'status': 'failed' if aging else 'changed',
+            'detail': ('these users would be locked at once, with cis_password_aging_existing_users they get chage -d 0 instead: '
+                       if aging else 'forced a password change at next login (chage -d 0) instead of locking: ') ~ forced | join(', ')}] -%}
       {%- endif -%}
       {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pass_min_days', 'status': 'manual',
             'detail': 'PASS_MIN_DAYS ' ~ cis_pass_min_days ~ ', check it matches site policy'}] -%}
       {%- endif -%}
+      {{ ns.out }}
+
+- name: Warn about accounts left out of password aging (5.4.1)
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set ns = namespace(out=__cis_warnings) -%}
+      {%- for t, key in [
+            ('cis_set_pass_max_days', 'max'),
+            ('cis_set_pass_min_days', 'min'),
+            ('cis_set_pass_warn_age', 'warn'),
+            ('cis_set_inactive_lock', 'inactive')] if __cis_rule_state[t].enabled -%}
+      {%- set names = __cis_acct[key] + (__cis_acct.risk if t == 'cis_set_inactive_lock' else []) -%}
+      {%- set left = names | select('in', __cis_acct.skip) | unique | list -%}
+      {%- if left -%}
+      {%- set ns.out = ns.out | combine({t: 'left unchanged: ' ~ left | join(', ')
+            ~ ' (the connecting account, root, and cis_password_aging_exclude_users are not changed)'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
       {{ ns.out }}
 
 - name: Record account results (5.4)

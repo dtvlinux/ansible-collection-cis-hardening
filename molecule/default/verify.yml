@@ -598,22 +598,25 @@
           - space_row.status == 'passed'
         fail_msg: "Unexpected rows: {{ full_row }} {{ space_row }}"
 
-    # chage -d 0 must not hit the connecting account or root. A throwaway
-    # user with an old password should still get the forced change.
-    - name: Check that chage -d 0 skips the connecting account and root
+    # The connecting account, root, and cis_password_aging_exclude_users
+    # must not get chage -d 0. A throwaway user with an old password should
+    # still get the forced change. The exclusion is a warning, not a failure.
+    - name: Check that chage skips the connecting account, root and an excluded user
       block:
-        - name: Save shadow lines and set an old last change on molecule, root and a test user
+        - name: Save shadow lines and set an old last change on molecule, root and test users
           ansible.builtin.shell:
             cmd: |
               set -euo pipefail
               umask 077
               getent shadow molecule root > /root/cis-aging-shadow.bak
-              if ! getent passwd cistage >/dev/null; then
-                useradd -m -s /bin/bash cistage
-              fi
+              for u in cistage cisexclude; do
+                if ! getent passwd "$u" >/dev/null; then
+                  useradd -m -s /bin/bash "$u"
+                fi
+              done
               # A prehashed password, so pam_pwquality is not applied.
               hash="$(openssl passwd -6 -salt cishardening 'Aa1!Bb2@Cc3#')"
-              for u in molecule root cistage; do
+              for u in molecule root cistage cisexclude; do
                 cur="$(getent shadow "$u" | cut -d: -f2)"
                 case "$cur" in
                   \$*) ;;
@@ -629,13 +632,13 @@
             name: dtvlinux.cis_hardening.cis_ubuntu_2404
           vars:
             cis_password_aging_existing_users: true
-            cis_fail_on_error: false
+            cis_password_aging_exclude_users: [cisexclude]
             cis_report_dir: "{{ report_root }}/verify-aging"
 
         - name: Read lastchg after the aging run
           ansible.builtin.command:
             argv: [getent, shadow, "{{ item }}"]
-          loop: [molecule, root, cistage]
+          loop: [molecule, root, cistage, cisexclude]
           register: aging_after
           changed_when: false
 
@@ -646,25 +649,25 @@
               {{ dict(aging_after.results | map(attribute='item')
                  | zip(aging_after.results | map(attribute='stdout'))) }}
 
-        - name: Check molecule and root were left unchanged and the test user was forced
+        - name: Check exclusions were warned and the other test user was forced
           vars:
-            inactive_rows: "{{ aging_report.rules | selectattr('toggle', 'equalto', 'cis_set_inactive_lock') | list }}"
-            kept_rows: "{{ inactive_rows | selectattr('detail', 'search', 'left unchanged') | list }}"
-            forced_rows: "{{ inactive_rows | selectattr('detail', 'search', 'chage -d 0') | list }}"
+            inactive_row: "{{ aging_report.rules | selectattr('toggle', 'equalto', 'cis_set_inactive_lock') | first }}"
           ansible.builtin.assert:
             that:
               - aging_lastchg.molecule.split(':')[2] == '1'
               - aging_lastchg.root.split(':')[2] == '1'
+              - aging_lastchg.cisexclude.split(':')[2] == '1'
               - aging_lastchg.cistage.split(':')[2] == '0'
-              - kept_rows | length > 0
-              - kept_rows[0].detail is search('molecule')
-              - kept_rows[0].detail is search('root')
-              - forced_rows | length > 0
-              - forced_rows[0].detail is search('cistage')
+              - inactive_row.status == 'changed'
+              - inactive_row.detail is search('chage -d 0')
+              - inactive_row.detail is search('cistage')
+              - inactive_row.warning is search('molecule')
+              - inactive_row.warning is search('root')
+              - inactive_row.warning is search('cisexclude')
             fail_msg: >-
-              lastchg={{ aging_lastchg }} rows={{ inactive_rows }}
+              lastchg={{ aging_lastchg }} row={{ inactive_row }}
       always:
-        - name: Restore molecule and root and remove the test user
+        - name: Restore molecule and root and remove the test users
           ansible.builtin.shell:
             cmd: |
               set -euo pipefail
@@ -686,8 +689,10 @@
                 done < /root/cis-aging-shadow.bak
                 rm -f /root/cis-aging-shadow.bak
               fi
-              if getent passwd cistage >/dev/null; then
-                userdel -r cistage
-              fi
+              for u in cistage cisexclude; do
+                if getent passwd "$u" >/dev/null; then
+                  userdel -r "$u"
+                fi
+              done
             executable: /bin/bash
           changed_when: true

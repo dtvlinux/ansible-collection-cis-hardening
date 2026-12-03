@@ -101,6 +101,8 @@ cis_inactive_days: 45
 # Off by default: a user whose password is older than the new maximum is
 # expired at once and can be locked out. The report lists them instead.
 cis_password_aging_existing_users: false
+# Extra accounts left out of chage, on top of the connecting account and root.
+cis_password_aging_exclude_users: []
 cis_shell_timeout: 900
 cis_default_umask: "027"
 
