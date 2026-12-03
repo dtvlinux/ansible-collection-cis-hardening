@@ -28,6 +28,15 @@ argument_specs:
         type: bool
         default: true
         description: Fail at the end of an enforce run when a rule failed.
+      cis_allow_connection_lockout:
+        type: bool
+        default: false
+        description:
+          - Before any change the role stops when a rule that is on would lock out the account Ansible connects as.
+          - The rules are 5.4.2.7 (nologin on a system account), 5.1.20 (PermitRootLogin no when connecting as root)
+            and 5.1.4 (AllowUsers or AllowGroups that do not cover the account).
+          - Set true to apply the rules anyway. The report then shows a warning.
+          - Audit runs never stop and always show the warning.
       cis_audit_fail_on_noncompliance:
         type: bool
         default: false

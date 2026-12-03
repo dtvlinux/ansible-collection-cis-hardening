@@ -523,8 +523,8 @@
         fail_msg: "Unexpected audit report: {{ audit_report.summary }} {{ audit_report.rules | selectattr('status', 'equalto', 'failed') | list }}"
         success_msg: "Audit report: {{ audit_report.summary }}"
 
-    # The account Ansible connects as is molecule, in group sudo. AllowUsers
-    # without it must be left out and reported, AllowGroups with sudo is fine.
+    # The account Ansible connects as is molecule, in group sudo. An AllowUsers
+    # list without it is a lockout. An audit run only warns about it.
     - name: Audit with an AllowUsers list that does not include the connecting user
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404
@@ -543,16 +543,46 @@
       ansible.builtin.set_fact:
         lockout_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit-lockout/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
 
-    - name: Check the lockout guard reported AllowUsers and not AllowGroups
+    - name: Check the audit run warned about AllowUsers and did not stop
       vars:
         access_row: "{{ lockout_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first }}"
       ansible.builtin.assert:
         that:
-          - access_row.status == 'failed'
-          - access_row.detail is search('did not set AllowUsers')
-          - access_row.detail is search('molecule')
-          - access_row.detail is not search('AllowGroups')
+          - access_row.warning is search('would lock out the account Ansible connects as')
+          - access_row.warning is search('AllowUsers')
+          - access_row.warning is search('molecule')
         fail_msg: "Unexpected row: {{ access_row }}"
+
+    # A run that changes the host must stop before any change.
+    - name: Run the role with an AllowUsers list that does not include the connecting user
+      block:
+        - name: Apply the role with the lockout configured
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_configure_sshd_access: true
+            cis_sshd_allow_users: [nobody]
+        - name: Fail when the lockout check did not stop the run
+          ansible.builtin.fail:
+            msg: The lockout check did not stop the run
+      rescue:
+        - name: Check the run stopped with the rule and the fix in the message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('5.1.4 cis_configure_sshd_access')
+              - ansible_failed_result.msg is search('Nothing was changed')
+              - ansible_failed_result.msg is search('cis_allow_connection_lockout')
+            fail_msg: "{{ ansible_failed_result.msg }}"
+
+    - name: Read the sshd drop-in after the stopped run
+      ansible.builtin.slurp:
+        src: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+      register: lockout_sshd_file
+
+    - name: Check the stopped run did not write AllowUsers
+      ansible.builtin.assert:
+        that:
+          - "'AllowUsers' not in (lockout_sshd_file.content | b64decode)"
 
     # The role default for the four auditd actions is syslog. Two rules fail
     # with the reason, and disk_error_action syslog is a CIS value.

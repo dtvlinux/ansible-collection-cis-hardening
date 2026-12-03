@@ -4,46 +4,6 @@
 - name: SSH server (5.1)
   when: "'openssh-server' in ansible_facts.packages"
   block:
-    # Settings that would lock out the account Ansible connects as are left
-    # out and the rule is reported as failed. AllowUsers and AllowGroups
-    # entries can be names or patterns with * and ?. A user@host entry is
-    # matched on the user part.
-    - name: Find sshd settings that would lock out the connecting account (5.1.4, 5.1.20)
-      ansible.builtin.set_fact:
-        __cis_ssh_skip: >-
-          {%- set u = __cis_connect_user -%}
-          {%- set ns = namespace(out={}, ok_users=false, ok_groups=false) -%}
-          {%- for e in cis_sshd_allow_users | map('regex_replace', '@.*$', '') | reject('match', '^!') -%}
-          {%- if u is match('^' ~ (e | regex_escape | replace('\\*', '.*') | replace('\\?', '.')) ~ '$') -%}
-          {%- set ns.ok_users = true -%}{%- endif -%}
-          {%- endfor -%}
-          {%- for e in cis_sshd_allow_groups | reject('match', '^!') -%}
-          {%- for g in __cis_connect_groups -%}
-          {%- if g is match('^' ~ (e | regex_escape | replace('\\*', '.*') | replace('\\?', '.')) ~ '$') -%}
-          {%- set ns.ok_groups = true -%}{%- endif -%}
-          {%- endfor -%}
-          {%- endfor -%}
-          {%- if __cis_rule_state['cis_disable_sshd_root_login'].enabled and u == 'root' -%}
-          {%- set ns.out = ns.out | combine({'PermitRootLogin': 'Ansible connects as root'}) -%}
-          {%- endif -%}
-          {%- if __cis_rule_state['cis_configure_sshd_access'].enabled and cis_sshd_allow_users | length > 0 and not ns.ok_users -%}
-          {%- set ns.out = ns.out | combine({'AllowUsers': 'cis_sshd_allow_users does not include ' ~ u ~ ', the account Ansible connects as'}) -%}
-          {%- endif -%}
-          {%- if __cis_rule_state['cis_configure_sshd_access'].enabled and cis_sshd_allow_groups | length > 0 and not ns.ok_groups -%}
-          {%- set ns.out = ns.out | combine({'AllowGroups': 'cis_sshd_allow_groups does not include a group of ' ~ u ~ ', the account Ansible connects as'}) -%}
-          {%- endif -%}
-          {{ ns.out }}
-
-    - name: Report the sshd settings that were left out (5.1.4, 5.1.20)
-      ansible.builtin.set_fact:
-        __cis_rows: >-
-          {%- set ns = namespace(out=__cis_rows) -%}
-          {%- for opt, why in __cis_ssh_skip.items() -%}
-          {%- set ns.out = ns.out + [{'toggle': 'cis_disable_sshd_root_login' if opt == 'PermitRootLogin' else 'cis_configure_sshd_access',
-                'status': 'failed', 'detail': 'did not set ' ~ opt ~ ': ' ~ why}] -%}
-          {%- endfor -%}
-          {{ ns.out }}
-
     - name: Read the sshd drop-in before the changes (5.1)
       ansible.builtin.slurp:
         src: "{{ __cis_ubuntu_2404_sshd_file }}"
@@ -68,9 +28,7 @@
               if cis_sshd_allow_groups | length > 0 else []) }}
       loop_control:
         label: "{{ item.option }}"
-      when:
-        - item.toggles | select('in', __cis_on_toggles) | list | length > 0
-        - item.option not in __cis_ssh_skip
+      when: item.toggles | select('in', __cis_on_toggles) | list | length > 0
       vars:
         __cis_on_toggles: "{{ __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
       register: __cis_sshd_opts

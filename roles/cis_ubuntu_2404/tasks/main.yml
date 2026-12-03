@@ -11,6 +11,10 @@
         __cis_rules: "{{ __cis_ubuntu_2404_rules }}"
       tags: always
 
+    - name: Check the rules would not lock out the connecting account
+      ansible.builtin.import_tasks: 00_lockout_check.yml
+      tags: always
+
     - name: Filesystem kernel modules (1.1.1)
       ansible.builtin.import_tasks: 01_kernel_modules.yml
       tags: cis_ubuntu_2404_kernel_modules
