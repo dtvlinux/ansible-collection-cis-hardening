@@ -389,6 +389,13 @@
         fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
         success_msg: "Converge report: {{ converge_report.summary }}"
 
+    - name: List the skipped rules with the reason
+      ansible.builtin.debug:
+        msg: "{{ item.id }} {{ item.toggle }} - {{ item.detail }}"
+      loop: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+
     - name: Check the ext4 in-use warning
       ansible.builtin.assert:
         that:
