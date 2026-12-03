@@ -620,12 +620,13 @@
               if ! getent passwd cistage >/dev/null; then
                 useradd -M -s /bin/bash cistage
               fi
-              pw="$(head -c 18 /dev/urandom | base64 | tr -d '\n')"
+              # A prehashed password, so pam_pwquality is not applied.
+              hash="$(openssl passwd -6 -salt cishardening 'Aa1!Bb2@Cc3#')"
               for u in molecule root cistage; do
-                hash="$(getent shadow "$u" | cut -d: -f2)"
-                case "$hash" in
+                cur="$(getent shadow "$u" | cut -d: -f2)"
+                case "$cur" in
                   \$*) ;;
-                  *) printf '%s:%s\n' "$u" "$pw" | chpasswd ;;
+                  *) printf '%s:%s\n' "$u" "$hash" | chpasswd -e ;;
                 esac
                 chage --lastday 1 "$u"
               done
