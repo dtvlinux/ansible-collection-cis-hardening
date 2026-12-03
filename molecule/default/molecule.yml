@@ -55,11 +55,7 @@ provisioner:
         cis_set_audit_backlog_limit: true
         cis_set_auditd_max_log_file: true
         cis_set_auditd_keep_logs: true
-        # Values CIS expects. The role default for these four is syslog.
-        cis_auditd_disk_full_action: single
-        cis_auditd_disk_error_action: syslog
-        cis_auditd_space_left_action: single
-        cis_auditd_admin_space_left_action: single
+        # The four action values follow the role defaults, which are CIS values.
         cis_set_auditd_disk_full_action: true
         cis_set_auditd_space_left_action: true
         cis_audit_sudoers: true

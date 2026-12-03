@@ -288,29 +288,29 @@ argument_specs:
           - 6.2.2.1 max_log_file in MB.
       cis_auditd_disk_full_action:
         type: str
-        default: syslog
+        default: single
         choices: [syslog, halt, single]
         description:
-          - 6.2.2.3 disk_full_action. syslog is the default and only logs a warning. CIS expects halt or single.
+          - 6.2.2.3 disk_full_action. Default is single (single-user mode). halt is also valid.
       cis_auditd_disk_error_action:
         type: str
         default: syslog
         choices: [syslog, single, halt]
         description:
-          - 6.2.2.3 disk_error_action. syslog is one of the values CIS expects.
+          - 6.2.2.3 disk_error_action. Default is syslog (up to 5 warnings). single and halt are also valid.
       cis_auditd_space_left_action:
         type: str
-        default: syslog
+        default: email
         choices: [syslog, email, exec, single, halt]
         description:
-          - 6.2.2.4 space_left_action. syslog is the default and only logs a warning. CIS expects email, exec, single or halt.
-          - email needs a working MTA.
+          - 6.2.2.4 space_left_action. Default is email, which needs a working MTA or it only logs.
+          - exec, single and halt are also valid.
       cis_auditd_admin_space_left_action:
         type: str
-        default: syslog
+        default: single
         choices: [syslog, single, halt]
         description:
-          - 6.2.2.4 admin_space_left_action. syslog is the default and only logs a warning. CIS expects single or halt.
+          - 6.2.2.4 admin_space_left_action. Default is single (single-user mode). halt is also valid.
       cis_aide_init:
         type: bool
         default: true
