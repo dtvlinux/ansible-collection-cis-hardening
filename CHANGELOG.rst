@@ -4,6 +4,26 @@ Dtvlinux.Cis\_Hardening Release Notes
 
 .. contents:: Topics
 
+v0.15.1
+=======
+
+Release Summary
+---------------
+
+Documentation rewrite for Galaxy. Unused plugins that were still listed on the Docs tab have been removed.
+
+Minor Changes
+-------------
+
+- Collection and role documentation rewritten so the Galaxy Docs tab covers only the roles and the ``apparmor_mode`` module.
+- The ``apparmor_mode`` module documentation now records ``version_added`` as 0.6.0 and documents check mode and return values.
+- galaxy.yml points ``repository`` and ``issues`` at the public GitHub repository. Support remains best-effort through https://dtvlinux.com/contact.
+
+Removed Features (previously deprecated)
+----------------------------------------
+
+- The unused ``disable_modules`` and ``dedicated_disk_partition`` modules, and the ``current_mount_options`` and ``dedicated_disk_size`` filters, have been removed. They were deprecated in 0.15.0.
+
 v0.15.0
 =======
 

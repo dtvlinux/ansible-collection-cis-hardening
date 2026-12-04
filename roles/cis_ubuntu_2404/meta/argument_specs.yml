@@ -3,8 +3,10 @@ argument_specs:
   main:
     short_description: Apply or audit the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0
     description:
-      - Applies the CIS rules this collection supports, or audits them with I(cis_audit_only).
+      - Applies the CIS rules this collection supports, or audits them with O(cis_audit_only).
       - Ends with a report of every rule and its status.
+    author:
+      - Michael Lucraft (@dtvlinux)
     options:
       cis_level:
         type: int

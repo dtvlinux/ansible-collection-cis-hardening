@@ -9,21 +9,32 @@ from __future__ import annotations
 DOCUMENTATION = r'''
 ---
 module: apparmor_mode
-short_description: Manage AppArmor profile modes (enforce or complain)
+short_description: Set all AppArmor profiles to enforce or complain mode
 author:
   - Michael Lucraft (@dtvlinux)
-version_added: "1.0.0"
+version_added: "0.6.0"
 description:
-  - "This module sets the mode for all AppArmor profiles found in /etc/apparmor.d/ to either 'enforce' or 'complain'."
-  - "It uses the aa-enforce and aa-complain utilities to apply changes."
-  - "The module validates that no unconfined processes (processes with a profile defined but running without it) exist before making changes."
+  - Sets every profile in C(/etc/apparmor.d/) to enforce or complain mode with C(aa-enforce) or C(aa-complain).
+  - Fails if any process is running unconfined while a profile is defined for it.
+  - The Ubuntu 24.04 role uses this module for CIS rule 1.3.1.3.
 options:
   mode:
     description:
-      - The desired mode for all AppArmor profiles.
+      - Mode to apply to every profile in C(/etc/apparmor.d/).
     required: true
     type: str
-    choices: [enforce, complain]
+    choices:
+      - enforce
+      - complain
+attributes:
+  check_mode:
+    support: full
+    description: Reports whether profiles would change, without running C(aa-enforce) or C(aa-complain).
+  diff_mode:
+    support: none
+    description: This module does not support diff mode.
+notes:
+  - Requires C(apparmor_status) and either C(aa-enforce) or C(aa-complain), usually from the C(apparmor-utils) package.
 '''
 
 EXAMPLES = r'''
@@ -37,42 +48,49 @@ EXAMPLES = r'''
 '''
 
 RETURN = r'''
----
 changed:
-  description: Whether any profiles were moved to a different mode.
+  description: Whether any profiles were, or would be, moved to a different mode.
   type: bool
   returned: always
+  sample: false
 msg:
-  description: Summary of the current state or actions taken.
+  description: Summary of the current state, or of the change made.
   type: str
   returned: always
+  sample: All AppArmor profiles are in enforce mode
 validation_results:
-  description: Detailed status of AppArmor profiles and confinement.
+  description: Status of loaded AppArmor profiles and confinement after validation.
   type: dict
   returned: always
   contains:
     profiles_correct:
-      description: Whether all loaded profiles match the requested mode.
+      description: Whether every loaded profile is already in the requested mode.
       type: bool
+      sample: true
     unconfined_ok:
-      description: Whether any processes are running unconfined despite having a profile.
+      description: Whether there are no unconfined processes that have a profile defined. The module fails when this is V(false).
       type: bool
+      sample: true
     status:
-      description: Raw counts from apparmor_status.
+      description: Counts parsed from C(apparmor_status).
       type: dict
       contains:
         profiles_loaded:
           description: Number of loaded AppArmor profiles.
           type: int
+          sample: 20
         enforce_profiles:
           description: Number of profiles in enforce mode.
           type: int
+          sample: 20
         complain_profiles:
           description: Number of profiles in complain mode.
           type: int
+          sample: 0
         unconfined_with_profile:
           description: Number of unconfined processes that have a profile defined.
           type: int
+          sample: 0
 '''
 
 from ansible.module_utils.basic import AnsibleModule
