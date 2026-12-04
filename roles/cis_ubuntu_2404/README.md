@@ -4,9 +4,11 @@ Applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 on Ubuntu 24.0
 
 The rules are grouped as in the benchmark: filesystem kernel modules and partitions (1.1), package management (1.2), AppArmor (1.3), bootloader (1.4), process hardening (1.5), banners (1.6), GDM (1.7), server and client services (2.1, 2.2), time synchronization (2.3), job schedulers (2.4), network (3.1 to 3.3), the ufw firewall (4.1), SSH (5.1), sudo (5.2), PAM (5.3) and user accounts (5.4).
 
+This is a hobby project and comes with no support. You can use the [contact page](https://dtvlinux.com/contact); the maintainer will respond on a best-efforts basis only. Anyone who uses this role does so at their own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
+
 ## Requirements
 
-- ansible-core 2.16 or later
+- ansible-core 2.17 or later
 - ansible.posix and community.general collections
 - Run with ``become: true``
 

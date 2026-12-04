@@ -1,9 +1,0 @@
----
-minor_changes:
-  - cis_ubuntu_2404 - a check before any change stops the run when a rule that is on would lock out the account Ansible connects as (5.4.2.7 nologin, 5.1.20 PermitRootLogin when connecting as root, AllowUsers and AllowGroups that do not cover it). New variable cis_allow_connection_lockout (default false) applies the rules anyway with a warning. Audit runs only warn.
-  - cis_ubuntu_2404 - the sshd drop-in is put back when sshd -t rejects it after a change.
-  - cis_ubuntu_2404 - 7.1.11 writes the full list of changed paths to /var/log/cis_hardening_world_writable_<time>.log and skips Docker and LXD paths.
-  - cis_ubuntu_2404 - the report warns when firewalld, nftables or iptables-persistent is found next to ufw.
-  - cis_ubuntu_2404 - argument_specs now has the default for cis_banner_text, cis_gdm_banner_text, cis_sshd_ciphers, cis_sshd_macs, cis_sshd_kex_algorithms, cis_ufw_allow_out, cis_ntp_pools and cis_ntp_servers.
-  - cis_ubuntu_2404 - cis_auditd_disk_full_action, cis_auditd_disk_error_action, cis_auditd_space_left_action and cis_auditd_admin_space_left_action default to the least disruptive values CIS accepts (single, syslog, email, single). email needs a working MTA or it only logs, single drops the host to single-user mode, and halt is also valid. The values can be overridden, or the rules turned off.
-  - cis_ubuntu_2404 - with cis_password_aging_existing_users, a user the inactive lock would hit at once gets chage -d 0 (a password change at next login) instead of being locked. The account Ansible connects as and root are left unchanged.

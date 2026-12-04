@@ -1,3 +1,0 @@
----
-minor_changes:
-  - The Molecule verifier runs the udf/squashfs and AllowUsers audit checks in one role pass. SSH connections use ControlPersist=300s. The profile_tasks callback is on so a run shows where the time goes.

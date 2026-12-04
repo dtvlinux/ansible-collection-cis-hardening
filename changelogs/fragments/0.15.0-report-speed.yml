@@ -1,3 +1,0 @@
----
-minor_changes:
-  - cis_common - build the report by grouping rows by toggle once, instead of scanning every row for each rule.

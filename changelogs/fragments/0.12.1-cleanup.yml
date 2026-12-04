@@ -1,4 +1,0 @@
----
-minor_changes:
-  - Documentation cleanup in the README files. Donation link remains ``https://donate.dtvlinux.com``.
-  - ansible-test sanity fixes for module documentation, argument specifications, and Python style. Module behaviour is unchanged.

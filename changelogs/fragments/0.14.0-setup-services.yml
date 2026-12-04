@@ -1,9 +1,0 @@
----
-minor_changes:
-  - cis_ubuntu_2404 - new v2.0.0 rules for APT sources, weak dependencies and APT file access (1.2.1.1 - 1.2.1.9).
-  - cis_ubuntu_2404 - new rule 1.3.1.4 sets kernel.apparmor_restrict_unprivileged_unconfined.
-  - cis_ubuntu_2404 - new rules for pam_motd, the SSH banner and their file access (1.6.4, 1.6.5, 1.6.9, 1.6.10).
-  - cis_ubuntu_2404 - new rule 1.7.7 turns off Wayland in GDM so Xwayland is not used.
-  - cis_ubuntu_2404 - new cron and at rules (2.4.1.1 - 2.4.2.1).
-  - cis_ubuntu_2404 - cis_sshd_banner_file sets the file for the SSH Banner option.
-  - cis_common - new file_access.yml tasks set owner, group and mode from rule data.

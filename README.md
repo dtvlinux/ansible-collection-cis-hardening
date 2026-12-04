@@ -11,7 +11,7 @@ An Ansible collection that provides automated security hardening for Linux syste
 - Python:
   - The Python interpreter version must meet Ansible Core's requirements.
 - Ansible Core:
-  - ansible-core 2.16 or later
+  - ansible-core 2.17 or later
 
 ## Installation
 
@@ -60,7 +60,7 @@ Certain hardening tasks restart services and will affect availability. Every rul
 
 ## Roles
 
-- ``cis_ubuntu_2404``: CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role README](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/roles/cis_ubuntu_2404/README.md) for every variable.
+- ``cis_ubuntu_2404``: CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role README](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) for every variable.
 - ``cis_common``: shared tasks used by the OS roles. It is not run on its own.
 
 ## Usage
@@ -90,13 +90,18 @@ Each rule has a toggle named after what it does, for example ``cis_disable_cramf
 
 At the end of a run the role shows a report with the status of each rule: passed, changed, failed, manual or skipped. A failed rule does not stop the other rules. The play fails at the end if any rule failed.
 
-Version 0.13.0 renamed all variables. Variables from 0.12.x and older are ignored with a warning. The role README has a table of old and new names.
+Version 0.13.0 renamed all variables. Variables from 0.12.x and older are ignored with a warning. The [role README](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) has a table of old and new names.
 
 ## Testing
 
 ansible-core versions tested:
 
+- ansible-core 2.17
+- ansible-core 2.18
+- ansible-core 2.19
 - ansible-core 2.20
+- ansible-core 2.21
+- ansible-core 2.22
 
 Molecule tests the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot). It audits the fresh VM, converges, checks idempotence, then checks the host, the report files and a second audit:
 
@@ -110,13 +115,13 @@ The scenario is Ubuntu 24.04, BIOS only. Last run: 1 December 2026, idempotent o
 
 ## Support
 
-This collection is provided on an as-is basis without any warranties, express or implied, and is not officially supported; however, issues logged via GitHub may be reviewed at the maintainer's sole discretion, with no guarantees of resolution, timeliness, or further assistance.
+This is a hobby project and comes with no support. You can use the [contact page](https://dtvlinux.com/contact); the maintainer will respond on a best-efforts basis only. Anyone who uses this collection does so at their own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
 [Donate](https://donate.dtvlinux.com)
 
 ## Release Notes and Roadmap
 
-See [changelog](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/CHANGELOG.rst) for more details.
+See CHANGELOG.rst in the collection for more details.
 
 ## Related Information
 

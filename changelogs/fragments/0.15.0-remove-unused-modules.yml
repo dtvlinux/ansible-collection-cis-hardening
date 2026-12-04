@@ -1,3 +1,0 @@
----
-removed_features:
-  - check_gpg_keys, check_listening_services, check_package_updates and check_repositories modules - removed. The roles stopped using them in 0.13.0 and they were deprecated for removal in 1.0.0. They failed ansible-test sanity on ansible-core 2.21 and 2.22. Anyone calling them directly needs another way to read this data.

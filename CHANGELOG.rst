@@ -4,6 +4,115 @@ Dtvlinux.Cis\_Hardening Release Notes
 
 .. contents:: Topics
 
+v0.15.0
+=======
+
+Release Summary
+---------------
+
+This is the first Galaxy release since 0.11.0. Versions 0.12.0 through 0.14.0 were never published to Galaxy, so their changes are included here. The collection now covers the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, with audit mode and a per-rule report.
+
+Major Changes
+-------------
+
+- New cis_common role with the shared tasks. The OS roles import it, so new OS roles can reuse the rule, report and audit logic.
+- cis_ubuntu_2404 - audit mode. Set cis_audit_only (or run with --check) to report without changing the host.
+- cis_ubuntu_2404 - end of run report with the status of every rule (passed, changed, failed, manual, skipped). Set cis_report_dir to also write JSON and CSV files on the controller.
+- cis_ubuntu_2404 - rules aligned to CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 for the sections already covered. Each rule keeps its CIS ID and title as metadata.
+
+Minor Changes
+-------------
+
+- Added Molecule testing for the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot). The scenario lives in ``molecule/default``.
+- Documentation and Galaxy metadata now point users at the Galaxy page and https://dtvlinux.com/contact, because the source repository is private.
+- Documentation cleanup in the README files. Donation link remains ``https://donate.dtvlinux.com``.
+- Molecule scenario runs an audit before converge and checks the report files.
+- Removed generated ``MANIFEST.json`` and ``FILES.json`` from the source tree. ``galaxy.yml`` is the collection metadata source of truth.
+- The Molecule verifier runs the udf/squashfs and AllowUsers audit checks in one role pass. SSH connections use ControlPersist=300s. The profile_tasks callback is on so a run shows where the time goes.
+- The minimum supported ansible-core version is now 2.17.
+- ansible-test sanity fixes for module documentation, argument specifications, and Python style. Module behaviour is unchanged.
+- cis_common - build the report by grouping rows by toggle once, instead of scanning every row for each rule.
+- cis_common - file_access.yml takes patterns to pick files in a directory.
+- cis_common - new file_access.yml tasks set owner, group and mode from rule data.
+- cis_ubuntu_2404 - 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and Level 2 Workstation. v2.0.0 lists Level 1 - Server and Level 2 - Server for these, which looks like a typo for a Workstation level; Workstation Level 2 is the role's choice.
+- cis_ubuntu_2404 - 5.4.2.5 is now fixed, not only reported. The toggle is cis_set_root_path. Missing directories, empty entries and "." are removed from PATH in /etc/environment and ENV_SUPATH and ENV_PATH in /etc/login.defs, a profile.d script drops them at root login, and the PATH directories are made root owned and not group or other writable.
+- cis_ubuntu_2404 - 7.1.11 writes the full list of changed paths to /var/log/cis_hardening_world_writable_<time>.log and skips Docker and LXD paths.
+- cis_ubuntu_2404 - a check before any change stops the run when a rule that is on would lock out the account Ansible connects as (5.4.2.7 nologin, 5.1.20 PermitRootLogin when connecting as root, AllowUsers and AllowGroups that do not cover it). New variable cis_allow_connection_lockout (default false) applies the rules anyway with a warning. Audit runs only warn.
+- cis_ubuntu_2404 - a failed rule no longer stops the run. Later rules still run and the play fails at the end (cis_continue_on_error, cis_fail_on_error).
+- cis_ubuntu_2404 - argument_specs now has the default for cis_banner_text, cis_gdm_banner_text, cis_sshd_ciphers, cis_sshd_macs, cis_sshd_kex_algorithms, cis_ufw_allow_out, cis_ntp_pools and cis_ntp_servers.
+- cis_ubuntu_2404 - cis_auditd_disk_full_action, cis_auditd_disk_error_action, cis_auditd_space_left_action and cis_auditd_admin_space_left_action default to the least disruptive values CIS accepts (single, syslog, email, single). email needs a working MTA or it only logs, single drops the host to single-user mode, and halt is also valid. The values can be overridden, or the rules turned off.
+- cis_ubuntu_2404 - cis_sshd_banner_file sets the file for the SSH Banner option.
+- cis_ubuntu_2404 - kernel module rules check if the module is in use (for example squashfs with snapd). The report warns, and cis_skip_rules_in_use skips those rules. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted.
+- cis_ubuntu_2404 - manual rules now list what to review (pending updates, listening ports) using built-in modules.
+- cis_ubuntu_2404 - new IPv4 and IPv6 kernel parameter rules (3.3.1.1 - 3.3.2.8). Conflicting lines in /etc/ufw/sysctl.conf are set to the CIS value.
+- cis_ubuntu_2404 - new cron and at rules (2.4.1.1 - 2.4.2.1).
+- cis_ubuntu_2404 - new list cis_password_aging_exclude_users (default empty). Those accounts, the connecting account and root are left out of every 5.4.1 chage change and are reported as a warning, not a failure. The 5.4.1.x rules fail only when other users still need a change.
+- cis_ubuntu_2404 - new rule 1.3.1.4 sets kernel.apparmor_restrict_unprivileged_unconfined.
+- cis_ubuntu_2404 - new rule 1.7.7 turns off Wayland in GDM so Xwayland is not used.
+- cis_ubuntu_2404 - new rules block the atm, can, dccp, rds, sctp and tipc kernel modules (3.2.1 - 3.2.6).
+- cis_ubuntu_2404 - new rules for pam_motd, the SSH banner and their file access (1.6.4, 1.6.5, 1.6.9, 1.6.10).
+- cis_ubuntu_2404 - new v2.0.0 AIDE rules (6.3.1 - 6.3.3). The AIDE database is built when there is none (cis_aide_init).
+- cis_ubuntu_2404 - new v2.0.0 PAM rules (5.3.1.1 - 5.3.3.4.4) using pam-auth-update profiles, faillock.conf and pwquality.conf.d.
+- cis_ubuntu_2404 - new v2.0.0 SSH server rules (5.1.1 - 5.1.24) in /etc/ssh/sshd_config.d/00-cis_hardening.conf, with new cis_sshd_* variables.
+- cis_ubuntu_2404 - new v2.0.0 auditd rules (6.2.1.1 - 6.2.4.10), including the audit rules in /etc/audit/rules.d and the immutable mode toggle. Kernel parameter changes and rule changes while immutable are reported as needing a reboot.
+- cis_ubuntu_2404 - new v2.0.0 local user and group rules (7.2.1 - 7.2.10), including home directories and dot files of users who can log in.
+- cis_ubuntu_2404 - new v2.0.0 logging rules (6.1.1.1.1 - 6.1.3.1) for journald, rsyslog and log file access in /var/log.
+- cis_ubuntu_2404 - new v2.0.0 password aging, account and user environment rules (5.4.1.1 - 5.4.3.3).
+- cis_ubuntu_2404 - new v2.0.0 rules added (1.1.1.9, 1.5.1, 1.5.2, 1.5.5, 1.5.8, 2.1.19).
+- cis_ubuntu_2404 - new v2.0.0 rules for APT sources, weak dependencies and APT file access (1.2.1.1 - 1.2.1.9).
+- cis_ubuntu_2404 - new v2.0.0 rules for IPv6 status, wireless interfaces and bluetooth (3.1.1 - 3.1.3).
+- cis_ubuntu_2404 - new v2.0.0 sudo and su rules (5.2.1 - 5.2.7), with cis_sudo_logfile, cis_sudo_timestamp_timeout and cis_su_group.
+- cis_ubuntu_2404 - new v2.0.0 system file rules (7.1.1 - 7.1.13), including world writable files, files without an owner and a setuid and setgid list.
+- cis_ubuntu_2404 - new v2.0.0 ufw rules (4.1.1 - 4.1.5). SSH ports from sshd -T are allowed before ufw is enabled.
+- cis_ubuntu_2404 - new variables cis_ufw_allow_ssh, cis_ufw_allow_in, cis_ufw_allow_out, cis_ufw_default_incoming and cis_ufw_default_outgoing.
+- cis_ubuntu_2404 - new variables for PAM, password aging, TMOUT and umask, and cis_password_aging_existing_users (off by default) to run chage on existing users.
+- cis_ubuntu_2404 - role argument specs added.
+- cis_ubuntu_2404 - rule IDs, titles and profile levels checked against CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0.
+- cis_ubuntu_2404 - the report warns when disk_full_action or admin_space_left_action is single and /var/log/audit is not a separate mount. The rule result is unchanged.
+- cis_ubuntu_2404 - the report warns when firewalld, nftables or iptables-persistent is found next to ufw.
+- cis_ubuntu_2404 - the sshd drop-in is put back when sshd -t rejects it after a change.
+- cis_ubuntu_2404 - with cis_password_aging_existing_users, a user the inactive lock would hit at once gets chage -d 0 (a password change at next login) instead of being locked. The account Ansible connects as and root are left unchanged.
+
+Breaking Changes / Porting Guide
+--------------------------------
+
+- cis_common - the JSON and CSV reports no longer have the v1_id field or column. Every rule has a v2.0.0 ID, so the v1.0.0 ID is no longer kept.
+- cis_ubuntu_2404 - all variables renamed. Rule toggles are now named after what they do, for example cis_disable_cramfs instead of cis_ubuntu_2404_rule_1_1_1_1_enabled. Old names are ignored with a warning. See the migration table in the role README.
+- cis_ubuntu_2404 - cis_grub_password_hash is empty by default. The bootloader password rule is reported as manual until it is set.
+- cis_ubuntu_2404 - cis_ubuntu_2404_level and cis_ubuntu_2404_profile are now cis_level and cis_profile.
+- cis_ubuntu_2404 - the role no longer creates partitions on a dedicated disk, and the reboot option is gone. A missing partition is reported as manual.
+- cis_ubuntu_2404 - the role now fails on hosts that are not Ubuntu 24.04 instead of skipping them.
+
+Deprecated Features
+-------------------
+
+- The check_gpg_keys, check_repositories, check_package_updates, check_listening_services, disable_modules and dedicated_disk_partition modules, and the current_mount_options and dedicated_disk_size filters, are no longer used by the roles. They are deprecated in meta/runtime.yml and will be removed in 1.0.0.
+
+Removed Features (previously deprecated)
+----------------------------------------
+
+- check_gpg_keys, check_listening_services, check_package_updates and check_repositories modules - removed. The roles stopped using them in 0.13.0 and they were deprecated for removal in 1.0.0. They failed ansible-test sanity on ansible-core 2.21 and 2.22. Anyone calling them directly needs another way to read this data.
+- cis_ubuntu_2404 - removed cis_check_apt_repositories (v1 1.2.1.2). Not in v2.0.0.
+- cis_ubuntu_2404 - removed cis_check_gpg_keys (v1 1.2.1.1). Not in v2.0.0.
+- cis_ubuntu_2404 - removed cis_remove_gdm (v1 1.7.1). Not in v2.0.0. v2 1.7.1 remains as cis_configure_gdm_banner.
+- cis_ubuntu_2404 - removed cis_set_apparmor_profile_mode (v1 1.3.1.3) and cis_apparmor_profile_mode. Not in v2.0.0; v2 1.3.1.3 is cis_enforce_apparmor_profiles.
+
+Bugfixes
+--------
+
+- CIS rule 1.1.1.10 (ext) now uses the kernel module name ``ext4`` rather than ``ext``. The existing toggle variable and default are unchanged.
+- CIS rule 1.1.1.6 now uses the kernel module name ``overlay`` rather than ``overlayfs``.
+- CIS rule 2.1.8 now masks ``dovecot.socket`` rather than the invalid unit name ``dovecot-socket``.
+- CIS rule 2.2.3 now removes the talk client package ``talk`` rather than ``rsh-client``.
+- check_repositories - removed an unused exception name.
+- cis_ubuntu_2404 - DHCP server rule also covers the kea services.
+- cis_ubuntu_2404 - GDM rules now set disable-user-list, and the dconf lock files list the locked keys.
+- cis_ubuntu_2404 - mount option tasks keep the existing fstab device (UUID or LABEL) and the dump and passno fields.
+- cis_ubuntu_2404 - no leading space is added when GRUB_CMDLINE_LINUX is empty.
+- cis_ubuntu_2404 - package facts are gathered again after packages are removed, so later rules see the current state.
+- cis_ubuntu_2404 - the XDMCP task only edits the installed GDM config files.
+- disable_modules - final message shows the changes made.
+
 v0.11.0
 =======
 
