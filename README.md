@@ -60,7 +60,7 @@ Certain hardening tasks restart services and will affect availability. Every rul
 
 ## Roles
 
-- ``cis_ubuntu_2404``: CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role README](roles/cis_ubuntu_2404/README.md) for every variable.
+- ``cis_ubuntu_2404``: CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role README](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) for every variable.
 - ``cis_common``: shared tasks used by the OS roles. It is not run on its own.
 
 ## Usage
@@ -90,7 +90,7 @@ Each rule has a toggle named after what it does, for example ``cis_disable_cramf
 
 At the end of a run the role shows a report with the status of each rule: passed, changed, failed, manual or skipped. A failed rule does not stop the other rules. The play fails at the end if any rule failed.
 
-Version 0.13.0 renamed all variables. Variables from 0.12.x and older are ignored with a warning. The role README has a table of old and new names.
+Version 0.13.0 renamed all variables. Variables from 0.12.x and older are ignored with a warning. The [role README](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) has a table of old and new names.
 
 ## Testing
 
@@ -121,7 +121,7 @@ This is a hobby project and comes with no support. You can use the [contact page
 
 ## Release Notes and Roadmap
 
-See the [changelog](CHANGELOG.rst) for more details.
+See CHANGELOG.rst in the collection for more details.
 
 ## Related Information
 
