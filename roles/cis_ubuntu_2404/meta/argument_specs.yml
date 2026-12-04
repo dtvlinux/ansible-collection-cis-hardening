@@ -290,6 +290,9 @@ argument_specs:
         description:
           - 6.1.1.1.5 journald rotation values, written to the journald drop-in.
           - While empty the rule is manual, the report shows the current values and rotation is not changed.
+          - Size values (SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree) are a
+            number with an optional K, M, G or T suffix, or a percentage, as in journald.conf.
+          - MaxFileSec is a systemd time span, for example C(1month), C(1week) or C(0).
         options:
           SystemMaxUse:
             type: str
@@ -824,7 +827,6 @@ argument_specs:
         description:
           - "1.6.4 Ensure pam_motd is configured."
           - Writes C(cis_pam_motd_text) to C(cis_pam_motd_file) and points pam_motd at that file.
-          - Removes the execute bit from scripts in /etc/update-motd.d so they no longer build a dynamic MOTD with OS details.
           - Unset follows cis_level and cis_profile.
       cis_configure_sshd_banner:
         type: bool

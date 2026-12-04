@@ -99,7 +99,7 @@
       {%- set ns.files = ns.files + 1 -%}
       {%- set text = res.content | b64decode | regex_replace('(?m)^[ \t]*#.*\n?', '') | regex_replace('(?m)^[ \t]+$', '') -%}
       {%- if res.item.endswith('.sources') -%}
-      {%- for stanza in text.split('\n\n') if stanza is search('(?im)^types:') and stanza is not search('(?im)^enabled:[ \t]*no[ \t]*$') -%}
+      {%- for stanza in text.split('\n\n') if stanza is search('(?im)^types:') and stanza is not search('(?im)^enabled:[ \t]*(?:no|false|0|off)[ \t]*$') -%}
       {%- set ns.entries = ns.entries + 1 -%}
       {%- if stanza is not search('(?im)^signed-by:') -%}
       {%- set uris = stanza | regex_search('(?im)^uris:[ \t]*(.*)$', '\\1') | default([''], true) | first -%}

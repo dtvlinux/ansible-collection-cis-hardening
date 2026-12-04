@@ -198,33 +198,6 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Find update-motd.d scripts (1.6.4)
-  ansible.builtin.find:
-    paths: /etc/update-motd.d
-    file_type: file
-    hidden: true
-  register: __cis_update_motd
-  when:
-    - __cis_rule_state['cis_check_pam_motd'].enabled
-    - __cis_pam_motd.used
-    - __cis_pam_motd_text_ok
-  check_mode: false
-
-- name: Stop update-motd.d scripts building an OS MOTD (1.6.4)
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    mode: a-x
-  loop: "{{ __cis_update_motd.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path }}"
-  register: __cis_update_motd_mode
-  when:
-    - __cis_rule_state['cis_check_pam_motd'].enabled
-    - __cis_pam_motd.used
-    - __cis_pam_motd_text_ok
-  check_mode: "{{ __cis_audit }}"
-  ignore_errors: "{{ cis_continue_on_error | bool }}"
-
 - name: Use the CIS MOTD file for later access checks (1.6.9)
   ansible.builtin.set_fact:
     __cis_pam_motd_files: "{{ [cis_pam_motd_file] }}"
@@ -248,9 +221,6 @@
         toggles: [cis_check_pam_motd]
       - result: "{{ __cis_pam_motd_pam_edit | default({'skipped': true}) }}"
         what: "point motd= at {{ cis_pam_motd_file }}"
-        toggles: [cis_check_pam_motd]
-      - result: "{{ __cis_update_motd_mode | default({'skipped': true}) }}"
-        what: remove execute from update-motd.d scripts
         toggles: [cis_check_pam_motd]
   when:
     - __cis_rule_state['cis_check_pam_motd'].enabled

@@ -12,6 +12,54 @@
          + (cis_journald_rotation | dict2items | rejectattr('value', 'none')
             | map('combine', {'toggle': 'cis_check_journald_rotation'}) | list) }}
 
+# Size keys follow journald.conf (a number, an optional K/M/G/T suffix, or a
+# percentage). MaxFileSec is a systemd time span.
+- name: Work out the journald rotation value check (6.1.1.1.5)
+  ansible.builtin.set_fact:
+    __cis_journald_time_regex: >-
+      {{ '(?i)^(0|infinity|([0-9]+(\.[0-9]+)?('
+         ~ (__cis_ubuntu_2404_journald_time_units | join('|')) ~ ')?)'
+         ~ '([ ]+[0-9]+(\.[0-9]+)?('
+         ~ (__cis_ubuntu_2404_journald_time_units | join('|')) ~ '))*)$' }}
+    __cis_journald_bad_keys: "{{ cis_journald_rotation.keys() | difference(__cis_ubuntu_2404_journald_rotation_keys) | list }}"
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - __cis_journald_rotation | length > 0
+
+- name: Check the journald rotation values (6.1.1.1.5)
+  ansible.builtin.assert:
+    that:
+      - __cis_journald_bad_keys | length == 0
+      - __cis_journald_bad_values | length == 0
+    fail_msg: >-
+      {%- set parts = [] -%}
+      {%- if __cis_journald_bad_keys -%}
+      {%- set parts = parts + ['unknown keys: ' ~ __cis_journald_bad_keys | join(', ')
+            ~ '. Allowed: ' ~ __cis_ubuntu_2404_journald_rotation_keys | join(', ')] -%}
+      {%- endif -%}
+      {%- if __cis_journald_bad_values -%}
+      {%- set parts = parts + ['invalid values: ' ~ __cis_journald_bad_values | join(', ')
+            ~ '. Size values are a number with an optional K, M, G or T suffix, or a percentage.'
+            ~ ' MaxFileSec is a systemd time span such as 1month, 1week or 0'] -%}
+      {%- endif -%}
+      {{ 'cis_journald_rotation has ' ~ parts | join('. ') }}
+    quiet: true
+  vars:
+    __cis_journald_bad_values: >-
+      {%- set ns = namespace(bad=[]) -%}
+      {%- for item in __cis_journald_rotation -%}
+      {%- set ok = (item.value | string) is match(
+            __cis_journald_time_regex if item.key == 'MaxFileSec'
+            else __cis_ubuntu_2404_journald_size_regex) -%}
+      {%- if not ok -%}
+      {%- set ns.bad = ns.bad + [item.key ~ '=' ~ (item.value | string)] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.bad }}
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - __cis_journald_rotation | length > 0
+
 - name: Add the Journal section to the journald drop-in (6.1.1.1.3, 6.1.1.1.5 - 6.1.1.1.7)
   ansible.builtin.lineinfile:
     path: "{{ __cis_ubuntu_2404_journald_file }}"

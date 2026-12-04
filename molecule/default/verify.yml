@@ -134,7 +134,6 @@
           echo "file=$(test -f /etc/cis_pam_motd && echo yes)"
           echo "os=$(grep -Pic '(\\v|\\r|\\m|\\s|\bubuntu\b)' /etc/cis_pam_motd || true)"
           echo "pam=$(grep -Eh 'motd=/etc/cis_pam_motd' /etc/pam.d/sshd /etc/pam.d/login /etc/pam.d/su | wc -l)"
-          echo "exec=$(find /etc/update-motd.d -maxdepth 1 -type f -executable 2>/dev/null | wc -l)"
         executable: /bin/bash
       register: pam_motd
       changed_when: false
@@ -147,7 +146,6 @@
           - motd.file == 'yes'
           - motd.os | int == 0
           - motd.pam | int >= 1
-          - motd.exec | int == 0
         fail_msg: "pam_motd state: {{ pam_motd.stdout }}"
 
     - name: Read kernel.apparmor_restrict_unprivileged_unconfined (1.3.1.4)
@@ -548,6 +546,23 @@
       ansible.builtin.set_fact:
         audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
 
+    - name: Check an absolute cis_report_dir was written where it was set
+      ansible.builtin.stat:
+        path: "{{ report_root }}/verify-audit/cis_report_{{ inventory_hostname }}.{{ item }}"
+      loop: [json, csv]
+      register: absolute_report
+      delegate_to: localhost
+      become: false
+
+    - name: Assert the absolute report is at the path that was set
+      ansible.builtin.assert:
+        that:
+          - (report_root ~ '/verify-audit') is abs
+          - absolute_report.results | selectattr('stat.exists') | list | length == 2
+        fail_msg: >-
+          absolute reports missing under {{ report_root }}/verify-audit:
+          {{ absolute_report.results | map(attribute='stat.path') | list }}
+
     - name: Read the modprobe config after the audit
       ansible.builtin.slurp:
         src: /etc/modprobe.d/cis_hardening.conf
@@ -655,7 +670,7 @@
           vars:
             cis_password_aging_existing_users: true
             cis_password_aging_exclude_users: [cisexclude]
-            cis_report_dir: "{{ report_root }}/verify-aging"
+            cis_report_dir: reports
 
         - name: Read lastchg after the aging run
           ansible.builtin.command:
@@ -664,9 +679,25 @@
           register: aging_after
           changed_when: false
 
+        - name: Check a relative cis_report_dir was written under playbook_dir
+          ansible.builtin.stat:
+            path: "{{ playbook_dir }}/reports/cis_report_{{ inventory_hostname }}.{{ item }}"
+          loop: [json, csv]
+          register: relative_report
+          delegate_to: localhost
+          become: false
+
+        - name: Assert the relative report is under playbook_dir
+          ansible.builtin.assert:
+            that:
+              - relative_report.results | selectattr('stat.exists') | list | length == 2
+            fail_msg: >-
+              relative reports missing under {{ playbook_dir }}/reports:
+              {{ relative_report.results | map(attribute='stat.path') | list }}
+
         - name: Read the aging report
           ansible.builtin.set_fact:
-            aging_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-aging/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            aging_report: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/reports/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
             aging_lastchg: >-
               {{ dict(aging_after.results | map(attribute='item')
                  | zip(aging_after.results | map(attribute='stdout'))) }}
