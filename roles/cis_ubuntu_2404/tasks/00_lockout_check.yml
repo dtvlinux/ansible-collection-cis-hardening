@@ -91,16 +91,18 @@
       {%- if hits | length > 0 -%}
       {%- set where = [] -%}
       {%- for h in hits -%}
-      {%- set dummy = where.append(h.who ~ ' (' ~ h.location ~ ')'
+      {%- set dummy = where.append((h.who | regex_replace('^all users$', 'the Defaults line for all users')) ~ ' (' ~ h.location ~ ')'
             ~ (', a netgroup or non-Unix group that may include ' ~ u if h.possible_match | default(false) else '')) -%}
       {%- endfor -%}
       {%- set fixed = hits | rejectattr('exemptable', 'equalto', true) | map(attribute='who') | unique
             | map('regex_replace', '^all users$', 'the Defaults line for all users') | list -%}
-      {%- set exempt_hint = 'exempt every user and group the entry names, in cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups' -%}
+      {%- set only_account = (hits | selectattr('exemptable', 'equalto', true) | map(attribute='who') | unique | list) == [u] -%}
+      {%- set exempt_hint = ('add ' ~ u ~ ' to cis_sudo_passwordless_exempt_users') if only_account else
+            'exempt every user and group the entry names, in cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups' -%}
       {%- set advice = [] -%}
       {%- if fixed -%}
-      {%- set dummy = advice.append(fixed | join(', ') ~ ' cannot be exempted, so set ' ~ t ~ ' to false or change '
-            ~ ('them' if fixed | length > 1 else 'it')) -%}
+      {%- set dummy = advice.append(fixed | join(', ') ~ ' cannot be exempted, so set ' ~ t ~ ' to false or edit '
+            ~ ('the entries' if fixed | length > 1 else 'the entry') ~ ' by hand') -%}
       {%- endif -%}
       {%- if hits | selectattr('exemptable', 'equalto', true) | list -%}
       {%- set dummy = advice.append(('for the others, ' if fixed else '') ~ exempt_hint) -%}

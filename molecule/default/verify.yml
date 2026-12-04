@@ -808,6 +808,64 @@
               - noauth.detail is search('kept 1 !authenticate .exempt.:\s')
             fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }} summary={{ sudo_report.summary }}"
 
+        # A drop-in whose name has a dot is ignored by sudo, so become stays
+        # working, but the module still reads it. visudo rejects the new file
+        # and nothing else is changed.
+        - name: Read the keep and remove files before the rejected run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/cis-test-remove
+          register: sudo_before_reject
+
+        - name: Create a broken drop-in that sudo ignores
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/cis-test-bad.disabled
+            content: "broken ALL=(( NOPASSWD: ALL\n"
+            owner: root
+            group: root
+            mode: "0440"
+
+        - name: Apply the role when a drop-in is rejected by visudo
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2404
+              vars:
+                cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+                cis_report_dir: "{{ report_root }}/sudo-reject"
+            - name: Fail when visudo did not reject the drop-in
+              ansible.builtin.fail:
+                msg: visudo did not reject the drop-in
+          rescue:
+            - name: Read the keep and remove files after the rejected run
+              ansible.builtin.slurp:
+                src: "{{ item }}"
+              loop:
+                - /etc/sudoers.d/cis-test-keep
+                - /etc/sudoers.d/cis-test-remove
+              register: sudo_after_reject
+
+            - name: Check visudo rejected the new file and nothing else changed
+              vars:
+                sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-reject/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+                nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+              ansible.builtin.assert:
+                that:
+                  - nopw.status == 'failed'
+                  - nopw.detail is search('visudo rejected the new')
+                  - nopw.detail is search('cis-test-bad.disabled')
+                  - sudo_after_reject.results[0].content == sudo_before_reject.results[0].content
+                  - sudo_after_reject.results[1].content == sudo_before_reject.results[1].content
+                fail_msg: "nopasswd={{ nopw }} failed={{ ansible_failed_result.msg }}"
+
+        - name: Remove the broken drop-in so later runs can change sudoers
+          ansible.builtin.file:
+            path: /etc/sudoers.d/cis-test-bad.disabled
+            state: absent
+
         # A group entry for a group molecule is in (sudo), an alias defined in
         # another drop-in and a key-only user with a locked password.
         - name: Create a key-only test user
@@ -947,6 +1005,7 @@
             - /etc/sudoers.d/cis-test-group
             - /etc/sudoers.d/cis-test-alias-use
             - /etc/sudoers.d/cis-test-alias-def
+            - /etc/sudoers.d/cis-test-bad.disabled
             - /etc/cis-test-sudoers-extra
 
         - name: Remove the key-only test user

@@ -52,7 +52,12 @@ class FakeModule:
         raise Exited(kwargs)
 
 
-ME = pwd.getpwuid(os.getuid()).pw_name
+try:
+    ME = pwd.getpwuid(os.getuid()).pw_name
+except KeyError:
+    ME = os.environ.get('USER')
+    if not ME:
+        pytest.skip('no passwd entry for this uid', allow_module_level=True)
 
 
 @pytest.fixture(autouse=True)

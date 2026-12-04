@@ -117,10 +117,11 @@
             toggles: [cis_restrict_su]
 
 # 5.2.4 NOPASSWD and 5.2.5 !authenticate. This section runs last, after the
-# handlers, because removing passwordless sudo from the account Ansible uses for
-# become ends the run's access: any task after it that needs become would fail.
-# The lockout check (00_lockout_check.yml) stops the run before any change
-# unless the account is exempt or cis_allow_connection_lockout is true.
+# handlers. The lockout check (00_lockout_check.yml) stops the run before any
+# change unless the account is exempt or cis_allow_connection_lockout is true.
+# The order only matters when cis_allow_connection_lockout is true: then
+# removing passwordless sudo from the account Ansible uses for become would
+# make any later task that needs become fail.
 - name: Sudo without a password (5.2.4, 5.2.5)
   when: __cis_sudo_part == 'passwordless'
   block:

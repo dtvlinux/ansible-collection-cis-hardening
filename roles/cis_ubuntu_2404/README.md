@@ -100,8 +100,8 @@ The role never changes these rules, which only report: 1.2.1.1 (APT sources with
 | `cis_sshd_listen_addresses` | `[]` | Addresses for ListenAddress (5.1.24). Empty means manual. |
 | `cis_sudo_logfile` | `/var/log/sudo.log` | sudo log file (5.2.3). |
 | `cis_sudo_timestamp_timeout` | `15` | sudo timestamp_timeout in minutes, 15 or less (5.2.6). |
-| `cis_sudo_passwordless_exempt_users` | `[]` | Users who keep their NOPASSWD tags and !authenticate settings when 5.2.4 and 5.2.5 are on. A line is kept only when every user it names is listed. |
-| `cis_sudo_passwordless_exempt_groups` | `[]` | Groups, without the `%`, that keep theirs. |
+| `cis_sudo_passwordless_exempt_users` | `[]` | Users who keep their NOPASSWD tags and !authenticate settings when 5.2.4 and 5.2.5 are on. A line is kept only when every user it names is listed. Entries for ALL, a netgroup, a non-Unix group and a global Defaults line cannot be exempted. List key-only accounts here too, or they lose sudo once their tag is removed. |
+| `cis_sudo_passwordless_exempt_groups` | `[]` | Groups, without the `%`, that keep theirs. Use it for a group the connecting account is in. |
 | `cis_su_group` | `sugroup` | Empty group allowed to use su (5.2.7). |
 | `cis_faillock_deny` | `5` | faillock deny, 5 or less (5.3.3.1.1). |
 | `cis_faillock_unlock_time` | `900` | faillock unlock_time, 0 or 900 and more (5.3.3.1.2). |
