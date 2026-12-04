@@ -81,6 +81,14 @@ cis_sshd_listen_addresses: []
 # sudo (5.2).
 cis_sudo_logfile: /var/log/sudo.log
 cis_sudo_timestamp_timeout: 15
+# 5.2.4 and 5.2.5: when these rules are on, NOPASSWD tags and !authenticate
+# settings are removed from /etc/sudoers, every file in /etc/sudoers.d and the
+# files they include. Users and groups listed here keep theirs. A line is kept
+# only when every user or group it names is listed, and a Defaults:user line
+# only when the user is listed. Add the account Ansible connects as, or the run
+# stops before any change.
+cis_sudo_passwordless_exempt_users: []
+cis_sudo_passwordless_exempt_groups: []
 # 5.2.7: empty group allowed to use su. Only root can su after this.
 cis_su_group: sugroup
 

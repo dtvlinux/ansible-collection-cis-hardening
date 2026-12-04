@@ -51,6 +51,9 @@ provisioner:
         cis_disable_ip_forward: true
         cis_set_sshd_disable_forwarding: true
         cis_check_sudo_nopasswd: true
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it. Without this the lockout check stops the run.
+        cis_sudo_passwordless_exempt_users: [molecule]
         # auditd (6.2) and the other level 2 rules in section 6. Immutable mode
         # (6.2.3.29) stays off so the rules can still be loaded.
         cis_install_auditd: true

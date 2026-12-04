@@ -111,6 +111,11 @@
       ansible.builtin.meta: flush_handlers
       tags: always
 
+    # Last, as it can remove the passwordless sudo that Ansible's become uses.
+    - name: Sudo without a password (5.2.4, 5.2.5)
+      ansible.builtin.import_tasks: 24_sudo_passwordless.yml
+      tags: cis_ubuntu_2404_sudo
+
   always:
     - name: Report
       ansible.builtin.import_role:

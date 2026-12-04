@@ -1,6 +1,7 @@
 ---
 # sudo (5.2). Settings go in /etc/sudoers.d/cis_hardening and every change is
-# checked with visudo before it is saved.
+# checked with visudo before it is saved. 5.2.4 and 5.2.5 are in
+# 24_sudo_passwordless.yml, which runs last in the role.
 - name: Set sudo defaults (5.2.2, 5.2.3, 5.2.6)
   ansible.builtin.lineinfile:
     path: "{{ __cis_ubuntu_2404_sudoers_file }}"
@@ -21,11 +22,11 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Find sudoers lines that weaken sudo (5.2.2, 5.2.4 - 5.2.6)
+- name: Find sudoers lines that weaken sudo (5.2.2, 5.2.6)
   ansible.builtin.shell:
     cmd: >-
       set -o pipefail;
-      grep -HPn -- '^\h*[^#\n].*(!use_pty|NOPASSWD|!authenticate|timestamp_timeout=)'
+      grep -HPn -- '^\h*[^#\n].*(!use_pty|timestamp_timeout=)'
       /etc/sudoers /etc/sudoers.d/* 2>/dev/null; [ $? -le 1 ]
     executable: /bin/bash
   register: __cis_sudo_lines
@@ -33,12 +34,10 @@
   check_mode: false
   when: "'sudo' in ansible_facts.packages"
 
-- name: Record sudoers checks (5.2.2, 5.2.4 - 5.2.6)
+- name: Record sudoers checks (5.2.2, 5.2.6)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set lines = __cis_sudo_lines.stdout_lines | default([]) -%}
-      {%- set nopw = lines | select('search', 'NOPASSWD') | list -%}
-      {%- set noauth = lines | select('search', '!authenticate') | list -%}
       {%- set nopty = lines | select('search', '!use_pty') | list -%}
       {%- set ns = namespace(out=__cis_rows, long=[]) -%}
       {%- for l in lines if 'timestamp_timeout=' in l -%}
@@ -48,8 +47,6 @@
       {%- endif -%}
       {%- endfor -%}
       {%- set checks = [
-            ('cis_check_sudo_nopasswd', nopw, 'manual', 'review NOPASSWD: '),
-            ('cis_check_sudo_authenticate', noauth, 'manual', 'review !authenticate: '),
             ('cis_set_sudo_use_pty', nopty, 'failed', 'remove !use_pty: '),
             ('cis_set_sudo_timestamp_timeout', ns.long, 'failed', 'timestamp_timeout too long: ')] -%}
       {%- for t, hits, bad, text in checks if __cis_rule_state[t].enabled -%}

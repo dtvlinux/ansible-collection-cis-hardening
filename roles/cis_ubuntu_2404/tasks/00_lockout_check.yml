@@ -4,6 +4,8 @@
 #   5.4.2.7  nologin on a system account (UID below UID_MIN) that has a shell
 #   5.1.20   PermitRootLogin no, when Ansible connects as root
 #   5.1.4    AllowUsers or AllowGroups that do not cover the account
+#   5.2.4    NOPASSWD removed from sudoers entries that give the account sudo
+#   5.2.5    !authenticate removed from sudoers Defaults that apply to the account
 # The run stops with a message when one would. With
 # cis_allow_connection_lockout the rules are applied anyway and the report
 # carries a warning. In audit mode nothing stops and the report carries the
@@ -26,6 +28,20 @@
   register: __cis_lc_shells
   changed_when: false
   check_mode: false
+
+# The sudoers rules run last in the role, but the entries they would remove are
+# worked out here, with the module in check mode, so a run can stop before any
+# change. Ansible's become needs the passwordless sudo that these rules remove.
+- name: Find the sudoers entries 5.2.4 and 5.2.5 would remove (lockout check)
+  dtvlinux.cis_hardening.sudoers_passwordless:
+    remove_nopasswd: "{{ __cis_rule_state['cis_check_sudo_nopasswd'].enabled }}"
+    remove_authenticate: "{{ __cis_rule_state['cis_check_sudo_authenticate'].enabled }}"
+    exempt_users: "{{ cis_sudo_passwordless_exempt_users }}"
+    exempt_groups: "{{ cis_sudo_passwordless_exempt_groups }}"
+    account: "{{ __cis_connect_user }}"
+  register: __cis_lc_sudo
+  check_mode: true
+  when: __cis_rule_state['cis_check_sudo_nopasswd'].enabled or __cis_rule_state['cis_check_sudo_authenticate'].enabled
 
 # Access entries can be names or patterns with * and ?. A user@host entry is
 # matched on the user part.
@@ -68,6 +84,15 @@
             'AllowGroups (cis_sshd_allow_groups) does not include a group of ' ~ u ~ ' (' ~ __cis_connect_groups | join(', ') ~ ')'}) -%}
       {%- endif -%}
       {%- endif -%}
+      {%- for t, tag in [('cis_check_sudo_nopasswd', 'NOPASSWD'), ('cis_check_sudo_authenticate', '!authenticate')]
+            if __cis_rule_state[t].enabled and u != 'root' -%}
+      {%- set hits = (__cis_lc_sudo.entries | default([])) | selectattr('tag', 'equalto', tag)
+            | selectattr('action', 'equalto', 'removed') | selectattr('applies_to_account') | list -%}
+      {%- if hits | length > 0 -%}
+      {%- set ns.out = ns.out | combine({t: tag ~ ' would be removed from ' ~ hits | map(attribute='location') | join(', ')
+            ~ ', so ' ~ u ~ ' would lose passwordless sudo'}) -%}
+      {%- endif -%}
+      {%- endfor -%}
       {{ ns.out }}
 
 - name: Stop before any change when a rule would lock out the connecting account
@@ -79,6 +104,10 @@
       {% endfor %}
       Nothing was changed. Connect with a non-root sudo account that has a UID of UID_MIN or more,
       or add the account to cis_sshd_allow_users or cis_sshd_allow_groups.
+      {% if 'cis_check_sudo_nopasswd' in __cis_lockout or 'cis_check_sudo_authenticate' in __cis_lockout %}
+      For 5.2.4 and 5.2.5, add the account to cis_sudo_passwordless_exempt_users, or one of its groups
+      to cis_sudo_passwordless_exempt_groups.
+      {% endif %}
       To apply the rules anyway, set cis_allow_connection_lockout to true.
   when:
     - __cis_lockout | length > 0
