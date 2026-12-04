@@ -19,12 +19,16 @@ description:
     include with C(@include), C(#include), C(@includedir) and C(#includedir).
     This is the set the CIS audit command C(grep -r "^[^#].*NOPASSWD" /etc/sudoers*) covers, plus the included files.
   - Every changed file is checked with C(visudo -cf) before it replaces the original, and the whole configuration is checked with C(visudo -c)
-    afterwards. If that check fails the changed files are put back.
+    afterwards. If that check, or replacing a file, fails, the files already changed are put back.
   - The Ubuntu 24.04 role uses this module for CIS rules 5.2.4 and 5.2.5.
+  - For 5.2.4 the benchmark remediation removes every line that has a NOPASSWD tag. This module deliberately removes only the tag.
+    The CIS audit command passes either way, and it is less disruptive. An account with a password keeps sudo, one without a usable password loses it.
 options:
   remove_nopasswd:
     description:
-      - Remove C(NOPASSWD:) tags from user specifications. The rest of the line is kept, so the user still has sudo and must give a password.
+      - Remove C(NOPASSWD:) tags from user specifications. The rest of the line is kept, so a user with a password still has sudo and must give it.
+      - An account without a usable password, for example a key-only account with a locked password, cannot use sudo after this.
+        Such users are listed in C(users_without_password).
     type: bool
     default: false
   remove_authenticate:
@@ -47,7 +51,8 @@ options:
   account:
     description:
       - Account to check against the entries, for example the one Ansible connects as.
-      - Entries that would be removed and apply to it, because they name the user, one of its groups or C(ALL), are marked in the result.
+      - Entries that would be removed and apply to it, because they name the user, its uid, one of its groups or C(ALL), are marked in the result.
+      - Entries for a netgroup or a C(%:) non-Unix group might include it, so they are marked as a possible match.
     type: str
   path:
     description:
@@ -63,10 +68,15 @@ attributes:
     description: Shows each changed file.
 notes:
   - A user specification that names a user alias is exempt only when every member of the alias is exempt.
-  - Entries for netgroups and C(%:) non-Unix groups are never exempt and never match I(account).
+  - Entries for netgroups and C(%:) non-Unix groups are never exempt. They count as a possible match for I(account).
+  - A user given by uid (C(#1001)) or a group given by gid (C(%#100)) is resolved to its name for the exemptions and for I(account).
+    A line starting with C(#) and a digit is such a user specification, not a comment.
   - A line that mentions NOPASSWD or !authenticate without being a tag, for example in an alias name or a trailing comment, is listed in C(other)
     and not changed.
-  - Lines whose first character after any spaces is C(#) are comments and are skipped.
+  - Other lines whose first character after any spaces is C(#) are comments and are skipped.
+  - Text inside double quotes, such as a quoted command argument, is never changed.
+  - C(visudo -cf) on one file warns about an alias that is defined in another file but does not reject it,
+    so a drop-in that uses an alias from the main file passes the per-file check. The whole configuration check catches real errors.
   - A user specification or Defaults line that was split with a trailing backslash becomes one line when it is edited.
   - Requires C(visudo) when files are changed.
 '''
@@ -124,9 +134,26 @@ entries:
       type: str
       sample: removed
     applies_to_account:
-      description: Whether the entry names I(account), one of its groups or C(ALL). Always V(false) without I(account).
+      description: Whether the entry names I(account), its uid, one of its groups or C(ALL), or might include it. Always V(false) without I(account).
       type: bool
       sample: true
+    possible_match:
+      description: Whether the entry only matches I(account) through a netgroup or non-Unix group that might include it.
+      type: bool
+      sample: false
+    exemptable:
+      description: Whether the exemption lists could keep the entry. V(false) for a C(Defaults) line for all users, C(ALL), a netgroup or a non-Unix group.
+      type: bool
+      sample: true
+    users_without_password:
+      description:
+        - For a removed entry, the users it names, directly or through a group, whose password is empty, locked (C(!)) or disabled (C(*)).
+          They cannot use sudo once the entry is removed. C(ALL) is not expanded.
+        - Not returned when the shadow file cannot be read.
+      type: list
+      elements: str
+      returned: when the entry is removed and the shadow file can be read
+      sample: ["ubuntu"]
 other:
   description: Lines that mention a tag the module asked for but that it could not treat as a tag, so they were not changed.
   type: list
@@ -170,6 +197,7 @@ import os
 import pwd
 import re
 import socket
+import stat
 import tempfile
 
 from ansible.module_utils.basic import AnsibleModule
@@ -226,6 +254,24 @@ def split_unquoted(text, separator):
     return parts
 
 
+QUOTED_RE = re.compile(r'("(?:[^"\\]|\\.)*")')
+
+
+def sub_unquoted(pattern, replacement, text):
+    """Apply a regex substitution only outside double-quoted strings."""
+    parts = QUOTED_RE.split(text)
+    return ''.join(part if index % 2 else pattern.sub(replacement, part) for index, part in enumerate(parts))
+
+
+def search_unquoted(pattern, text):
+    return any(pattern.search(part) for index, part in enumerate(QUOTED_RE.split(text)) if not index % 2)
+
+
+def unusable_password(field):
+    """A shadow password field that cannot be used to log in or answer sudo: empty, locked (!) or disabled (*)."""
+    return field == '' or field.startswith(('!', '*'))
+
+
 def split_comment(text):
     """Split a Defaults body into settings text and a trailing comment."""
     quoted = False
@@ -238,6 +284,8 @@ def split_comment(text):
 
 
 class SudoersPasswordless:
+    shadow_path = '/etc/shadow'
+
     def __init__(self, module):
         self.module = module
         self.path = module.params['path']
@@ -249,6 +297,15 @@ class SudoersPasswordless:
         self.account_names, self.account_ids = self.read_account()
         self.files = []
         self.aliases = {}
+        self.shadow = self.read_shadow()
+
+    def read_shadow(self):
+        """User name to password field, or None when the shadow file cannot be read (not root)."""
+        try:
+            with open(self.shadow_path, 'r', encoding='utf-8', errors='replace') as handle:
+                return dict((line.split(':')[0], line.split(':')[1]) for line in handle if line.count(':') >= 2)
+        except OSError:
+            return None
 
     def read_account(self):
         """Names and ids that stand for the account in a sudoers principal."""
@@ -334,20 +391,64 @@ class SudoersPasswordless:
                 found.extend(self.expand(item))
         return found
 
-    def is_exempt(self, principals):
-        positive = [p for p in principals if not p.startswith('!')]
-        if not positive:
-            return False
-        return all((p.startswith('%') and p[1:] in self.exempt_groups) or (not p.startswith(('%', '+', '#')) and p in self.exempt_users)
-                   for p in positive)
+    @staticmethod
+    def normalise(principal):
+        """Turn #uid into the user name and %#gid into %group when they resolve."""
+        try:
+            if re.match(r'^#\d+$', principal):
+                return pwd.getpwuid(int(principal[1:])).pw_name
+            if re.match(r'^%#\d+$', principal):
+                return '%' + grp.getgrgid(int(principal[2:])).gr_name
+        except KeyError:
+            pass
+        return principal
 
-    def applies_to_account(self, principals):
+    @staticmethod
+    def is_name(principal):
+        """A plain user name or %group that an exemption list can name."""
+        return principal != 'ALL' and not principal.startswith(('+', '#', '%:', '%#'))
+
+    def is_exemptable(self, principals):
+        positive = [self.normalise(p) for p in principals if not p.startswith('!')]
+        return bool(positive) and all(self.is_name(p) for p in positive)
+
+    def is_exempt(self, principals):
+        if not self.is_exemptable(principals):
+            return False
+        positive = [self.normalise(p) for p in principals if not p.startswith('!')]
+        return all((p[1:] in self.exempt_groups) if p.startswith('%') else (p in self.exempt_users) for p in positive)
+
+    def account_match(self, principals):
+        """'yes' when the entry names the account, one of its groups or ALL, 'possible' when only a netgroup
+        or non-Unix group could include it, else 'no'."""
         if not self.account:
-            return False
+            return 'no'
         mine = self.account_names | self.account_ids
-        if any(p.startswith('!') and p[1:] in mine for p in principals):
-            return False
-        return any(p == 'ALL' or p in mine for p in principals if not p.startswith('!'))
+        if any(p.startswith('!') and (p[1:] in mine or self.normalise(p[1:]) in mine) for p in principals):
+            return 'no'
+        positive = [p for p in principals if not p.startswith('!')]
+        if any(p == 'ALL' or p in mine or self.normalise(p) in mine for p in positive):
+            return 'yes'
+        if any(p.startswith(('+', '%:')) for p in positive):
+            return 'possible'
+        return 'no'
+
+    def users_without_password(self, principals):
+        """Users named by the entry, directly or through a group, whose password cannot be used. ALL is not listed."""
+        if self.shadow is None:
+            return None
+        users = set()
+        for principal in (self.normalise(p) for p in principals if not p.startswith('!')):
+            if principal.startswith('%') and self.is_name(principal):
+                try:
+                    group = grp.getgrnam(principal[1:])
+                except KeyError:
+                    continue
+                users.update(group.gr_mem)
+                users.update(u.pw_name for u in pwd.getpwall() if u.pw_gid == group.gr_gid)
+            elif self.is_name(principal) and not principal.startswith('%'):
+                users.add(principal)
+        return sorted(u for u in users if u in self.shadow and unusable_password(self.shadow[u]))
 
     # Work out the edits for one file.
     def plan_file(self, path, text):
@@ -357,7 +458,7 @@ class SudoersPasswordless:
         for number, raw in split_logical_lines(text):
             logical = CONTINUATION_RE.sub(' ', raw).strip()
             new_raw = raw
-            if logical and not logical.startswith(('#', '@')):
+            if logical and not logical.startswith('@') and (not logical.startswith('#') or re.match(r'#\d', logical)):
                 new_raw, line_entries = self.plan_line(path, number, raw, logical)
                 entries.extend(line_entries)
                 exempt_tags = {e['tag'] for e in line_entries if e['action'] == 'exempt'}
@@ -376,8 +477,14 @@ class SudoersPasswordless:
 
     def entry(self, path, number, tag, who, principals, exempt):
         result = self.item(path, number, tag)
+        match = self.account_match(principals)
         result.update({'who': who, 'action': 'exempt' if exempt else 'removed',
-                       'applies_to_account': self.applies_to_account(principals)})
+                       'applies_to_account': match != 'no', 'possible_match': match == 'possible',
+                       'exemptable': self.is_exemptable(principals)})
+        if not exempt:
+            no_password = self.users_without_password(principals)
+            if no_password is not None:
+                result['users_without_password'] = no_password
         return result
 
     def plan_line(self, path, number, raw, logical):
@@ -393,7 +500,7 @@ class SudoersPasswordless:
         comment_at = COMMENT_RE.search(logical)
         body = logical[:comment_at.start()] if comment_at else logical
         end = spec.end('users')
-        if not NOPASSWD_RE.search(body[end:]):
+        if not search_unquoted(NOPASSWD_RE, body[end:]):
             return raw, []
         who = spec.group('users').strip()
         principals = self.principals(who)
@@ -401,7 +508,7 @@ class SudoersPasswordless:
         entry = self.entry(path, number, 'NOPASSWD', who, principals, exempt)
         if exempt:
             return raw, [entry]
-        new = body[:end] + NOPASSWD_RE.sub(lambda match: match.group('before'), body[end:]) + (logical[len(body):] if comment_at else '')
+        new = body[:end] + sub_unquoted(NOPASSWD_RE, lambda match: match.group('before'), body[end:]) + (logical[len(body):] if comment_at else '')
         return new + self.line_ending(raw), [entry]
 
     @staticmethod
@@ -433,30 +540,66 @@ class SudoersPasswordless:
         return new + self.line_ending(raw), [entry]
 
     # Write the changes.
+    @staticmethod
+    def stage(path, text):
+        """Write text to a temporary file next to path, with the same owner and mode. The name has a dot, so sudo skips it."""
+        info = os.stat(path)
+        handle, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.cis_sudoers.')
+        with os.fdopen(handle, 'wb') as out:
+            out.write(text.encode('utf-8', 'surrogateescape'))
+        os.chmod(temp, stat.S_IMODE(info.st_mode))
+        if (info.st_uid, info.st_gid) != (os.stat(temp).st_uid, os.stat(temp).st_gid):
+            os.chown(temp, info.st_uid, info.st_gid)
+        return temp
+
+    @staticmethod
+    def discard(temps):
+        for temp in temps:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+
+    def restore(self, written, originals):
+        """Put the original text back in every file already replaced. Returns the files that could not be restored."""
+        failed = []
+        for path in written:
+            try:
+                os.replace(self.stage(path, originals[path]), path)
+            except OSError as error:
+                failed.append('%s (%s)' % (path, error))
+        return failed
+
+    def fail_restored(self, message, written, originals):
+        failed = self.restore(written, originals)
+        if failed:
+            message += '. These could not be put back: ' + ', '.join(failed)
+        self.module.fail_json(msg=message)
+
     def write_changes(self, changes, originals):
         visudo = self.module.get_bin_path('visudo', True)
         staged = {}
-        for path, new_text in changes.items():
-            handle, temp = tempfile.mkstemp(dir=self.module.tmpdir, prefix='sudoers_')
-            with os.fdopen(handle, 'wb') as out:
-                out.write(new_text.encode('utf-8', 'surrogateescape'))
-            os.chmod(temp, 0o440)
-            rc, stdout, stderr = self.module.run_command([visudo, '-cf', temp])
-            if rc != 0:
-                self.module.fail_json(msg='visudo rejected the new %s, nothing was changed: %s' % (path, (stdout + stderr).strip()))
-            staged[path] = temp
+        try:
+            for path, new_text in changes.items():
+                staged[path] = self.stage(path, new_text)
+                rc, stdout, stderr = self.module.run_command([visudo, '-cf', staged[path]])
+                if rc != 0:
+                    self.discard(staged.values())
+                    self.module.fail_json(msg='visudo rejected the new %s, nothing was changed: %s' % (path, (stdout + stderr).strip()))
+        except OSError as error:
+            self.discard(staged.values())
+            self.module.fail_json(msg='Could not stage the sudoers changes, nothing was changed: %s' % error)
         written = []
-        for path, temp in staged.items():
-            self.module.atomic_move(temp, path, unsafe_writes=False)
-            written.append(path)
+        try:
+            for path, temp in staged.items():
+                os.replace(temp, path)
+                written.append(path)
+        except OSError as error:
+            self.discard(temp for path, temp in staged.items() if path not in written)
+            self.fail_restored('Could not replace a sudoers file (%s), the files changed so far were put back' % error, written, originals)
         rc, stdout, stderr = self.module.run_command([visudo, '-c', '-f', self.path])
         if rc != 0:
-            for path in written:
-                handle, temp = tempfile.mkstemp(dir=self.module.tmpdir, prefix='sudoers_restore_')
-                with os.fdopen(handle, 'wb') as out:
-                    out.write(originals[path].encode('utf-8', 'surrogateescape'))
-                self.module.atomic_move(temp, path, unsafe_writes=False)
-            self.module.fail_json(msg='visudo -c failed after the change, the files were put back: %s' % (stdout + stderr).strip())
+            self.fail_restored('visudo -c failed after the change, the files were put back: %s' % (stdout + stderr).strip(), written, originals)
 
     def run(self):
         files = self.find_files()

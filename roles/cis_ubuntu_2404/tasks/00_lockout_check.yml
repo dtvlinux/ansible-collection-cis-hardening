@@ -4,7 +4,7 @@
 #   5.4.2.7  nologin on a system account (UID below UID_MIN) that has a shell
 #   5.1.20   PermitRootLogin no, when Ansible connects as root
 #   5.1.4    AllowUsers or AllowGroups that do not cover the account
-#   5.2.4    NOPASSWD removed from sudoers entries that give the account sudo
+#   5.2.4    NOPASSWD removed from sudoers entries that give, or may give, the account sudo
 #   5.2.5    !authenticate removed from sudoers Defaults that apply to the account
 # The run stops with a message when one would. With
 # cis_allow_connection_lockout the rules are applied anyway and the report
@@ -89,8 +89,24 @@
       {%- set hits = (__cis_lc_sudo.entries | default([])) | selectattr('tag', 'equalto', tag)
             | selectattr('action', 'equalto', 'removed') | selectattr('applies_to_account') | list -%}
       {%- if hits | length > 0 -%}
-      {%- set ns.out = ns.out | combine({t: tag ~ ' would be removed from ' ~ hits | map(attribute='location') | join(', ')
-            ~ ', so ' ~ u ~ ' would lose passwordless sudo'}) -%}
+      {%- set where = [] -%}
+      {%- for h in hits -%}
+      {%- set dummy = where.append(h.who ~ ' (' ~ h.location ~ ')'
+            ~ (', a netgroup or non-Unix group that may include ' ~ u if h.possible_match | default(false) else '')) -%}
+      {%- endfor -%}
+      {%- set fixed = hits | rejectattr('exemptable', 'equalto', true) | map(attribute='who') | unique
+            | map('regex_replace', '^all users$', 'the Defaults line for all users') | list -%}
+      {%- set exempt_hint = 'exempt every user and group the entry names, in cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups' -%}
+      {%- set advice = [] -%}
+      {%- if fixed -%}
+      {%- set dummy = advice.append(fixed | join(', ') ~ ' cannot be exempted, so set ' ~ t ~ ' to false or change '
+            ~ ('them' if fixed | length > 1 else 'it')) -%}
+      {%- endif -%}
+      {%- if hits | selectattr('exemptable', 'equalto', true) | list -%}
+      {%- set dummy = advice.append(('for the others, ' if fixed else '') ~ exempt_hint) -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out | combine({t: tag ~ ' would be removed from ' ~ where | join(', ') ~ ', so ' ~ u ~ ' would lose passwordless sudo. '
+            ~ (advice | join('; ')) [:1] | upper ~ (advice | join('; ')) [1:]}) -%}
       {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}
@@ -102,11 +118,10 @@
       {% for t, why in __cis_lockout.items() %}
       {{ (__cis_ubuntu_2404_rules | selectattr('toggle', 'equalto', t) | first).id }} {{ t }}: {{ why }}.
       {% endfor %}
-      Nothing was changed. Connect with a non-root sudo account that has a UID of UID_MIN or more,
+      Nothing was changed.
+      {% if __cis_lockout.keys() | reject('in', ['cis_check_sudo_nopasswd', 'cis_check_sudo_authenticate']) | list | length > 0 %}
+      Connect with a non-root sudo account that has a UID of UID_MIN or more,
       or add the account to cis_sshd_allow_users or cis_sshd_allow_groups.
-      {% if 'cis_check_sudo_nopasswd' in __cis_lockout or 'cis_check_sudo_authenticate' in __cis_lockout %}
-      For 5.2.4 and 5.2.5, add the account to cis_sudo_passwordless_exempt_users, or one of its groups
-      to cis_sudo_passwordless_exempt_groups.
       {% endif %}
       To apply the rules anyway, set cis_allow_connection_lockout to true.
   when:

@@ -1489,6 +1489,8 @@ argument_specs:
           - "5.2.4 Ensure users must provide password for escalation."
           - Removes NOPASSWD tags from /etc/sudoers, /etc/sudoers.d and the files they include, except for
             cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups.
+          - Only the tag is removed, not the whole line as the benchmark remediation says. This deliberate deviation still passes
+            the audit. Users with a password keep sudo; accounts without a usable password, such as key-only accounts, lose it.
           - Unset follows cis_level and cis_profile.
       cis_check_sudo_authenticate:
         type: bool

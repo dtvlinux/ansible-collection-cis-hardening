@@ -77,6 +77,8 @@
 
     - name: Sudo (5.2)
       ansible.builtin.import_tasks: 16_sudo.yml
+      vars:
+        __cis_sudo_part: settings
       tags: cis_ubuntu_2404_sudo
 
     - name: PAM (5.3)
@@ -111,9 +113,12 @@
       ansible.builtin.meta: flush_handlers
       tags: always
 
-    # Last, as it can remove the passwordless sudo that Ansible's become uses.
+    # The passwordless part of 16_sudo.yml runs last, as it can remove the
+    # passwordless sudo that Ansible's become uses.
     - name: Sudo without a password (5.2.4, 5.2.5)
-      ansible.builtin.import_tasks: 24_sudo_passwordless.yml
+      ansible.builtin.import_tasks: 16_sudo.yml
+      vars:
+        __cis_sudo_part: passwordless
       tags: cis_ubuntu_2404_sudo
 
   always:

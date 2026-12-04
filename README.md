@@ -50,7 +50,7 @@ See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_gui
 - ``cis_ubuntu_2404``: applies or audits the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. See the [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) for every variable.
 - ``cis_common``: shared tasks used by the OS roles. It is not run on its own.
 - ``apparmor_mode``: sets every AppArmor profile in ``/etc/apparmor.d/`` to enforce or complain mode. The Ubuntu 24.04 role uses this module. See the [module documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/module/apparmor_mode/).
-- ``sudoers_passwordless``: removes NOPASSWD tags and !authenticate settings from the sudoers files, except for exempt users and groups, and checks each file with visudo. The Ubuntu 24.04 role uses this module for rules 5.2.4 and 5.2.5.
+- ``sudoers_passwordless``: removes NOPASSWD tags and !authenticate settings from the sudoers files, except for exempt users and groups, checks each file with visudo and puts the files back if a change fails. The Ubuntu 24.04 role uses this module for rules 5.2.4 and 5.2.5.
 
 ## Usage
 
