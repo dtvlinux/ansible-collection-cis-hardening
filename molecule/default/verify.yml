@@ -370,7 +370,9 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sshd_pq_kex') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first).status == 'passed'
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).detail is search('kept 1 NOPASSWD .exempt.:\smolecule')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_su') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_faillock') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_pwhistory') | first).status == 'passed'
@@ -617,6 +619,399 @@
       ansible.builtin.assert:
         that:
           - "'AllowUsers' not in (lockout_sshd_file.content | b64decode)"
+
+    # 5.2.4 and 5.2.5. The VM user molecule has NOPASSWD in
+    # /etc/sudoers.d/90-cloud-init-users and Ansible's become depends on it, so
+    # molecule.yml lists it as exempt. These runs change that list. The test
+    # users do not exist, which sudoers does not mind.
+    - name: Check the sudoers rules (5.2.4, 5.2.5)
+      block:
+        - name: Create the sudoers test files
+          ansible.builtin.copy:
+            dest: "{{ item.dest }}"
+            content: "{{ item.content }}"
+            owner: root
+            group: root
+            mode: "0440"
+            validate: visudo -cf %s
+          loop:
+            - dest: /etc/cis-test-sudoers-extra
+              content: |
+                cistestinclude ALL=(ALL) NOPASSWD: ALL
+            - dest: /etc/sudoers.d/cis-test-include
+              content: |
+                @include /etc/cis-test-sudoers-extra
+            - dest: /etc/sudoers.d/cis-test-remove
+              content: |
+                cistestremove ALL=(ALL) NOPASSWD: ALL
+                Defaults:cistestremove !authenticate, !lecture
+            - dest: /etc/sudoers.d/cis-test-keep
+              content: |
+                cistestkeep ALL=(ALL) NOPASSWD: ALL
+                Defaults:cistestkeep !authenticate
+                %cistestgroup ALL=(ALL) NOPASSWD: ALL
+          loop_control:
+            label: "{{ item.dest }}"
+
+        - name: Read the sudoers test files before any run
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_before
+          changed_when: false
+
+        # Audit mode: nothing is changed. molecule is not exempt here, so the
+        # report warns about it as well.
+        - name: Audit the sudoers rules with molecule not exempt
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_audit_only: true
+            cis_sudo_passwordless_exempt_users: [cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-audit"
+
+        - name: Read the sudoers audit report and test files
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_after_audit
+          changed_when: false
+
+        - name: Check the audit lists the entries and changed nothing
+          vars:
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_after_audit.stdout == sudo_before.stdout
+              - nopw.status == 'failed'
+              - nopw.detail is search('to remove 3 NOPASSWD:\s.*cistestremove .*/etc/sudoers.d/cis-test-remove:1')
+              - nopw.detail is search('molecule .*/etc/sudoers.d/90-cloud-init-users:[0-9]+')
+              - nopw.detail is search('cistestinclude .*/etc/cis-test-sudoers-extra:1')
+              - nopw.detail is search('kept 2 NOPASSWD .exempt.:\s.*cistestkeep')
+              - nopw.detail is search('%cistestgroup')
+              - nopw.warning is search('would lock out the account Ansible connects as')
+              - nopw.warning is search('molecule')
+              - noauth.status == 'failed'
+              - noauth.detail is search('to remove 1 !authenticate:\scistestremove .*/etc/sudoers.d/cis-test-remove:2')
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep')
+              - sudo_report.summary.changed == 0
+            fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }}"
+
+        # A run that changes the host stops before any change when the
+        # connecting user would lose passwordless sudo.
+        - name: Apply the role with molecule not exempt
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2404
+              vars:
+                cis_sudo_passwordless_exempt_users: [cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            - name: Fail when the lockout check did not stop the run
+              ansible.builtin.fail:
+                msg: The lockout check did not stop the run
+          rescue:
+            - name: Check the run stopped with the rule and the fix in the message
+              ansible.builtin.assert:
+                that:
+                  - ansible_failed_result.msg is search('5.2.4 cis_check_sudo_nopasswd')
+                  - ansible_failed_result.msg is search('molecule would lose passwordless sudo')
+                  - ansible_failed_result.msg is search('/etc/sudoers.d/90-cloud-init-users:[0-9]+')
+                  - ansible_failed_result.msg is search('Nothing was changed')
+                  - ansible_failed_result.msg is search('cis_sudo_passwordless_exempt_users')
+                  - ansible_failed_result.msg is search('cis_allow_connection_lockout')
+                fail_msg: "{{ ansible_failed_result.msg }}"
+
+        - name: Read the sudoers test files after the stopped run
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_after_stop
+          changed_when: false
+
+        - name: Check the stopped run changed nothing
+          ansible.builtin.assert:
+            that:
+              - sudo_after_stop.stdout == sudo_before.stdout
+
+        # Enforce with molecule exempt. The sudoers rules run last, so the
+        # run still has passwordless sudo until it ends.
+        - name: Apply the sudoers rules with molecule exempt
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-enforce"
+
+        - name: Read the sudoers files after the run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/cis-test-sudoers-extra
+            - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/90-cloud-init-users
+          register: sudo_files
+
+        - name: Check the whole sudoers configuration is valid
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_visudo
+          changed_when: false
+
+        - name: Check the entries were removed or kept
+          vars:
+            sudo_text: "{{ sudo_files.results | map(attribute='content') | map('b64decode') | list }}"
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-enforce/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_text[0] == 'cistestinclude ALL=(ALL) ALL\n'
+              - sudo_text[1] == 'cistestremove ALL=(ALL) ALL\nDefaults:cistestremove !lecture\n'
+              - sudo_text[2] is search('cistestkeep ALL=\(ALL\) NOPASSWD:\sALL')
+              - sudo_text[2] is search('Defaults:cistestkeep !authenticate')
+              - sudo_text[2] is search('%cistestgroup ALL=\(ALL\) NOPASSWD:\sALL')
+              - sudo_text[3] is search('molecule ALL=\(ALL\) NOPASSWD:ALL')
+              - sudo_visudo.rc == 0
+              - nopw.status == 'changed'
+              - nopw.detail is search('removed 2 NOPASSWD:\s')
+              - nopw.detail is search('cistestremove .*/etc/sudoers.d/cis-test-remove:1')
+              - nopw.detail is search('cistestinclude .*/etc/cis-test-sudoers-extra:1')
+              - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
+              - noauth.status == 'changed'
+              - noauth.detail is search('removed 1 !authenticate:\scistestremove ')
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep ')
+            fail_msg: "files={{ sudo_text }} nopasswd={{ nopw }} authenticate={{ noauth }} visudo={{ sudo_visudo }}"
+
+        # A second run must not change anything.
+        - name: Apply the sudoers rules again
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-enforce-again"
+
+        - name: Check the second run removed nothing and still lists the exempt entries
+          vars:
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-enforce-again/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - nopw.status == 'passed'
+              - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
+              - nopw.detail is not search('removed')
+              - noauth.status == 'passed'
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\s')
+            fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }} summary={{ sudo_report.summary }}"
+
+        # A drop-in whose name has a dot is ignored by sudo, so become stays
+        # working, but the module still reads it. visudo rejects the new file
+        # and nothing else is changed.
+        - name: Read the keep and remove files before the rejected run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/cis-test-remove
+          register: sudo_before_reject
+
+        - name: Create a broken drop-in that sudo ignores
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/cis-test-bad.disabled
+            content: "broken ALL=(( NOPASSWD: ALL\n"
+            owner: root
+            group: root
+            mode: "0440"
+
+        - name: Apply the role when a drop-in is rejected by visudo
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2404
+              vars:
+                cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+                cis_report_dir: "{{ report_root }}/sudo-reject"
+            - name: Fail when visudo did not reject the drop-in
+              ansible.builtin.fail:
+                msg: visudo did not reject the drop-in
+          rescue:
+            - name: Read the keep and remove files after the rejected run
+              ansible.builtin.slurp:
+                src: "{{ item }}"
+              loop:
+                - /etc/sudoers.d/cis-test-keep
+                - /etc/sudoers.d/cis-test-remove
+              register: sudo_after_reject
+
+            - name: Check visudo rejected the new file and nothing else changed
+              vars:
+                sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-reject/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+                nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+              ansible.builtin.assert:
+                that:
+                  - nopw.status == 'failed'
+                  - nopw.detail is search('visudo rejected the new')
+                  - nopw.detail is search('cis-test-bad.disabled')
+                  - sudo_after_reject.results[0].content == sudo_before_reject.results[0].content
+                  - sudo_after_reject.results[1].content == sudo_before_reject.results[1].content
+                fail_msg: "nopasswd={{ nopw }} failed={{ ansible_failed_result.msg }}"
+
+        - name: Remove the broken drop-in so later runs can change sudoers
+          ansible.builtin.file:
+            path: /etc/sudoers.d/cis-test-bad.disabled
+            state: absent
+
+        # A group entry for a group molecule is in (sudo), an alias defined in
+        # another drop-in and a key-only user with a locked password.
+        - name: Create a key-only test user
+          ansible.builtin.user:
+            name: cistestkey
+            password: "!"
+            shell: /usr/sbin/nologin
+            create_home: false
+
+        - name: Create the group, alias and key-only sudoers test files
+          ansible.builtin.copy:
+            dest: "{{ item.dest }}"
+            content: "{{ item.content }}"
+            owner: root
+            group: root
+            mode: "0440"
+          loop:
+            - dest: /etc/sudoers.d/cis-test-group
+              content: |
+                %sudo ALL=(ALL) NOPASSWD: /usr/bin/true
+            - dest: /etc/sudoers.d/cis-test-alias-def
+              content: |
+                User_Alias CISTESTADM = cistestalias1, cistestalias2
+            - dest: /etc/sudoers.d/cis-test-alias-use
+              content: |
+                CISTESTADM ALL=(ALL) NOPASSWD: /usr/bin/true
+                cistestkey ALL=(ALL) NOPASSWD: ALL
+          loop_control:
+            label: "{{ item.dest }}"
+
+        # visudo -cf on one drop-in that uses an alias from another file.
+        - name: Check one drop-in that uses an alias defined in another file
+          ansible.builtin.command:
+            cmd: visudo -cf /etc/sudoers.d/cis-test-alias-use
+          register: sudo_alias_alone
+          changed_when: false
+          failed_when: false
+
+        - name: Show the visudo result for the drop-in on its own
+          ansible.builtin.debug:
+            msg: "rc={{ sudo_alias_alone.rc }} {{ sudo_alias_alone.stdout }} {{ sudo_alias_alone.stderr }}"
+
+        - name: Check visudo accepts the drop-in on its own and the whole configuration
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_alias_all
+          changed_when: false
+          failed_when: sudo_alias_alone.rc != 0 or sudo_alias_all.rc != 0
+
+        # molecule is exempt by name, but %sudo is not exempt, so the run stops
+        # and names the group entry.
+        - name: Apply the role with a NOPASSWD entry for a group of molecule
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2404
+              vars:
+                cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            - name: Fail when the lockout check did not stop the run
+              ansible.builtin.fail:
+                msg: The lockout check did not stop the run
+          rescue:
+            - name: Check the run stopped and named the group entry
+              ansible.builtin.assert:
+                that:
+                  - ansible_failed_result.msg is search('5.2.4 cis_check_sudo_nopasswd')
+                  - ansible_failed_result.msg is search('%sudo \\(/etc/sudoers.d/cis-test-group:1\\)')
+                  - ansible_failed_result.msg is search('molecule would lose passwordless sudo')
+                  - ansible_failed_result.msg is search('cis_sudo_passwordless_exempt_groups')
+                  - ansible_failed_result.msg is not search('90-cloud-init-users')
+                fail_msg: "{{ ansible_failed_result.msg }}"
+
+        - name: Read the group test file after the stopped run
+          ansible.builtin.slurp:
+            src: /etc/sudoers.d/cis-test-group
+          register: sudo_group_stopped
+
+        - name: Check the stopped run left the group entry
+          ansible.builtin.assert:
+            that:
+              - (sudo_group_stopped.content | b64decode) is search('^%sudo ALL=\\(ALL\\) NOPASSWD:\\s/usr/bin/true$')
+
+        # With cis_allow_connection_lockout the group entry is changed anyway.
+        # molecule keeps its own exempt line, so become still works.
+        - name: Apply the sudoers rules with cis_allow_connection_lockout
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2404
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_allow_connection_lockout: true
+            cis_report_dir: "{{ report_root }}/sudo-override"
+
+        - name: Read the group, alias and key-only test files after the run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/sudoers.d/cis-test-group
+            - /etc/sudoers.d/cis-test-alias-use
+          register: sudo_override_files
+
+        - name: Check the whole sudoers configuration is still valid
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_override_visudo
+          changed_when: false
+
+        - name: Check the entries were changed with a warning
+          vars:
+            sudo_text: "{{ sudo_override_files.results | map(attribute='content') | map('b64decode') | list }}"
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-override/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_text[0] == '%sudo ALL=(ALL) /usr/bin/true\n'
+              - sudo_text[1] == 'CISTESTADM ALL=(ALL) /usr/bin/true\ncistestkey ALL=(ALL) ALL\n'
+              - sudo_override_visudo.rc == 0
+              - nopw.status == 'changed'
+              - nopw.detail is search('removed 3 NOPASSWD:\s')
+              - nopw.detail is search('%sudo .*/etc/sudoers.d/cis-test-group:1')
+              - nopw.detail is search('CISTESTADM .*/etc/sudoers.d/cis-test-alias-use:1')
+              - nopw.warning is search('applied because cis_allow_connection_lockout is true')
+              - nopw.warning is search('%sudo')
+              - nopw.warning is search('cistestkey.* had NOPASSWD removed but')
+              - nopw.warning is search('no usable password, so sudo will not work')
+            fail_msg: "files={{ sudo_text }} nopasswd={{ nopw }} visudo={{ sudo_override_visudo }}"
+      always:
+        - name: Remove the sudoers test files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - /etc/sudoers.d/cis-test-include
+            - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/cis-test-group
+            - /etc/sudoers.d/cis-test-alias-use
+            - /etc/sudoers.d/cis-test-alias-def
+            - /etc/sudoers.d/cis-test-bad.disabled
+            - /etc/cis-test-sudoers-extra
+
+        - name: Remove the key-only test user
+          ansible.builtin.user:
+            name: cistestkey
+            state: absent
 
     # The role defaults for the four auditd actions are CIS values, so these
     # Level 2 rules pass on a default run. The VM has no separate
