@@ -1,5 +1,0 @@
----
-minor_changes:
-  - cis_ubuntu_2404 - new v2.0.0 logging rules (6.1.1.1.1 - 6.1.3.1) for journald, rsyslog and log file access in /var/log.
-  - cis_ubuntu_2404 - new v2.0.0 auditd rules (6.2.1.1 - 6.2.4.10), including the audit rules in /etc/audit/rules.d and the immutable mode toggle. Kernel parameter changes and rule changes while immutable are reported as needing a reboot.
-  - cis_ubuntu_2404 - new v2.0.0 AIDE rules (6.3.1 - 6.3.3). The AIDE database is built when there is none (cis_aide_init).

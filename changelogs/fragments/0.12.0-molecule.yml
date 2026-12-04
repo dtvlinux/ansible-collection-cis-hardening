@@ -1,4 +1,0 @@
----
-minor_changes:
-  - Added Molecule testing for the ``cis_ubuntu_2404`` role on a local Ubuntu 24.04 QEMU/KVM cloud image (BIOS boot). The scenario lives in ``molecule/default``.
-  - Removed generated ``MANIFEST.json`` and ``FILES.json`` from the source tree. ``galaxy.yml`` is the collection metadata source of truth.

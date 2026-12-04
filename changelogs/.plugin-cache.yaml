@@ -1,11 +1,17 @@
 objects:
-  role: {}
+  role:
+    cis_ubuntu_2404:
+      description: Apply or audit the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0
+      name: cis_ubuntu_2404
+      version_added: null
 plugins:
   become: {}
   cache: {}
   callback: {}
   cliconf: {}
   connection: {}
+  eda_event_filter: {}
+  eda_event_source: {}
   filter:
     current_mount_options:
       description: Get current mount options from facts or task results
@@ -24,28 +30,6 @@ plugins:
       name: apparmor_mode
       namespace: ''
       version_added: 1.0.0
-    check_gpg_keys:
-      description: Gather GPG key information from APT trusted directories for CIS
-        auditing
-      name: check_gpg_keys
-      namespace: ''
-      version_added: 1.0.0
-    check_listening_services:
-      description: Gather listening network services information using ss -plntu for
-        CIS auditing
-      name: check_listening_services
-      namespace: ''
-      version_added: 1.0.0
-    check_package_updates:
-      description: Check for upgradable packages using apt for CIS auditing
-      name: check_package_updates
-      namespace: ''
-      version_added: 1.0.0
-    check_repositories:
-      description: Gather and format APT repository metadata for CIS reporting
-      name: check_repositories
-      namespace: ''
-      version_added: 1.0.0
     dedicated_disk_partition:
       description: Manage LVM partitions and migrate filesystem data
       name: dedicated_disk_partition
@@ -61,4 +45,4 @@ plugins:
   strategy: {}
   test: {}
   vars: {}
-version: 0.11.0
+version: 0.15.0

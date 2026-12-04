@@ -21,9 +21,8 @@ tags:
 dependencies:
   ansible.posix: ">=1.5.4"
   community.general: ">=8.0.0"
-repository: https://github.com/dtvlinux/ansible-collection-cis-hardening
-homepage: https://dtvlinux.com/dtvlinux.cis_hardening/index.html
-issues: https://github.com/dtvlinux/ansible-collection-cis-hardening/issues
+homepage: https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/
+issues: https://dtvlinux.com/contact
 build_ignore:
   - .git
   - .gitignore

@@ -1,4 +1,0 @@
----
-minor_changes:
-  - cis_ubuntu_2404 - new v2.0.0 ufw rules (4.1.1 - 4.1.5). SSH ports from sshd -T are allowed before ufw is enabled.
-  - cis_ubuntu_2404 - new variables cis_ufw_allow_ssh, cis_ufw_allow_in, cis_ufw_allow_out, cis_ufw_default_incoming and cis_ufw_default_outgoing.
