@@ -118,8 +118,9 @@
       {%- set hits = __cis_pam_motd_grep.stdout_lines | default([]) -%}
       {{ __cis_rows + [{'toggle': 'cis_check_pam_motd',
          'status': 'manual' if hits else 'passed',
-         'detail': ('review, OS details in: ' ~ hits | join(', ')) if hits
-                   else ('' if __cis_pam_motd_files else 'pam_motd is not used')}] }}
+         'detail': ('OS details (\\v, \\r, \\m, \\s or the OS name) are shown at login from: ' ~ hits | join(', ')
+                    ~ '. Remove them to meet site policy. /run/motd.dynamic is built by the scripts in /etc/update-motd.d') if hits
+                   else (('no OS details in: ' ~ __cis_pam_motd_files | join(', ')) if __cis_pam_motd_files else 'pam_motd is not used')}] }}
   when: __cis_rule_state['cis_check_pam_motd'].enabled
 
 - name: Report that pam_motd is not used (1.6.9)

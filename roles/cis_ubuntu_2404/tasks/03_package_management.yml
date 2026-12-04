@@ -81,26 +81,55 @@
   when: __cis_rule_state['cis_check_apt_signed_by'].enabled
   check_mode: false
 
-# A .list line or a .sources entry without signed-by is listed for review.
+# Every active source entry is checked: a deb or deb-src line in a .list
+# file, or a deb822 stanza in a .sources file that has a Types: field and
+# is not Enabled: no. Each entry without Signed-By is listed in the detail
+# (the first 20, then a count) so the report can be acted on without
+# logging in to the host. Comment lines are removed before the check.
 - name: Record the APT sources without Signed-By (1.2.1.1)
   ansible.builtin.set_fact:
     __cis_rows: >-
-      {%- set ns = namespace(bad=[]) -%}
-      {%- for res in __cis_apt_source_text.results | default([]) if res.content is defined -%}
-      {%- set text = res.content | b64decode -%}
+      {%- set ns = namespace(bad=[], unread=[], files=0, entries=0) -%}
+      {%- for res in __cis_apt_source_text.results | default([]) -%}
+      {%- if res.content is not defined -%}
+      {%- if res.item != '/etc/apt/sources.list' or res.msg | default('') is not search('not found') -%}
+      {%- set ns.unread = ns.unread + [res.item] -%}
+      {%- endif -%}
+      {%- else -%}
+      {%- set ns.files = ns.files + 1 -%}
+      {%- set text = res.content | b64decode | regex_replace('(?m)^[ \t]*#.*\n?', '') | regex_replace('(?m)^[ \t]+$', '') -%}
       {%- if res.item.endswith('.sources') -%}
-      {%- for stanza in text | regex_replace('(?m)^\\s*#.*$', '') | split('\n\n') -%}
-      {%- if stanza is search('(?im)^types:') and stanza is not search('(?im)^signed-by:') -%}
-      {%- set ns.bad = ns.bad + [res.item] -%}
+      {%- for stanza in text.split('\n\n') if stanza is search('(?im)^types:') and stanza is not search('(?im)^enabled:[ \t]*no[ \t]*$') -%}
+      {%- set ns.entries = ns.entries + 1 -%}
+      {%- if stanza is not search('(?im)^signed-by:') -%}
+      {%- set uris = stanza | regex_search('(?im)^uris:[ \t]*(.*)$', '\\1') | default([''], true) | first -%}
+      {%- set suites = stanza | regex_search('(?im)^suites:[ \t]*(.*)$', '\\1') | default([''], true) | first -%}
+      {%- set ns.bad = ns.bad + [res.item ~ ' (' ~ (uris ~ ' ' ~ suites) | trim ~ ')'] -%}
       {%- endif -%}
       {%- endfor -%}
-      {%- elif text is search('(?im)^\\s*deb(-src)?\\s+(?![^\\n]*signed-by=)') -%}
-      {%- set ns.bad = ns.bad + [res.item] -%}
+      {%- else -%}
+      {%- set ns.entries = ns.entries + text | regex_findall('(?im)^[ \t]*deb(?:-src)?[ \t]+') | length -%}
+      {%- for line in text | regex_findall('(?im)^[ \t]*(deb(?:-src)?[ \t]+(?![^\n]*signed-by=)[^\n]*)$') -%}
+      {%- set ns.bad = ns.bad + [res.item ~ ' (' ~ line | trim | truncate(120) ~ ')'] -%}
+      {%- endfor -%}
+      {%- endif -%}
       {%- endif -%}
       {%- endfor -%}
-      {{ __cis_rows + [{'toggle': 'cis_check_apt_signed_by',
-         'status': 'manual' if ns.bad else 'passed',
-         'detail': ('review, no Signed-By in: ' ~ ns.bad | unique | join(', ')) if ns.bad else ''}] }}
+      {%- set entries = ns.entries ~ (' source entry' if ns.entries == 1 else ' source entries') -%}
+      {%- set files = ns.files ~ (' file' if ns.files == 1 else ' files') -%}
+      {%- set unread = (' Could not read: ' ~ ns.unread | join(', ') ~ '.') if ns.unread else '' -%}
+      {%- if ns.bad -%}
+      {%- set row = {'status': 'manual',
+            'detail': (ns.bad | length) ~ ' of ' ~ entries ~ ' in ' ~ files ~ ' have no Signed-By: ' ~ ns.bad[:20] | join(', ') ~ (', ...' if ns.bad | length > 20 else '')
+            ~ '. Add Signed-By with the keyring for each repository, or remove the source if it is not needed.' ~ unread} -%}
+      {%- elif ns.unread -%}
+      {%- set row = {'status': 'manual',
+            'detail': 'all ' ~ entries ~ ' in the ' ~ files ~ ' read have Signed-By.' ~ unread} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed',
+            'detail': 'Signed-By is set on all ' ~ entries ~ ' in the ' ~ files ~ ' checked'} -%}
+      {%- endif -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_apt_signed_by'} | combine(row)] }}
   when: __cis_rule_state['cis_check_apt_signed_by'].enabled
 
 - name: Turn off weak dependencies (1.2.1.2)

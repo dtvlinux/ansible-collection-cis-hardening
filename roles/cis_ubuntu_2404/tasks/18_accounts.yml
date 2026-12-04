@@ -260,7 +260,8 @@
       {%- endif -%}
       {%- if __cis_rule_state['cis_set_pass_min_days'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pass_min_days', 'status': 'manual',
-            'detail': 'PASS_MIN_DAYS ' ~ cis_pass_min_days ~ ', check it matches site policy'}] -%}
+            'detail': 'PASS_MIN_DAYS is ' ~ cis_pass_min_days ~ ' (cis_pass_min_days). Check it matches site policy,'
+                      ~ ' or set cis_pass_min_days to the value policy needs'}] -%}
       {%- endif -%}
       {{ ns.out }}
 

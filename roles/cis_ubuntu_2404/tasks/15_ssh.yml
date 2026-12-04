@@ -121,12 +121,14 @@
           {%- endif -%}
           {%- if __cis_rule_state['cis_configure_sshd_access'].enabled and not (cis_sshd_allow_users or cis_sshd_allow_groups) -%}
           {%- set ns.out = ns.out + [{'toggle': 'cis_configure_sshd_access', 'status': 'manual',
-                'detail': ('review: ' ~ access | join('; ')) if access
-                          else 'no AllowUsers or AllowGroups, set cis_sshd_allow_users or cis_sshd_allow_groups'}] -%}
+                'detail': ('review the access lines sshd uses: ' ~ access | join('; ')
+                           ~ '. Set cis_sshd_allow_users or cis_sshd_allow_groups to have the role manage them') if access
+                          else 'no AllowUsers or AllowGroups, set cis_sshd_allow_users or cis_sshd_allow_groups to apply'}] -%}
           {%- endif -%}
           {%- if __cis_rule_state['cis_set_sshd_listen_address'].enabled and not cis_sshd_listen_addresses -%}
           {%- set ns.out = ns.out + [{'toggle': 'cis_set_sshd_listen_address', 'status': 'manual',
-                'detail': 'check the addresses are private: ' ~ (listen | join('; ') | default('none', true))}] -%}
+                'detail': 'check sshd only listens on the addresses site policy allows: ' ~ (listen | join('; ') | default('none', true))
+                          ~ '. Set cis_sshd_listen_addresses to apply'}] -%}
           {%- endif -%}
           {{ ns.out }}
 
