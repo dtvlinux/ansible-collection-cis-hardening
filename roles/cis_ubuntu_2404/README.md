@@ -52,6 +52,7 @@ Some rules depend on site policy that the role cannot guess. Each of these setti
 | Setting | CIS ID | Default | If you keep the default |
 |---|---|---|---|
 | `cis_banner_text` | 1.6.1, 1.6.2, 1.6.3 | generic warning | The generic warning is written to /etc/motd, /etc/issue and /etc/issue.net. Replace it with your organisation's wording. |
+| `cis_pam_motd_text`, `cis_pam_motd_file` | 1.6.4 | same warning as `cis_banner_text`, `/etc/cis_pam_motd` | The text is written to the file and pam_motd is pointed at it. Scripts in /etc/update-motd.d lose their execute bit so they no longer build /run/motd.dynamic with OS details. |
 | `cis_gdm_banner_text` | 1.7.1 | generic warning | The same generic warning is shown on the GDM login screen. |
 | `cis_grub_password_hash` | 1.4.1 | `""` | GRUB is not changed and 1.4.1 is manual. Make a hash with `grub-mkpasswd-pbkdf2` to apply it. |
 | `cis_ntp_daemon`, `cis_ntp_pools`, `cis_ntp_servers` | 2.3.2.1, 2.3.3.1 | `systemd-timesyncd`, Ubuntu pools, time.google.com | These public time sources are used. Set your own if the host must use internal NTP servers. |
@@ -68,7 +69,7 @@ Some rules depend on site policy that the role cannot guess. Each of these setti
 | `cis_rsyslog_ca_file` | 6.1.2.10 | `/etc/ssl/certs/ca-certificates.crt` | The system CA bundle is used. 6.1.2.10 is manual so you confirm it is the right CA for the log host. |
 | `cis_auditd_disk_full_action`, `cis_auditd_disk_error_action`, `cis_auditd_space_left_action`, `cis_auditd_admin_space_left_action` | 6.2.2.3, 6.2.2.4 | `single`, `syslog`, `email`, `single` | The host goes to single-user mode when the audit disk is full or very low. See the auditd note under Things to know. |
 
-The role never changes these rules, which only report: 1.2.1.1 (APT sources without Signed-By), 1.2.2.1 (pending updates), 1.6.4 (OS details in the MOTD files), 2.1.4 (listening services), 3.1.1 (IPv6 status), 5.2.4 and 5.2.5 (NOPASSWD and !authenticate in sudoers), 6.1.1.1.4 (journal file access), 6.1.2.4 (rsyslog rules), 6.1.2.7 (logrotate), 6.2.3.30 (loaded audit rules) and 7.1.13 (setuid and setgid files). Their report detail lists what was found so it can be reviewed without logging in to the host.
+The role never changes these rules, which only report: 1.2.1.1 (APT sources without Signed-By), 1.2.2.1 (pending updates), 2.1.4 (listening services), 3.1.1 (IPv6 status), 5.2.4 and 5.2.5 (NOPASSWD and !authenticate in sudoers), 6.1.1.1.4 (journal file access), 6.1.2.4 (rsyslog rules), 6.1.2.7 (logrotate), 6.2.3.30 (loaded audit rules) and 7.1.13 (setuid and setgid files). Their report detail lists what was found so it can be reviewed without logging in to the host.
 
 ## Role settings
 
@@ -77,6 +78,8 @@ The role never changes these rules, which only report: 1.2.1.1 (APT sources with
 | `cis_banner_text` | warning text | Text for /etc/motd, /etc/issue and /etc/issue.net. |
 | `cis_gdm_banner_text` | warning text | Text for the GDM login screen. |
 | `cis_sshd_banner_file` | `/etc/issue.net` | Banner file for the SSH `Banner` option. |
+| `cis_pam_motd_text` | `cis_banner_text` | Text shown by pam_motd (1.6.4). Must not contain `\v`, `\r`, `\m`, `\s` or the OS name. |
+| `cis_pam_motd_file` | `/etc/cis_pam_motd` | File pam_motd is pointed at (1.6.4). |
 | `cis_grub_password_user` | `root` | GRUB superuser. |
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
@@ -500,7 +503,7 @@ At the end of the run the role shows the counts and every rule that failed, chan
 - manual: needs a person to check, the detail says what to review and, where a setting would apply the change, names it
 - skipped: turned off, not in this level or profile, or not used on this host
 
-The `type` field is the CIS assessment type from the benchmark, `automated` or `manual`. It does not depend on the result. An automated rule can still have the status manual when the fix is site policy the role does not write. For example 1.6.4 is automated in the benchmark, but the role does not edit MOTD text, so OS details in a MOTD file are reported as manual.
+The `type` field is the CIS assessment type from the benchmark, `automated` or `manual`. It does not depend on the result. An automated rule can still have the status manual when the fix is site policy the role does not write.
 
 A failed rule does not stop the other rules. With `cis_fail_on_error` the play fails at the end.
 
@@ -517,7 +520,7 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
 - `cis_check_apt_signed_by` (1.2.1.1) checks each deb and deb-src line in /etc/apt/sources.list and the .list files, and each enabled deb822 stanza in the .sources files, in /etc/apt/sources.list.d. Entries without Signed-By are listed with their file (the first 20, then a count) and the rule is manual. When every entry has Signed-By the detail gives the number of entries and files checked.
-- `cis_check_pam_motd` (1.6.4) lists the MOTD files that pam_motd shows and that contain OS details. On Ubuntu /run/motd.dynamic is built at login by the scripts in /etc/update-motd.d, so the change is made there.
+- `cis_check_pam_motd` (1.6.4) writes `cis_pam_motd_text` to `cis_pam_motd_file` (default /etc/cis_pam_motd) and points the pam_motd `motd=` lines at that file. The default text is the same warning as `cis_banner_text` and has no OS or version details. Scripts in /etc/update-motd.d lose their execute bit, because on Ubuntu they rebuild /run/motd.dynamic at login. A value that itself contains `\v`, `\r`, `\m`, `\s` or the OS name is rejected and the rule fails.
 - The SSH rules (5.1) write /etc/ssh/sshd_config.d/00-cis_hardening.conf and reload sshd only when `sshd -t` passes. `cis_disable_sshd_root_login` stops root logging in over SSH, `cis_set_sshd_max_auth_tries` can lock out users with many keys in their agent, and `cis_configure_sshd_access` only lets the listed users and groups in, so add your own first. See the lockout check below. If `sshd -t` rejects the drop-in after a change, the old file is put back and the 5.1 rules are reported as failed. Weak ciphers, MACs and key exchange algorithms (5.1.6, 5.1.12, 5.1.15) are removed with `-` lists in the sshd drop-in, not with crypto-policies, which Ubuntu does not use for OpenSSH. The result is checked with `sshd -T` as in the benchmark audit.
 - `cis_restrict_su` (5.2.7) adds pam_wheel to /etc/pam.d/su with an empty group, so only root can use su. That breaks `become_method: su` for the account Ansible connects as. The lockout check does not cover this. Use sudo instead.
 - `cis_check_sudo_nopasswd` (5.2.4) and `cis_check_sudo_authenticate` (5.2.5) only list sudoers lines with NOPASSWD or !authenticate and report them as manual. Removing them can break automation users, for example the Ansible user, so the role does not change them.

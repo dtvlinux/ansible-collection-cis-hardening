@@ -158,7 +158,9 @@
       {%- set weak = __cis_rsyslog_modes.stdout_lines | default([])
             | reject('regex', ':0?[0246][04]0$') | list -%}
       {%- set rows = [
-            ('cis_check_journald_file_access', 'manual', 'check the journal file modes in /usr/lib/tmpfiles.d/systemd.conf, or its override /etc/tmpfiles.d/systemd.conf, meet site policy'),
+            ('cis_check_journald_file_access', 'manual',
+             'check the journal file modes in /usr/lib/tmpfiles.d/systemd.conf,'
+             ~ ' or its override /etc/tmpfiles.d/systemd.conf, meet site policy'),
             ('cis_check_rsyslog_logging', 'manual', 'check the rules in /etc/rsyslog.conf and /etc/rsyslog.d meet site policy'),
             ('cis_check_logrotate', 'manual', 'check /etc/logrotate.conf and /etc/logrotate.d meet site policy')] -%}
       {%- if __cis_journald_rotation | length == 0 -%}
@@ -177,7 +179,8 @@
             ('cis_set_rsyslog_remote_host', 'manual', 'set cis_rsyslog_remote_host to forward logs'),
             ('cis_set_rsyslog_forward_gtls', 'manual', 'no remote log host, set cis_rsyslog_remote_host to apply')] -%}
       {%- endif -%}
-      {%- set rows = rows + [('cis_set_rsyslog_ca_file', 'manual', 'check ' ~ cis_rsyslog_ca_file ~ ' is the right CA for the log host, or set cis_rsyslog_ca_file')] -%}
+      {%- set rows = rows + [('cis_set_rsyslog_ca_file', 'manual',
+            'check ' ~ cis_rsyslog_ca_file ~ ' is the right CA for the log host, or set cis_rsyslog_ca_file')] -%}
       {%- if __cis_rsyslog_modes.stdout_lines is defined -%}
       {%- set rows = rows + [('cis_set_rsyslog_file_create_mode', 'failed' if weak else 'passed',
             ('$FileCreateMode wider than 0640: ' ~ weak | join('; ')) if weak else 'no wider $FileCreateMode')] -%}

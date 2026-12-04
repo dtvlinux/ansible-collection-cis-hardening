@@ -120,8 +120,11 @@
       {%- set unread = (' Could not read: ' ~ ns.unread | join(', ') ~ '.') if ns.unread else '' -%}
       {%- if ns.bad -%}
       {%- set row = {'status': 'manual',
-            'detail': (ns.bad | length) ~ ' of ' ~ entries ~ ' in ' ~ files ~ ' have no Signed-By: ' ~ ns.bad[:20] | join(', ') ~ (', ...' if ns.bad | length > 20 else '')
-            ~ '. Add Signed-By with the keyring for each repository, or remove the source if it is not needed.' ~ unread} -%}
+            'detail': (ns.bad | length) ~ ' of ' ~ entries ~ ' in ' ~ files
+            ~ ' have no Signed-By: ' ~ ns.bad[:20] | join(', ')
+            ~ (', ...' if ns.bad | length > 20 else '')
+            ~ '. Add Signed-By with the keyring for each repository, or remove the source if it is not needed.'
+            ~ unread} -%}
       {%- elif ns.unread -%}
       {%- set row = {'status': 'manual',
             'detail': 'all ' ~ entries ~ ' in the ' ~ files ~ ' read have Signed-By.' ~ unread} -%}

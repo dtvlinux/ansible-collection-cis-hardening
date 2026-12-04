@@ -38,6 +38,13 @@ cis_gdm_banner_text: |
 # Banner file for the SSH Banner option (1.6.5, 1.6.10).
 cis_sshd_banner_file: /etc/issue.net
 
+# 1.6.4. Text shown by pam_motd, with no OS or version details. Defaults to
+# the same warning as cis_banner_text. Written to cis_pam_motd_file, and
+# pam_motd motd= is pointed at that file. /run/motd.dynamic is rebuilt at
+# login from /etc/update-motd.d, so those scripts lose their execute bit.
+cis_pam_motd_text: "{{ cis_banner_text }}"
+cis_pam_motd_file: /etc/cis_pam_motd
+
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.

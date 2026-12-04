@@ -105,6 +105,16 @@ argument_specs:
         type: path
         default: /etc/issue.net
         description: Banner file for the SSH Banner option.
+      cis_pam_motd_text:
+        type: str
+        description:
+          - 1.6.4 text shown by pam_motd. Must not contain C(\\v), C(\\r), C(\\m), C(\\s) or the OS name.
+          - Defaults to C(cis_banner_text).
+      cis_pam_motd_file:
+        type: path
+        default: /etc/cis_pam_motd
+        description:
+          - 1.6.4 file that pam_motd is pointed at. A path under /etc so it is not rebuilt at login.
       cis_grub_password_user:
         type: str
         default: root
@@ -813,6 +823,8 @@ argument_specs:
         type: bool
         description:
           - "1.6.4 Ensure pam_motd is configured."
+          - Writes C(cis_pam_motd_text) to C(cis_pam_motd_file) and points pam_motd at that file.
+          - Removes the execute bit from scripts in /etc/update-motd.d so they no longer build a dynamic MOTD with OS details.
           - Unset follows cis_level and cis_profile.
       cis_configure_sshd_banner:
         type: bool
