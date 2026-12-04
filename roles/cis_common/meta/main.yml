@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: dtvlinux
-  description: Shared tasks for the CIS hardening roles
+  description: Shared helper tasks used by the CIS OS roles. Do not apply this role on its own.
   license: GNU General Public License v3.0 or later
   min_ansible_version: "2.17.0"
   platforms:

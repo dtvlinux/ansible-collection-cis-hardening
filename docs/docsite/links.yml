@@ -1,0 +1,10 @@
+---
+# Used by antsibull-docs when building a collection docsite.
+edit_on_github:
+  repository: dtvlinux/ansible-collection-cis-hardening
+  branch: main
+  path_prefix: ''
+
+extra_links:
+  - description: Contact the maintainer
+    url: https://dtvlinux.com/contact

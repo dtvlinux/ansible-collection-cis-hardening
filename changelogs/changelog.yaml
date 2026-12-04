@@ -239,6 +239,26 @@ releases:
     - 0.15.0-remove-unused-modules.yml
     - 0.15.0-report-speed.yml
     release_date: '2026-12-04'
+  0.16.0:
+    changes:
+      minor_changes:
+      - Collection and role documentation rewritten so the Galaxy Docs tab covers
+        only the roles and the ``apparmor_mode`` module.
+      - The ``apparmor_mode`` module documentation now records ``version_added`` as
+        0.6.0 and documents check mode and return values.
+      - galaxy.yml points ``repository`` and ``issues`` at the public GitHub repository.
+        Support remains best-effort through https://dtvlinux.com/contact.
+      release_summary: Documentation rewrite for Galaxy. Unused plugins that were
+        still listed on the Docs tab have been removed.
+      removed_features:
+      - The unused ``disable_modules`` and ``dedicated_disk_partition`` modules, and
+        the ``current_mount_options`` and ``dedicated_disk_size`` filters, have been
+        removed. They were deprecated in 0.15.0.
+    fragments:
+    - 0.16.0-docs.yml
+    - 0.16.0-release_summary.yml
+    - 0.16.0-removed.yml
+    release_date: '2026-12-04'
   0.2.0:
     changes:
       major_changes:
