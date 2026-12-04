@@ -2,7 +2,65 @@
 # Logging (6.1). journald settings go in a drop-in, rsyslog settings in
 # /etc/rsyslog.d. The services are set in 09_services.yml and the packages
 # in 03_package_management.yml.
-- name: Add the Journal section to the journald drop-in (6.1.1.1.3, 6.1.1.1.6, 6.1.1.1.7)
+# The fixed CIS values, plus the rotation values from cis_journald_rotation
+# when that is set.
+- name: Work out the journald options (6.1.1.1.3, 6.1.1.1.5 - 6.1.1.1.7)
+  ansible.builtin.set_fact:
+    __cis_journald_rotation: "{{ cis_journald_rotation | dict2items | rejectattr('value', 'none') | list }}"
+    __cis_journald_options: >-
+      {{ __cis_ubuntu_2404_journald
+         + (cis_journald_rotation | dict2items | rejectattr('value', 'none')
+            | map('combine', {'toggle': 'cis_check_journald_rotation'}) | list) }}
+
+# Size keys follow journald.conf (a number, an optional K/M/G/T suffix, or a
+# percentage). MaxFileSec is a systemd time span.
+- name: Work out the journald rotation value check (6.1.1.1.5)
+  ansible.builtin.set_fact:
+    __cis_journald_time_regex: >-
+      {{ '(?i)^(0|infinity|([0-9]+(\.[0-9]+)?('
+         ~ (__cis_ubuntu_2404_journald_time_units | join('|')) ~ ')?)'
+         ~ '([ ]+[0-9]+(\.[0-9]+)?('
+         ~ (__cis_ubuntu_2404_journald_time_units | join('|')) ~ '))*)$' }}
+    __cis_journald_bad_keys: "{{ cis_journald_rotation.keys() | difference(__cis_ubuntu_2404_journald_rotation_keys) | list }}"
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - __cis_journald_rotation | length > 0
+
+- name: Check the journald rotation values (6.1.1.1.5)
+  ansible.builtin.assert:
+    that:
+      - __cis_journald_bad_keys | length == 0
+      - __cis_journald_bad_values | length == 0
+    fail_msg: >-
+      {%- set parts = [] -%}
+      {%- if __cis_journald_bad_keys -%}
+      {%- set parts = parts + ['unknown keys: ' ~ __cis_journald_bad_keys | join(', ')
+            ~ '. Allowed: ' ~ __cis_ubuntu_2404_journald_rotation_keys | join(', ')] -%}
+      {%- endif -%}
+      {%- if __cis_journald_bad_values -%}
+      {%- set parts = parts + ['invalid values: ' ~ __cis_journald_bad_values | join(', ')
+            ~ '. Size values are a number with an optional K, M, G or T suffix, or a percentage.'
+            ~ ' MaxFileSec is a systemd time span such as 1month, 1week or 0'] -%}
+      {%- endif -%}
+      {{ 'cis_journald_rotation has ' ~ parts | join('. ') }}
+    quiet: true
+  vars:
+    __cis_journald_bad_values: >-
+      {%- set ns = namespace(bad=[]) -%}
+      {%- for item in __cis_journald_rotation -%}
+      {%- set ok = (item.value | string) is match(
+            __cis_journald_time_regex if item.key == 'MaxFileSec'
+            else __cis_ubuntu_2404_journald_size_regex) -%}
+      {%- if not ok -%}
+      {%- set ns.bad = ns.bad + [item.key ~ '=' ~ (item.value | string)] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.bad }}
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - __cis_journald_rotation | length > 0
+
+- name: Add the Journal section to the journald drop-in (6.1.1.1.3, 6.1.1.1.5 - 6.1.1.1.7)
   ansible.builtin.lineinfile:
     path: "{{ __cis_ubuntu_2404_journald_file }}"
     line: "[Journal]"
@@ -13,13 +71,13 @@
     mode: "0644"
   register: __cis_journald_section
   when: >-
-    __cis_ubuntu_2404_journald | map(attribute='toggle') | map('extract', __cis_rule_state)
+    __cis_journald_options | map(attribute='toggle') | map('extract', __cis_rule_state)
     | selectattr('enabled') | list | length > 0
   notify: Restart journald
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Set journald options (6.1.1.1.3, 6.1.1.1.6, 6.1.1.1.7)
+- name: Set journald options (6.1.1.1.3, 6.1.1.1.5 - 6.1.1.1.7)
   ansible.builtin.lineinfile:
     path: "{{ __cis_ubuntu_2404_journald_file }}"
     regexp: '^\s*{{ item.key }}\s*='
@@ -29,7 +87,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ __cis_ubuntu_2404_journald }}"
+  loop: "{{ __cis_journald_options }}"
   loop_control:
     label: "{{ item.key }}={{ item.value }}"
   when: __cis_rule_state[item.toggle].enabled
@@ -128,6 +186,18 @@
   when: __cis_rule_state['cis_set_logfile_access'].enabled
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# The CIS audit command for 6.1.1.1.5. The last value of each key wins.
+- name: Read the journald rotation settings (6.1.1.1.5)
+  ansible.builtin.command:
+    cmd: systemd-analyze cat-config systemd/journald.conf
+  register: __cis_journald_config
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - __cis_journald_rotation | length == 0
+
 - name: Record logging checks (6.1)
   ansible.builtin.set_fact:
     __cis_rows: >-
@@ -136,16 +206,29 @@
       {%- set weak = __cis_rsyslog_modes.stdout_lines | default([])
             | reject('regex', ':0?[0246][04]0$') | list -%}
       {%- set rows = [
-            ('cis_check_journald_file_access', 'manual', 'check /usr/lib/tmpfiles.d/systemd.conf or /etc/tmpfiles.d/systemd.conf'),
-            ('cis_check_journald_rotation', 'manual', 'check the journald rotation settings meet site policy'),
-            ('cis_check_rsyslog_logging', 'manual', 'check the rsyslog rules meet site policy'),
+            ('cis_check_journald_file_access', 'manual',
+             'check the journal file modes in /usr/lib/tmpfiles.d/systemd.conf,'
+             ~ ' or its override /etc/tmpfiles.d/systemd.conf, meet site policy'),
+            ('cis_check_rsyslog_logging', 'manual', 'check the rules in /etc/rsyslog.conf and /etc/rsyslog.d meet site policy'),
             ('cis_check_logrotate', 'manual', 'check /etc/logrotate.conf and /etc/logrotate.d meet site policy')] -%}
+      {%- if __cis_journald_rotation | length == 0 -%}
+      {%- set conf = __cis_journald_config.stdout_lines | default([]) | reject('match', '^\\s*[#;]') | list -%}
+      {%- set jr = namespace(current=[]) -%}
+      {%- for key in __cis_ubuntu_2404_journald_rotation_keys -%}
+      {%- set found = conf | select('match', '^\\s*' ~ key ~ '\\s*=') | list -%}
+      {%- set jr.current = jr.current + [key ~ '=' ~ ((found | last).split('=', 1)[1] | trim if found else 'not set')] -%}
+      {%- endfor -%}
+      {%- set rows = rows + [('cis_check_journald_rotation', 'manual',
+            'journald rotation is ' ~ jr.current | join(', ') ~ '. Check this meets site policy,'
+            ~ ' or set cis_journald_rotation to have the role write the values')] -%}
+      {%- endif -%}
       {%- if cis_rsyslog_remote_host | length == 0 -%}
       {%- set rows = rows + [
             ('cis_set_rsyslog_remote_host', 'manual', 'set cis_rsyslog_remote_host to forward logs'),
-            ('cis_set_rsyslog_forward_gtls', 'manual', 'no remote log host set')] -%}
+            ('cis_set_rsyslog_forward_gtls', 'manual', 'no remote log host, set cis_rsyslog_remote_host to apply')] -%}
       {%- endif -%}
-      {%- set rows = rows + [('cis_set_rsyslog_ca_file', 'manual', 'check ' ~ cis_rsyslog_ca_file ~ ' is the right CA for the log host')] -%}
+      {%- set rows = rows + [('cis_set_rsyslog_ca_file', 'manual',
+            'check ' ~ cis_rsyslog_ca_file ~ ' is the right CA for the log host, or set cis_rsyslog_ca_file')] -%}
       {%- if __cis_rsyslog_modes.stdout_lines is defined -%}
       {%- set rows = rows + [('cis_set_rsyslog_file_create_mode', 'failed' if weak else 'passed',
             ('$FileCreateMode wider than 0640: ' ~ weak | join('; ')) if weak else 'no wider $FileCreateMode')] -%}
@@ -176,7 +259,7 @@
     __cis_results:
       - result: "{{ __cis_journald_section }}"
         what: add [Journal] to {{ __cis_ubuntu_2404_journald_file }}
-        toggles: "{{ __cis_ubuntu_2404_journald | map(attribute='toggle') | list }}"
+        toggles: "{{ __cis_journald_options | map(attribute='toggle') | unique | list }}"
       - result: "{{ __cis_journald }}"
         what: update {{ __cis_ubuntu_2404_journald_file }}
       - result: "{{ __cis_rsyslog_mode }}"

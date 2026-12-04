@@ -42,8 +42,34 @@ These come from the ``cis_common`` role defaults.
 | `cis_allow_connection_lockout` | `false` | Apply rules that would lock out the account Ansible connects as. See the lockout check below. |
 | `cis_audit_fail_on_noncompliance` | `false` | Fail at the end of an audit run when a rule is not compliant. |
 | `cis_skip_rules_in_use` | `false` | Skip a kernel module rule when the module is in use. When false the rule is applied and the report shows a warning. The fat module is always skipped when a fat filesystem is used for an EFI system partition (/boot/efi, /efi or /boot/firmware), including a vfat fstab entry that is not mounted. |
-| `cis_report_dir` | `""` | Directory on the controller for `cis_report_<host>.json` and `.csv`. Empty means no files. |
+| `cis_report_dir` | `""` | Directory on the controller for `cis_report_<host>.json` and `.csv`. Empty means no files. A relative path is resolved against `playbook_dir`, the directory of the playbook being run, not the directory you run `ansible-playbook` from. An absolute path is used as it is. |
 | `cis_report_formats` | `[json, csv]` | Report file formats. |
+
+## Settings to decide before running
+
+Some rules depend on site policy that the role cannot guess. Each of these settings has a default, and the table says what happens if you keep it. Rules marked manual in the report stay manual until the setting is given a value; they do not change the host.
+
+| Setting | CIS ID | Default | If you keep the default |
+|---|---|---|---|
+| `cis_banner_text` | 1.6.1, 1.6.2, 1.6.3 | generic warning | The generic warning is written to /etc/motd, /etc/issue and /etc/issue.net. Replace it with your organisation's wording. |
+| `cis_pam_motd_text`, `cis_pam_motd_file` | 1.6.4 | same warning as `cis_banner_text`, `/etc/cis_pam_motd` | The text is written to the file and pam_motd is pointed at it. |
+| `cis_gdm_banner_text` | 1.7.1 | generic warning | The same generic warning is shown on the GDM login screen. |
+| `cis_grub_password_hash` | 1.4.1 | `""` | GRUB is not changed and 1.4.1 is manual. Make a hash with `grub-mkpasswd-pbkdf2` to apply it. |
+| `cis_ntp_daemon`, `cis_ntp_pools`, `cis_ntp_servers` | 2.3.2.1, 2.3.3.1 | `systemd-timesyncd`, Ubuntu pools, time.google.com | These public time sources are used. Set your own if the host must use internal NTP servers. |
+| `cis_ufw_allow_in` | 4.1.3 | `[]` | Once ufw is enabled with a default deny, only the SSH ports are allowed in. Add every other port the host serves. |
+| `cis_ufw_allow_out` | 4.1.4 | DNS, DHCP, HTTP, NTP, HTTPS | Used only with 4.1.4 (level 2). Any other outgoing traffic is blocked. |
+| `cis_sshd_allow_users`, `cis_sshd_allow_groups` | 5.1.4 | `[]` | No AllowUsers or AllowGroups line is written and 5.1.4 is manual. When set, include the account Ansible connects as, or the run stops before any change. |
+| `cis_sshd_listen_addresses` | 5.1.24 | `[]` | sshd keeps listening on every address and 5.1.24 is manual. |
+| `cis_su_group` | 5.2.7 | `sugroup` | An empty group with this name is created, so only root can use su. |
+| `cis_pwquality_minclass` | 5.3.3.2.3 | `4` | Passwords need all four character classes. 5.3.3.2.3 is manual in the benchmark, so the report asks you to confirm the value. |
+| `cis_pass_min_days` | 5.4.1.2 | `1` | PASS_MIN_DAYS is 1. 5.4.1.2 is reported as manual so you confirm the value. |
+| `cis_password_aging_existing_users` | 5.4.1.1, 5.4.1.2, 5.4.1.3, 5.4.1.5 | `false` | Aging applies to new users only. The report lists existing users that are not compliant. |
+| `cis_journald_rotation` | 6.1.1.1.5 | `{}` | journald rotation is not changed. The report shows the current values and 6.1.1.1.5 is manual. Set `SystemMaxUse`, `SystemKeepFree`, `RuntimeMaxUse`, `RuntimeKeepFree` or `MaxFileSec` to have them written to the journald drop-in. |
+| `cis_rsyslog_remote_host` | 6.1.2.5, 6.1.2.9 | `""` | Logs are not forwarded and both rules are manual. |
+| `cis_rsyslog_ca_file` | 6.1.2.10 | `/etc/ssl/certs/ca-certificates.crt` | The system CA bundle is used. 6.1.2.10 is manual so you confirm it is the right CA for the log host. |
+| `cis_auditd_disk_full_action`, `cis_auditd_disk_error_action`, `cis_auditd_space_left_action`, `cis_auditd_admin_space_left_action` | 6.2.2.3, 6.2.2.4 | `single`, `syslog`, `email`, `single` | The host goes to single-user mode when the audit disk is full or very low. See the auditd note under Things to know. |
+
+The role never changes these rules, which only report: 1.2.1.1 (APT sources without Signed-By), 1.2.2.1 (pending updates), 2.1.4 (listening services), 3.1.1 (IPv6 status), 5.2.4 and 5.2.5 (NOPASSWD and !authenticate in sudoers), 6.1.1.1.4 (journal file access), 6.1.2.4 (rsyslog rules), 6.1.2.7 (logrotate), 6.2.3.30 (loaded audit rules) and 7.1.13 (setuid and setgid files). Their report detail lists what was found so it can be reviewed without logging in to the host.
 
 ## Role settings
 
@@ -52,6 +78,8 @@ These come from the ``cis_common`` role defaults.
 | `cis_banner_text` | warning text | Text for /etc/motd, /etc/issue and /etc/issue.net. |
 | `cis_gdm_banner_text` | warning text | Text for the GDM login screen. |
 | `cis_sshd_banner_file` | `/etc/issue.net` | Banner file for the SSH `Banner` option. |
+| `cis_pam_motd_text` | `cis_banner_text` | Text shown by pam_motd (1.6.4). Must not contain `\v`, `\r`, `\m`, `\s` or the OS name. |
+| `cis_pam_motd_file` | `/etc/cis_pam_motd` | File pam_motd is pointed at (1.6.4). |
 | `cis_grub_password_user` | `root` | GRUB superuser. |
 | `cis_grub_password_hash` | `""` | Hash from `grub-mkpasswd-pbkdf2`. While empty, `cis_set_grub_password` is reported as manual and GRUB is not changed. |
 | `cis_grub_unrestricted_boot` | `true` | Default boot entries start without the password. |
@@ -90,6 +118,7 @@ These come from the ``cis_common`` role defaults.
 | `cis_password_aging_exclude_users` | `[]` | Extra accounts left out of every 5.4.1 chage change, on top of the connecting account and root. They are reported as a warning, not a failure. |
 | `cis_shell_timeout` | `900` | TMOUT in seconds (5.4.3.2). |
 | `cis_default_umask` | `027` | Default umask (5.4.3.3). |
+| `cis_journald_rotation` | `{}` | journald rotation values (6.1.1.1.5): `SystemMaxUse`, `SystemKeepFree`, `RuntimeMaxUse`, `RuntimeKeepFree` and `MaxFileSec`, for example `{SystemMaxUse: 1G, MaxFileSec: 1month}`. While empty 6.1.1.1.5 is manual and rotation is not changed. |
 | `cis_rsyslog_remote_host` | `""` | Remote log host for rsyslog (6.1.2.5). While empty 6.1.2.5 is manual. |
 | `cis_rsyslog_remote_port` | `514` | Port of the remote log host. With 6.1.2.9 on, use the TLS port, usually 6514. |
 | `cis_rsyslog_ca_file` | `/etc/ssl/certs/ca-certificates.crt` | CA file for forwarding over TLS (6.1.2.10). |
@@ -471,8 +500,10 @@ At the end of the run the role shows the counts and every rule that failed, chan
 - passed: already compliant
 - changed: fixed in this run
 - failed: a task failed, or in audit mode the host is not compliant
-- manual: needs a person to check, the detail says what to review
+- manual: needs a person to check, the detail says what to review and, where a setting would apply the change, names it
 - skipped: turned off, not in this level or profile, or not used on this host
+
+The `type` field is the CIS assessment type from the benchmark, `automated` or `manual`. It does not depend on the result. The `status` field is the result of this run. An automated rule can still have the status manual when a site value is needed before the role will change the host, for example 1.4.1 while `cis_grub_password_hash` is empty.
 
 A failed rule does not stop the other rules. With `cis_fail_on_error` the play fails at the end.
 
@@ -488,7 +519,8 @@ Set `cis_audit_only: true` or run with `--check`. Remediation tasks run in check
 - `cis_restrict_crontab` (2.4.1.9) and `cis_restrict_at` (2.4.2.1) create /etc/cron.allow and /etc/at.allow. After that only root and the users listed in those files can use crontab and at. Add the users first.
 - `cis_configure_sshd_banner` (1.6.5) writes /etc/ssh/sshd_config.d/00-cis_hardening.conf. sshd is reloaded only when `sshd -t` passes.
 - `cis_disable_apt_weak_dependencies` (1.2.1.2) stops APT installing recommended and suggested packages.
-- `cis_check_apt_signed_by` (1.2.1.1) and `cis_check_pam_motd` (1.6.4) list files to review. They are reported as manual when something needs a look.
+- `cis_check_apt_signed_by` (1.2.1.1) checks each deb and deb-src line in /etc/apt/sources.list and the .list files, and each enabled deb822 stanza in the .sources files, in /etc/apt/sources.list.d. Entries without Signed-By are listed with their file (the first 20, then a count) and the rule is manual. When every entry has Signed-By the detail gives the number of entries and files checked.
+- `cis_check_pam_motd` (1.6.4) writes `cis_pam_motd_text` to `cis_pam_motd_file` (default /etc/cis_pam_motd) and points the pam_motd `motd=` lines at that file. The default text is the same warning as `cis_banner_text` and has no OS or version details. A value that itself contains `\v`, `\r`, `\m`, `\s` or the OS name is rejected and the rule fails.
 - The SSH rules (5.1) write /etc/ssh/sshd_config.d/00-cis_hardening.conf and reload sshd only when `sshd -t` passes. `cis_disable_sshd_root_login` stops root logging in over SSH, `cis_set_sshd_max_auth_tries` can lock out users with many keys in their agent, and `cis_configure_sshd_access` only lets the listed users and groups in, so add your own first. See the lockout check below. If `sshd -t` rejects the drop-in after a change, the old file is put back and the 5.1 rules are reported as failed. Weak ciphers, MACs and key exchange algorithms (5.1.6, 5.1.12, 5.1.15) are removed with `-` lists in the sshd drop-in, not with crypto-policies, which Ubuntu does not use for OpenSSH. The result is checked with `sshd -T` as in the benchmark audit.
 - `cis_restrict_su` (5.2.7) adds pam_wheel to /etc/pam.d/su with an empty group, so only root can use su. That breaks `become_method: su` for the account Ansible connects as. The lockout check does not cover this. Use sudo instead.
 - `cis_check_sudo_nopasswd` (5.2.4) and `cis_check_sudo_authenticate` (5.2.5) only list sudoers lines with NOPASSWD or !authenticate and report them as manual. Removing them can break automation users, for example the Ansible user, so the role does not change them.

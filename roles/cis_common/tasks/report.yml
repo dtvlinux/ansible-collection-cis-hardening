@@ -60,9 +60,20 @@
           {%- endfor -%}
           {{ ns.lines }}
 
+    # A relative cis_report_dir is joined to playbook_dir, the directory of
+    # the playbook being run, so the files land in the same place whatever
+    # directory ansible-playbook is started from. ~ is expanded. An absolute
+    # path is used as it is.
+    - name: Resolve the report directory
+      ansible.builtin.set_fact:
+        __cis_report_path: >-
+          {%- set dir = cis_report_dir | expanduser -%}
+          {{ dir if dir is abs else playbook_dir ~ '/' ~ dir }}
+      when: cis_report_dir | length > 0
+
     - name: Create the report directory
       ansible.builtin.file:
-        path: "{{ cis_report_dir }}"
+        path: "{{ __cis_report_path }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -74,7 +85,7 @@
     - name: Write the JSON report
       ansible.builtin.copy:
         content: "{{ cis_report | to_nice_json }}\n"
-        dest: "{{ cis_report_dir }}/cis_report_{{ inventory_hostname }}.json"
+        dest: "{{ __cis_report_path }}/cis_report_{{ inventory_hostname }}.json"
         mode: "0644"
       delegate_to: localhost
       become: false
@@ -87,7 +98,7 @@
     - name: Write the CSV report
       ansible.builtin.template:
         src: cis_report.csv.j2
-        dest: "{{ cis_report_dir }}/cis_report_{{ inventory_hostname }}.csv"
+        dest: "{{ __cis_report_path }}/cis_report_{{ inventory_hostname }}.csv"
         mode: "0644"
       delegate_to: localhost
       become: false

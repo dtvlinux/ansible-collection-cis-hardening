@@ -197,7 +197,8 @@
       {%- endfor -%}
       {%- if __cis_rule_state['cis_set_pwquality_complexity'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pwquality_complexity', 'status': 'manual',
-            'detail': 'minclass = ' ~ cis_pwquality_minclass ~ ', check it matches site policy'}] -%}
+            'detail': 'minclass is ' ~ cis_pwquality_minclass ~ ' (cis_pwquality_minclass). Check it matches site policy,'
+                      ~ ' or set cis_pwquality_minclass to the value policy needs'}] -%}
       {%- endif -%}
       {{ ns.out }}
 

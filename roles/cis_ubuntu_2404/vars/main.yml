@@ -2505,6 +2505,47 @@ __cis_ubuntu_2404_journald:
   - {toggle: cis_set_journald_forward_to_syslog, key: ForwardToSyslog, value: "yes"}
   - {toggle: cis_set_journald_storage, key: Storage, value: persistent}
   - {toggle: cis_set_journald_compress, key: Compress, value: "yes"}
+# 6.1.1.1.5: keys allowed in cis_journald_rotation, and the journald.conf
+# formats for their values (size or a systemd time span).
+__cis_ubuntu_2404_journald_rotation_keys:
+  - SystemMaxUse
+  - SystemKeepFree
+  - RuntimeMaxUse
+  - RuntimeKeepFree
+  - MaxFileSec
+__cis_ubuntu_2404_journald_size_regex: '(?i)^(0|[0-9]+(\.[0-9]+)?([KMGT]i?B?)?|[0-9]+(\.[0-9]+)?%)$'
+__cis_ubuntu_2404_journald_time_units:
+  - usec
+  - us
+  - µs
+  - msec
+  - ms
+  - seconds
+  - second
+  - secs
+  - sec
+  - s
+  - minutes
+  - minute
+  - mins
+  - min
+  - m
+  - hours
+  - hour
+  - hrs
+  - hr
+  - h
+  - days
+  - day
+  - d
+  - weeks
+  - week
+  - w
+  - months
+  - month
+  - years
+  - year
+  - y
 # 10- so it comes before the default rules in 50-default.conf.
 __cis_ubuntu_2404_rsyslog_file: /etc/rsyslog.d/10-cis_hardening.conf
 __cis_ubuntu_2404_rsyslog_forward_file: /etc/rsyslog.d/60-cis_hardening-forward.conf

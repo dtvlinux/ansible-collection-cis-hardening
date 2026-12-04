@@ -37,10 +37,10 @@ A collection installed from Galaxy is not upgraded when you upgrade Ansible. To 
 ansible-galaxy collection install dtvlinux.cis_hardening --upgrade
 ```
 
-To install a specific version, for example 0.16.0:
+To install a specific version, for example 0.17.0:
 
 ```shell
-ansible-galaxy collection install dtvlinux.cis_hardening:==0.16.0
+ansible-galaxy collection install dtvlinux.cis_hardening:==0.17.0
 ```
 
 See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_guide/collections_using.html) for more details.
@@ -71,7 +71,7 @@ Main settings:
 - ``cis_level``: 1 or 2. Level 2 includes level 1.
 - ``cis_profile``: ``auto``, ``server`` or ``workstation``. ``auto`` selects workstation when a desktop package is installed, otherwise server.
 - ``cis_audit_only``: report only; nothing on the host is changed. Running with ``--check`` does the same.
-- ``cis_report_dir``: directory on the controller for the JSON and CSV report files. Empty means the report is only shown in the play output.
+- ``cis_report_dir``: directory on the controller for the JSON and CSV report files. Empty means the report is only shown in the play output. A relative path is resolved against the directory of the playbook, so ``reports`` in ``playbooks/harden.yml`` writes to ``playbooks/reports``. Use ``"{{ playbook_dir }}/../reports"`` or an absolute path to write somewhere else.
 - ``cis_skip_rules_in_use``: skip a kernel module rule when the module is in use (for example squashfs with snapd). When false, the rule is applied and the report shows a warning. The fat module is always skipped when a fat filesystem is used for an EFI system partition (``/boot/efi``, ``/efi`` or ``/boot/firmware``), including a vfat fstab entry that is not mounted.
 
 Each rule has a toggle named after what it does, for example ``cis_disable_cramfs`` or ``cis_remove_telnet_client``. Leave it unset to follow ``cis_level`` and ``cis_profile``, or set it to ``true`` or ``false``.

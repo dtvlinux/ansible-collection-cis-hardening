@@ -75,10 +75,13 @@
         what: set root:root 0644
 
 # The MOTD files PAM shows, from motd= in the PAM service files.
+# /etc/pam.d overrides /usr/lib/pam.d, as in the CIS audit.
 - name: Read the PAM service files (1.6.4, 1.6.9)
   ansible.builtin.slurp:
-    src: "/etc/pam.d/{{ item }}"
-  loop: "{{ __cis_ubuntu_2404_pam_motd_services }}"
+    src: "{{ item }}"
+  loop: >-
+    {{ __cis_ubuntu_2404_pam_motd_services | map('regex_replace', '^', '/etc/pam.d/') | list
+       + __cis_ubuntu_2404_pam_motd_services | map('regex_replace', '^', '/usr/lib/pam.d/') | list }}
   register: __cis_pam_motd_pam
   failed_when: false
   when: >-
@@ -88,39 +91,141 @@
 
 - name: Work out the pam_motd files (1.6.4, 1.6.9)
   ansible.builtin.set_fact:
-    __cis_pam_motd_files: >-
-      {%- set ns = namespace(out=[]) -%}
-      {%- for res in __cis_pam_motd_pam.results | default([]) if res.content is defined -%}
-      {%- for line in (res.content | b64decode).splitlines() if line is search('^\\s*session\\s.*pam_motd\\.so') -%}
-      {%- set ns.out = ns.out + (line | regex_findall('motd=["\']?([^"\'\\s]+)')) -%}
+    __cis_pam_motd: >-
+      {%- set ns = namespace(files=[], edit=[], vendor=[], used=false) -%}
+      {%- for svc in __cis_ubuntu_2404_pam_motd_services -%}
+      {%- set etc = '/etc/pam.d/' ~ svc -%}
+      {%- set usr = '/usr/lib/pam.d/' ~ svc -%}
+      {%- set etc_res = (__cis_pam_motd_pam.results | default([])
+            | selectattr('item', 'equalto', etc) | selectattr('content', 'defined') | list) -%}
+      {%- set usr_res = (__cis_pam_motd_pam.results | default([])
+            | selectattr('item', 'equalto', usr) | selectattr('content', 'defined') | list) -%}
+      {%- set res = (etc_res | first) if etc_res else ((usr_res | first) if usr_res else none) -%}
+      {%- if res is not none -%}
+      {%- set text = res.content | b64decode -%}
+      {%- set lines = text.splitlines() | select('search', '^\\s*session\\s+(required|optional)\\s+pam_motd\\.so\\b') | list -%}
+      {%- if lines -%}
+      {%- set ns.used = true -%}
+      {%- if etc_res -%}
+      {%- set ns.edit = ns.edit + [etc] -%}
+      {%- else -%}
+      {%- set ns.vendor = ns.vendor + [svc] -%}
+      {%- set ns.edit = ns.edit + [etc] -%}
+      {%- endif -%}
+      {%- for line in lines -%}
+      {%- set ns.files = ns.files + (line | regex_findall('motd=["\']?([^"\'\\s]+)')) -%}
       {%- endfor -%}
+      {%- endif -%}
+      {%- endif -%}
       {%- endfor -%}
-      {{ ns.out | unique }}
+      {{ {'files': ns.files | unique, 'edit': ns.edit | unique,
+          'vendor': ns.vendor | unique, 'used': ns.used} }}
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
 
-- name: Look for OS details in the pam_motd files (1.6.4)
-  ansible.builtin.command:
-    argv: "{{ ['grep', '-Pil', __cis_os_pattern, '--'] + __cis_pam_motd_files }}"
+- name: Record pam_motd file list and text check (1.6.4, 1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: "{{ __cis_pam_motd.files }}"
+    __cis_pam_motd_text_ok: "{{ cis_pam_motd_text is not search(__cis_os_in_motd) }}"
   vars:
-    # A literal \v, \r, \m or \s, or the OS name.
-    __cis_os_pattern: '(\\v|\\r|\\m|\\s|\b{{ ansible_facts.distribution | lower }}\b)'
-  register: __cis_pam_motd_grep
-  changed_when: false
-  failed_when: __cis_pam_motd_grep.rc > 2
+    # A literal \v, \r, \m or \s, or the OS name, as in the CIS audit.
+    __cis_os_in_motd: '(?i)(\\v|\\r|\\m|\\s|\b{{ ansible_facts.distribution | regex_escape }}\b)'
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+
+- name: Report that pam_motd is not used (1.6.4)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_check_pam_motd', 'status': 'passed', 'detail': 'pam_motd is not used'}] }}"
   when:
     - __cis_rule_state['cis_check_pam_motd'].enabled
-    - __cis_pam_motd_files | length > 0
-  check_mode: false
+    - not __cis_pam_motd.used
 
-# The text is site policy, so files with OS details are listed for review.
-- name: Record the pam_motd check (1.6.4)
+- name: Report that cis_pam_motd_text has OS details (1.6.4)
   ansible.builtin.set_fact:
     __cis_rows: >-
-      {%- set hits = __cis_pam_motd_grep.stdout_lines | default([]) -%}
-      {{ __cis_rows + [{'toggle': 'cis_check_pam_motd',
-         'status': 'manual' if hits else 'passed',
-         'detail': ('review, OS details in: ' ~ hits | join(', ')) if hits
-                   else ('' if __cis_pam_motd_files else 'pam_motd is not used')}] }}
-  when: __cis_rule_state['cis_check_pam_motd'].enabled
+      {{ __cis_rows + [{'toggle': 'cis_check_pam_motd', 'status': 'failed',
+         'detail': 'cis_pam_motd_text contains \\v, \\r, \\m, \\s or the OS name, change it before this rule can apply'}] }}
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - not __cis_pam_motd_text_ok
+
+- name: Copy vendor PAM service files into /etc/pam.d (1.6.4)
+  ansible.builtin.copy:
+    src: "/usr/lib/pam.d/{{ item }}"
+    dest: "/etc/pam.d/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_pam_motd.vendor }}"
+  register: __cis_pam_motd_vendor_copy
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Write the pam_motd file (1.6.4)
+  ansible.builtin.copy:
+    dest: "{{ cis_pam_motd_file }}"
+    content: '{{ cis_pam_motd_text.rstrip("\n") ~ "\n" }}'
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_pam_motd_write
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Point pam_motd at the CIS MOTD file (1.6.4)
+  ansible.builtin.replace:
+    path: "{{ item }}"
+    regexp: '(?m)^(\s*session\s+(?:required|optional)\s+pam_motd\.so\b.*\b)motd=(?:"[^"]*"|''[^'']*''|\S+)'
+    replace: '\1motd={{ cis_pam_motd_file }}'
+  loop: "{{ __cis_pam_motd.edit }}"
+  register: __cis_pam_motd_pam_edit
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Use the CIS MOTD file for later access checks (1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: "{{ [cis_pam_motd_file] }}"
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - not __cis_audit
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+
+- name: Record pam_motd results (1.6.4)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_pam_motd_vendor_copy | default({'skipped': true}) }}"
+        what: copy the PAM service file into /etc/pam.d
+        toggles: [cis_check_pam_motd]
+      - result: "{{ __cis_pam_motd_write | default({'skipped': true}) }}"
+        what: "update {{ cis_pam_motd_file }}"
+        toggles: [cis_check_pam_motd]
+      - result: "{{ __cis_pam_motd_pam_edit | default({'skipped': true}) }}"
+        what: "point motd= at {{ cis_pam_motd_file }}"
+        toggles: [cis_check_pam_motd]
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
 
 - name: Report that pam_motd is not used (1.6.9)
   ansible.builtin.set_fact:

@@ -127,6 +127,27 @@
           - "'banner /etc/issue.net' in sshd_t.stdout_lines"
         fail_msg: "sshd -T has no banner /etc/issue.net"
 
+    - name: Read the pam_motd configuration (1.6.4)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "file=$(test -f /etc/cis_pam_motd && echo yes)"
+          echo "os=$(grep -Pic '(\\v|\\r|\\m|\\s|\bubuntu\b)' /etc/cis_pam_motd || true)"
+          echo "pam=$(grep -Eh 'motd=/etc/cis_pam_motd' /etc/pam.d/sshd /etc/pam.d/login /etc/pam.d/su | wc -l)"
+        executable: /bin/bash
+      register: pam_motd
+      changed_when: false
+
+    - name: Assert pam_motd is configured (1.6.4)
+      vars:
+        motd: "{{ dict(pam_motd.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - motd.file == 'yes'
+          - motd.os | int == 0
+          - motd.pam | int >= 1
+        fail_msg: "pam_motd state: {{ pam_motd.stdout }}"
+
     - name: Read kernel.apparmor_restrict_unprivileged_unconfined (1.3.1.4)
       ansible.builtin.command:
         cmd: sysctl -n kernel.apparmor_restrict_unprivileged_unconfined
@@ -332,7 +353,7 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_apt_sources_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_cron') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status in ['passed', 'manual']
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_ipv6_status') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_wireless') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_bluetooth') | first).status == 'passed'
@@ -374,6 +395,9 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_journald') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_journald_storage') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail is search('SystemMaxUse=')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).detail is search('Signed-By is set on all')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_file_create_mode') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_remote_host') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_logfile_access') | first).status == 'passed'
@@ -502,11 +526,14 @@
     # AllowUsers lockout warning. The account Ansible connects as is
     # molecule, in group sudo. An AllowUsers list without it is a lockout.
     # An audit run only warns about it and still records the other rules.
-    - name: Audit with udf, squashfs and an AllowUsers list that does not include the connecting user
+    # cis_journald_rotation turns the manual 6.1.1.1.5 check into a change,
+    # so the audit reports it as not compliant.
+    - name: Audit with udf, squashfs, journald rotation and an AllowUsers list that does not include the connecting user
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404
       vars:
         cis_audit_only: true
+        cis_journald_rotation: {SystemMaxUse: 1G, MaxFileSec: 1month}
         cis_disable_udf: true
         cis_disable_squashfs: true
         cis_skip_rules_in_use: true
@@ -518,6 +545,23 @@
     - name: Read the audit report and modprobe config
       ansible.builtin.set_fact:
         audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check an absolute cis_report_dir was written where it was set
+      ansible.builtin.stat:
+        path: "{{ report_root }}/verify-audit/cis_report_{{ inventory_hostname }}.{{ item }}"
+      loop: [json, csv]
+      register: absolute_report
+      delegate_to: localhost
+      become: false
+
+    - name: Assert the absolute report is at the path that was set
+      ansible.builtin.assert:
+        that:
+          - (report_root ~ '/verify-audit') is abs
+          - absolute_report.results | selectattr('stat.exists') | list | length == 2
+        fail_msg: >-
+          absolute reports missing under {{ report_root }}/verify-audit:
+          {{ absolute_report.results | map(attribute='stat.path') | list }}
 
     - name: Read the modprobe config after the audit
       ansible.builtin.slurp:
@@ -532,7 +576,8 @@
         that:
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
-          - failed_toggles == ['cis_disable_udf', 'cis_configure_sshd_access']
+          - failed_toggles == ['cis_disable_udf', 'cis_configure_sshd_access', 'cis_check_journald_rotation']
+          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail is search('would update')
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
@@ -625,7 +670,7 @@
           vars:
             cis_password_aging_existing_users: true
             cis_password_aging_exclude_users: [cisexclude]
-            cis_report_dir: "{{ report_root }}/verify-aging"
+            cis_report_dir: reports
 
         - name: Read lastchg after the aging run
           ansible.builtin.command:
@@ -634,9 +679,25 @@
           register: aging_after
           changed_when: false
 
+        - name: Check a relative cis_report_dir was written under playbook_dir
+          ansible.builtin.stat:
+            path: "{{ playbook_dir }}/reports/cis_report_{{ inventory_hostname }}.{{ item }}"
+          loop: [json, csv]
+          register: relative_report
+          delegate_to: localhost
+          become: false
+
+        - name: Assert the relative report is under playbook_dir
+          ansible.builtin.assert:
+            that:
+              - relative_report.results | selectattr('stat.exists') | list | length == 2
+            fail_msg: >-
+              relative reports missing under {{ playbook_dir }}/reports:
+              {{ relative_report.results | map(attribute='stat.path') | list }}
+
         - name: Read the aging report
           ansible.builtin.set_fact:
-            aging_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-aging/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            aging_report: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/reports/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
             aging_lastchg: >-
               {{ dict(aging_after.results | map(attribute='item')
                  | zip(aging_after.results | map(attribute='stdout'))) }}

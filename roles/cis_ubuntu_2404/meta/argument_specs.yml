@@ -55,7 +55,11 @@ argument_specs:
       cis_report_dir:
         type: str
         default: ""
-        description: Directory on the controller for the report files. Empty means no files.
+        description:
+          - Directory on the controller for the report files. Empty means no files.
+          - A relative path is resolved against C(playbook_dir), the directory of the playbook being run,
+            so it does not depend on where C(ansible-playbook) is started from.
+          - An absolute path is used as it is. A leading C(~) is expanded.
       cis_report_formats:
         type: list
         elements: str
@@ -101,6 +105,16 @@ argument_specs:
         type: path
         default: /etc/issue.net
         description: Banner file for the SSH Banner option.
+      cis_pam_motd_text:
+        type: str
+        description:
+          - 1.6.4 text shown by pam_motd. Must not contain C(\\v), C(\\r), C(\\m), C(\\s) or the OS name.
+          - Defaults to C(cis_banner_text).
+      cis_pam_motd_file:
+        type: path
+        default: /etc/cis_pam_motd
+        description:
+          - 1.6.4 file that pam_motd is pointed at. A path under /etc so it is not rebuilt at login.
       cis_grub_password_user:
         type: str
         default: root
@@ -270,6 +284,31 @@ argument_specs:
         type: str
         default: "027"
         description: Default umask (5.4.3.3).
+      cis_journald_rotation:
+        type: dict
+        default: {}
+        description:
+          - 6.1.1.1.5 journald rotation values, written to the journald drop-in.
+          - While empty the rule is manual, the report shows the current values and rotation is not changed.
+          - Size values (SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree) are a
+            number with an optional K, M, G or T suffix, or a percentage, as in journald.conf.
+          - MaxFileSec is a systemd time span, for example C(1month), C(1week) or C(0).
+        options:
+          SystemMaxUse:
+            type: str
+            description: Most disk space the persistent journal may use, for example C(1G).
+          SystemKeepFree:
+            type: str
+            description: Disk space the persistent journal leaves free, for example C(500M).
+          RuntimeMaxUse:
+            type: str
+            description: Most space the volatile journal in /run may use, for example C(200M).
+          RuntimeKeepFree:
+            type: str
+            description: Space the volatile journal leaves free in /run, for example C(50M).
+          MaxFileSec:
+            type: str
+            description: Longest time one journal file is kept before rotation, for example C(1month).
       cis_rsyslog_remote_host:
         type: str
         default: ""
@@ -787,6 +826,7 @@ argument_specs:
         type: bool
         description:
           - "1.6.4 Ensure pam_motd is configured."
+          - Writes C(cis_pam_motd_text) to C(cis_pam_motd_file) and points pam_motd at that file.
           - Unset follows cis_level and cis_profile.
       cis_configure_sshd_banner:
         type: bool

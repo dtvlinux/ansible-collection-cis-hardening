@@ -38,6 +38,12 @@ cis_gdm_banner_text: |
 # Banner file for the SSH Banner option (1.6.5, 1.6.10).
 cis_sshd_banner_file: /etc/issue.net
 
+# 1.6.4. Text shown by pam_motd, with no OS or version details. Defaults to
+# the same warning as cis_banner_text. Written to cis_pam_motd_file, and
+# pam_motd motd= is pointed at that file.
+cis_pam_motd_text: "{{ cis_banner_text }}"
+cis_pam_motd_file: /etc/cis_pam_motd
+
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
@@ -108,6 +114,13 @@ cis_default_umask: "027"
 
 # Logging (6.1). rsyslog is the log system, with journald forwarding to it.
 # For journald only, turn off 6.1.1.1.3 and the 6.1.2 rsyslog rules.
+# 6.1.1.1.5: journald rotation values for the journald drop-in, for example
+# {SystemMaxUse: 1G, SystemKeepFree: 500M, MaxFileSec: 1month}. Allowed keys
+# are SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree and
+# MaxFileSec. Size values are a number with an optional K, M, G or T suffix,
+# or a percentage. MaxFileSec is a systemd time span such as 1month, 1week
+# or 0. While empty the rule is manual and rotation is not changed.
+cis_journald_rotation: {}
 # 6.1.2.5: remote log host for rsyslog. While empty the rule is manual.
 cis_rsyslog_remote_host: ""
 cis_rsyslog_remote_port: 514
