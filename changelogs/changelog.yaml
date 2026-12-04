@@ -239,7 +239,7 @@ releases:
     - 0.15.0-remove-unused-modules.yml
     - 0.15.0-report-speed.yml
     release_date: '2026-12-04'
-  0.15.1:
+  0.16.0:
     changes:
       minor_changes:
       - Collection and role documentation rewritten so the Galaxy Docs tab covers
@@ -255,9 +255,9 @@ releases:
         the ``current_mount_options`` and ``dedicated_disk_size`` filters, have been
         removed. They were deprecated in 0.15.0.
     fragments:
-    - 0.15.1-docs.yml
-    - 0.15.1-release_summary.yml
-    - 0.15.1-removed.yml
+    - 0.16.0-docs.yml
+    - 0.16.0-release_summary.yml
+    - 0.16.0-removed.yml
     release_date: '2026-12-04'
   0.2.0:
     changes:

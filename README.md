@@ -37,10 +37,10 @@ A collection installed from Galaxy is not upgraded when you upgrade Ansible. To 
 ansible-galaxy collection install dtvlinux.cis_hardening --upgrade
 ```
 
-To install a specific version, for example 0.15.1:
+To install a specific version, for example 0.16.0:
 
 ```shell
-ansible-galaxy collection install dtvlinux.cis_hardening:==0.15.1
+ansible-galaxy collection install dtvlinux.cis_hardening:==0.16.0
 ```
 
 See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_guide/collections_using.html) for more details.

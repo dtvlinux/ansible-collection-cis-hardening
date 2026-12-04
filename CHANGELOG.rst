@@ -4,7 +4,7 @@ Dtvlinux.Cis\_Hardening Release Notes
 
 .. contents:: Topics
 
-v0.15.1
+v0.16.0
 =======
 
 Release Summary
