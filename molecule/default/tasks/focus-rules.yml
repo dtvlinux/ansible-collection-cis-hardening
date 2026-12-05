@@ -1,0 +1,38 @@
+---
+# Turn every rule off except focus_toggles, so a verify run of the role only
+# runs the sections it checks. The full role already ran in converge and
+# idempotence. A listed toggle keeps the value it had before the first call
+# (null when unset, which the role reads as unset).
+# include_vars sits below include_role vars, so a run can still set a toggle.
+- name: Load the rule table
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../../roles/cis_ubuntu_2404/vars/main.yml"
+    name: focus_role_vars
+  when: focus_saved is not defined
+
+- name: Save the toggle values before the first focused run
+  ansible.builtin.set_fact:
+    focus_saved: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for t in focus_role_vars.__cis_ubuntu_2404_rules | map(attribute='toggle') | unique -%}
+      {%- set ns.out = ns.out | combine({t: hostvars[inventory_hostname][t] | default(none)}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: focus_saved is not defined
+
+- name: Write the toggle values for this run
+  ansible.builtin.copy:
+    dest: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/focus-rules.yml"
+    content: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for t, v in focus_saved.items() -%}
+      {%- set ns.out = ns.out | combine({t: v if t in focus_toggles else false}) -%}
+      {%- endfor -%}
+      {{ ns.out | to_nice_yaml }}
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+
+- name: Set the toggle values for this run
+  ansible.builtin.include_vars:
+    file: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/focus-rules.yml"

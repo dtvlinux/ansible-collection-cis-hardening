@@ -659,6 +659,12 @@
           register: sudo_before
           changed_when: false
 
+        # The sudoers runs below only need the two sudo rules.
+        - name: Turn off every rule except 5.2.4 and 5.2.5
+          ansible.builtin.include_tasks: tasks/focus-rules.yml
+          vars:
+            focus_toggles: [cis_check_sudo_nopasswd, cis_check_sudo_authenticate]
+
         # Audit mode: nothing is changed. molecule is not exempt here, so the
         # report warns about it as well.
         - name: Audit the sudoers rules with molecule not exempt
@@ -1058,6 +1064,11 @@
               done
             executable: /bin/bash
           changed_when: true
+
+        - name: Turn off every rule except password aging (5.4.1)
+          ansible.builtin.include_tasks: tasks/focus-rules.yml
+          vars:
+            focus_toggles: [cis_set_pass_max_days, cis_set_pass_min_days, cis_set_pass_warn_age, cis_set_inactive_lock]
 
         - name: Apply password aging to existing users
           ansible.builtin.include_role:
