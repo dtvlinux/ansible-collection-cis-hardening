@@ -208,7 +208,10 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 
 At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. This is an example from an audit run:
 
-REPORT_EXAMPLE_PLACEHOLDER
+    CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, audit run, level 1 server
+    passed 106, changed 0, failed 135, manual 11, skipped 94
+    failed: 1.1.1.1 cis_disable_cramfs - not compliant, would update /etc/modprobe.d/cis_hardening.conf
+    manual: 1.4.1 cis_set_grub_password - cis_grub_password_hash is empty, set it to apply this rule
 
 Each line has the status, the rule ID, the toggle name and a detail. The first line says `audit run` in audit mode and `enforce run` in apply mode. If you set `cis_report_dir`, the full report for every rule is also written to `cis_report_<host>.json` and `cis_report_<host>.csv` in that folder. The same report is also kept in the `cis_report` variable on each host, for a later task in the same play to use.
 

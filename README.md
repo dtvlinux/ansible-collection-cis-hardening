@@ -14,7 +14,7 @@ This is a hobby project. Support is best effort only, through the [contact page]
 
 ## What it does and why
 
-A new Ubuntu install is set up for convenience. The CIS Benchmark lists settings that make a host harder to attack, for example stricter SSH, password and firewall settings. This collection checks a host against that list and, if you choose, changes the host to match.
+The CIS Benchmark lists settings that make a host harder to attack, for example stricter SSH, password and firewall settings. This collection checks a host against that list and, if you choose, changes the host to match.
 
 You can use the collection in two ways:
 
