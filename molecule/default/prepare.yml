@@ -57,7 +57,7 @@
           - row.cis_enable_auditd.detail is search('auditd is not installed')
           - row.cis_set_audit_log_dir_mode.status == 'failed'
           - row.cis_set_audit_tools_mode.detail is search('auditd is not installed')
-          - row.cis_check_audit_rules_loaded.status == 'failed'
+          - row.cis_check_audit_rules_loaded.status == 'manual'
           - row.cis_check_audit_rules_loaded.detail is search('auditd is not installed')
           - row.cis_enable_aide_check.status == 'failed'
           - row.cis_enable_aide_check.detail is search('aide is not installed')
