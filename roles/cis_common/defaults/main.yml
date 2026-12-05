@@ -1,43 +1,58 @@
 ---
-# Hardening level: 1 or 2. Level 2 includes level 1.
+# CIS level: 1 or 2. Level 1 is the baseline. Level 2 adds stricter rules that
+# can reduce functionality, and includes all of Level 1.
 cis_level: 1
 
-# Profile: auto, server or workstation. auto picks workstation when a desktop
-# package is installed (see the OS role), otherwise server.
+# CIS profile: auto, server or workstation. Some rules differ between servers and
+# desktops. auto chooses workstation when one of the packages ubuntu-desktop,
+# gdm3 or ubuntu-session is installed on the host, otherwise server.
 cis_profile: auto
 
-# Report only. Nothing on the host is changed. Running with --check does the
-# same.
+# true: audit mode. The role checks and reports, and changes nothing on the
+# host. Running ansible-playbook with --check does the same.
 cis_audit_only: false
 
-# Carry on with the other rules when one fails. The failure is in the report.
+# true: when a rule fails, carry on with the other rules. The failure is in the
+# report. false: stop at the first failed rule.
 cis_continue_on_error: true
 
-# Fail the play at the end of the run when a rule failed. Enforce runs only.
+# true: in apply mode (cis_audit_only false), mark the play as failed at the end
+# when any rule failed.
 cis_fail_on_error: true
 
-# Fail the play at the end of an audit run when a rule is not compliant.
+# true: in audit mode, mark the play as failed at the end when any rule is not
+# compliant. Use it to make an audit a pass or fail check.
 cis_audit_fail_on_noncompliance: false
 
-# Before any change the role checks whether a rule that is on would lock out
-# the account Ansible connects as (nologin on a system account, PermitRootLogin
-# no when connecting as root, AllowUsers or AllowGroups that leave it out) and
-# stops when one would. Set true to apply the rules anyway; the report then
-# shows a warning. Audit runs never stop and always show the warning.
+# Before it changes anything, the role checks whether a rule that is turned on
+# would lock out the account Ansible connects as. The rules that can do this:
+#   5.4.2.7       sets nologin as the shell of system accounts
+#   5.1.20        turns off root login over SSH, when Ansible connects as root
+#   5.1.4         limits SSH logins to listed users and groups that do not
+#                 include the account
+#   5.2.4, 5.2.5  remove passwordless sudo from the account
+# If one would, the run stops and nothing is changed. Set this to true to apply
+# the rules anyway. The report then shows a warning for each. Audit runs never
+# stop and always show the warning.
 cis_allow_connection_lockout: false
 
-# Skip a rule when something on the host still uses it, for example squashfs
-# while snapd is installed. When false the rule is applied and the report
-# shows a warning. The fat module is always skipped when a fat filesystem
-# is used for an EFI system partition (/boot/efi, /efi or /boot/firmware),
-# including a vfat fstab entry that is not mounted.
+# Some rules block a kernel module (a driver or filesystem type). Blocking one the
+# host still uses can break software or stop the host booting. For example, snapd
+# uses squashfs.
+# true: skip those rules.
+# false: apply them and show a warning in the report.
+# The role always skips the fat module when the host uses it for the EFI system
+# partition (the small boot partition at /boot/efi, /efi or /boot/firmware), or
+# when /etc/fstab lists a vfat filesystem that is not mounted.
 cis_skip_rules_in_use: false
 
-# Directory on the controller for the report files, one set per host.
-# Empty means no files, the report is only shown in the play output.
+# A folder on the control node, the computer you run Ansible from, for the
+# report files. The role writes one JSON file and one CSV file per host. Empty
+# means no files: the report appears only in the play output. A relative path
+# starts from the folder that holds the playbook.
 cis_report_dir: ""
 
-# Report file formats written to cis_report_dir: json and/or csv.
+# Report file formats written to cis_report_dir: json, csv or both.
 cis_report_formats:
   - json
   - csv

@@ -14,15 +14,17 @@ author:
   - Michael Lucraft (@dtvlinux)
 version_added: "0.17.0"
 description:
-  - Finds C(NOPASSWD) tags and C(!authenticate) settings in sudoers files and removes them, except for exempt users and groups.
-  - Reads I(path), every other file or directory whose name starts with I(path), such as C(/etc/sudoers.d), and everything they
-    include with C(@include), C(#include), C(@includedir) and C(#includedir).
-    This is the set the CIS audit command C(grep -r "^[^#].*NOPASSWD" /etc/sudoers*) covers, plus the included files.
-  - Every changed file is checked with C(visudo -cf) before it replaces the original, and the whole configuration is checked with C(visudo -c)
-    afterwards. If that check, or replacing a file, fails, the files already changed are put back.
+  - Removes the C(NOPASSWD) tag and the C(!authenticate) option from the sudo configuration. sudo reads its configuration from
+    C(/etc/sudoers) and the files in C(/etc/sudoers.d). These settings let a user run commands without typing a password.
+  - Users and groups listed in I(exempt_users) and I(exempt_groups) are skipped.
+  - Reads I(path), every other file or directory whose name starts with I(path) such as C(/etc/sudoers.d), and every file they
+    include with C(@include), C(#include), C(@includedir) and C(#includedir). This is the same set of files that the CIS audit
+    command C(grep -r "^[^#].*NOPASSWD" /etc/sudoers*) reads, plus the included files.
+  - Checks every changed file with C(visudo -cf), the sudo syntax checker, before it replaces the original. Checks the whole
+    configuration with C(visudo -c) afterwards. If a check or a replacement fails, the module restores the files it already changed.
   - The Ubuntu 24.04 role uses this module for CIS rules 5.2.4 and 5.2.5.
-  - For 5.2.4 the benchmark remediation removes every line that has a NOPASSWD tag. This module deliberately removes only the tag.
-    The CIS audit command passes either way, and it is less disruptive. An account with a password keeps sudo, one without a usable password loses it.
+  - For rule 5.2.4 the benchmark's own fix removes every line that has a C(NOPASSWD) tag. This module removes only the tag.
+    The CIS audit command passes either way. An account with a password keeps sudo. An account with no usable password loses it.
 options:
   remove_nopasswd:
     description:
@@ -51,8 +53,9 @@ options:
   account:
     description:
       - Account to check against the entries, for example the one Ansible connects as.
-      - Entries that would be removed and apply to it, because they name the user, its uid, one of its groups or C(ALL), are marked in the result.
-      - Entries for a netgroup or a C(%:) non-Unix group might include it, so they are marked as a possible match.
+      - Entries that would be removed and apply to it, because they name the user, its numeric user ID (uid), one of its groups or C(ALL), are marked in the result.
+      - Entries for a NIS netgroup (a named list of users and hosts kept on a network server) or a C(%:) non-Unix group might include it,
+        so they are marked as a possible match.
     type: str
   path:
     description:
@@ -69,7 +72,7 @@ attributes:
 notes:
   - A user specification that names a user alias is exempt only when every member of the alias is exempt.
   - Entries for netgroups and C(%:) non-Unix groups are never exempt. They count as a possible match for I(account).
-  - A user given by uid (C(#1001)) or a group given by gid (C(%#100)) is resolved to its name for the exemptions and for I(account).
+  - A user given by uid (C(#1001)) or a group given by numeric group ID (gid, C(%#100)) is resolved to its name for the exemptions and for I(account).
     A line starting with C(#) and a digit is such a user specification, not a comment.
   - A line that mentions NOPASSWD or !authenticate without being a tag, for example in an alias name or a trailing comment, is listed in C(other)
     and not changed.
