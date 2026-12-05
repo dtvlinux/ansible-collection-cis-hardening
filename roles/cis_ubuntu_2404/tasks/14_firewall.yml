@@ -1,6 +1,7 @@
 ---
-# ufw (4.1). Order matters: allow rules first, then default policies, then
-# enable ufw, so the SSH session is never cut off.
+# ufw (4.1). Order matters: allow rules first, then the incoming and routed
+# defaults, then enable ufw, then the outgoing default. Enabling ufw while
+# the outgoing default is already deny can drop the current SSH session.
 - name: Set ufw facts (4.1)
   ansible.builtin.set_fact:
     __cis_ufw_toggles: [cis_enable_ufw, cis_set_ufw_default_incoming, cis_set_ufw_default_outgoing, cis_set_ufw_default_routed]
@@ -96,13 +97,12 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-    - name: Set ufw default policies (4.1.3 - 4.1.5)
+    - name: Set ufw default incoming and routed policies (4.1.3, 4.1.5)
       community.general.ufw:
         default: "{{ item.policy }}"
         direction: "{{ item.direction }}"
       loop:
         - {toggle: cis_set_ufw_default_incoming, direction: incoming, policy: "{{ cis_ufw_default_incoming }}"}
-        - {toggle: cis_set_ufw_default_outgoing, direction: outgoing, policy: "{{ cis_ufw_default_outgoing }}"}
         - {toggle: cis_set_ufw_default_routed, direction: routed, policy: deny}
       loop_control:
         label: "{{ item.policy }} {{ item.direction }}"
@@ -116,6 +116,17 @@
         state: enabled
       register: __cis_ufw_enable
       when: __cis_rule_state['cis_enable_ufw'].enabled
+      timeout: 120
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set ufw default outgoing policy (4.1.4)
+      community.general.ufw:
+        default: "{{ cis_ufw_default_outgoing }}"
+        direction: outgoing
+      register: __cis_ufw_default_outgoing
+      when: __cis_rule_state['cis_set_ufw_default_outgoing'].enabled
+      timeout: 120
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -145,13 +156,14 @@
           # One entry per direction, so the detail names the policy.
           - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'incoming') | list} }}"
             what: set the ufw default incoming policy to {{ cis_ufw_default_incoming }}
-          - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'outgoing') | list} }}"
-            what: set the ufw default outgoing policy to {{ cis_ufw_default_outgoing }}
           - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'routed') | list} }}"
             what: set the ufw default routed policy to deny
           - result: "{{ __cis_ufw_enable }}"
             what: enable ufw
             toggles: [cis_enable_ufw]
+          - result: "{{ __cis_ufw_default_outgoing | default({'skipped': true}) }}"
+            what: set the ufw default outgoing policy to {{ cis_ufw_default_outgoing }}
+            toggles: [cis_set_ufw_default_outgoing]
           - result: "{{ __cis_ufw_service }}"
             what: start and enable ufw.service
             toggles: [cis_enable_ufw]

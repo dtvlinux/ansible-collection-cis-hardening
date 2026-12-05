@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - 1.6.9 no longer stops the run with an error when all of the pam_motd rules (1.6.4 and 1.6.9) are turned off.

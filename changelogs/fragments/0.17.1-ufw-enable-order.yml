@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - 4.1.4 now turns ufw on before it sets the default outgoing policy to deny. Before, a Level 2 run could cut the SSH connection to the host part way through the run.
