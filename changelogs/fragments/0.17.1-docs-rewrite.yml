@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - Documentation - the collection README, the role READMEs, the role argument specs, the defaults comments and the module documentation are rewritten for readers new to CIS and Ansible. The READMEs now have a quick start that audits before it applies, a "Before you run it" section on the rules that can lock you out, a guide to reading the report and a glossary.
+  - cis_ubuntu_2404 - the lockout check stop message now explains UID_MIN.

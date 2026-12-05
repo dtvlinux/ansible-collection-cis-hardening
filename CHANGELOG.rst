@@ -1,5 +1,5 @@
 =====================================
-Dtvlinux.Cis\_Hardening Release Notes
+dtvlinux.cis\_hardening Release Notes
 =====================================
 
 .. contents:: Topics
@@ -18,10 +18,10 @@ Minor Changes
 - cis_common - a relative ``cis_report_dir`` is now resolved against ``playbook_dir``, so report files land in the same place whichever directory ``ansible-playbook`` is run from. ``~`` is expanded and absolute paths are unchanged.
 - cis_ubuntu_2404 - 1.2.1.1 lists each APT source entry without Signed-By with its file, the first 20 and a count, for both one-line ``.list`` entries and deb822 ``.sources`` stanzas. When all entries are signed the detail gives the number of entries and files checked.
 - cis_ubuntu_2404 - 1.6.4 writes ``cis_pam_motd_text`` to ``cis_pam_motd_file`` and points pam_motd at that file.
-- cis_ubuntu_2404 - 5.2.4 and 5.2.5 now change sudoers instead of only reporting. NOPASSWD tags and ``!authenticate`` settings are removed from /etc/sudoers, every file in /etc/sudoers.d and the files they include, and every changed file is checked with ``visudo``. For 5.2.4 only the NOPASSWD tag is removed, not the whole line as the benchmark remediation says. This is a deliberate deviation: the CIS audit still passes and it is less disruptive, because a user with a password keeps sudo and is asked for the password. An account without a usable password, such as a key-only account with a locked password, can no longer use sudo, and the report warns about each one. The new ``cis_sudo_passwordless_exempt_users`` and ``cis_sudo_passwordless_exempt_groups`` (empty by default) keep the entries of the users and groups they list. The rule detail lists the entries removed, the entries kept as exempt and any line that mentions a tag without being one. 5.2.4 is a level 2 rule. 5.2.5 is a level 1 rule, so it is now applied by default.
+- cis_ubuntu_2404 - 5.2.4 and 5.2.5 now change the sudo configuration instead of only reporting. The role removes the NOPASSWD tag (a setting that lets a user skip the password prompt) and the !authenticate option from /etc/sudoers, from every file in /etc/sudoers.d and from the files they include. Users and groups you list in the new cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups variables keep their settings. 5.2.5 is a Level 1 rule, so the default level now applies it. For 5.2.4 (Level 2) the role removes only the tag, not the whole line as the benchmark's own fix does. A user with a password keeps sudo. A user with no usable password, such as a key-only account, loses it, and the report names each one.
 - cis_ubuntu_2404 - add ``cis_journald_rotation`` (6.1.1.1.5). When set, the given rotation values are written to the journald drop-in after the keys and journald.conf value formats are checked. While empty the rule stays manual and the report shows the current values.
 - cis_ubuntu_2404 - manual report details now say what to check and name the setting that applies the change, for 5.1.4, 5.1.24, 5.3.3.2.3, 5.4.1.2 and the 6.1 logging rules.
-- cis_ubuntu_2404 - the lockout check also stops the run, before any change, when 5.2.4 or 5.2.5 would remove passwordless sudo from an entry that applies to the account Ansible connects as and that account is not exempt. Netgroup (``+name``) and non-Unix group (``%:name``) entries count as possible matches. The message names each entry and says whether an exemption can keep it. ``cis_allow_connection_lockout`` still overrides the stop and audit runs only warn. The sudoers rules run last in the role, after the handlers, so a run that was allowed to remove that access does not lose it part way through.
+- cis_ubuntu_2404 - the lockout check now also covers 5.2.4 and 5.2.5. Before any change, the run stops if those rules would remove passwordless sudo from the account Ansible connects as and the account is not exempt. A sudo line for a netgroup (``+name``) or a non-Unix group (``%:name``) counts as a possible match. The stop message names each sudo line and says whether an exemption can keep it. ``cis_allow_connection_lockout`` still overrides the stop, and audit runs only warn. The sudo rules run last in the role, after the handlers, so a run that is allowed to remove that access does not lose it part way through.
 - cis_ubuntu_2404 - the role documentation has a section on the settings to decide before running, with each one's CIS ID, default and what happens if it is left as it is, and explains the difference between the report ``type`` and ``status`` fields.
 
 Bugfixes
@@ -40,7 +40,7 @@ v0.16.0
 Release Summary
 ---------------
 
-Documentation rewrite for Galaxy. Unused plugins that were still listed on the Docs tab have been removed.
+Documentation rewrite for Galaxy. Unused plugins that were still listed on the Docs tab have been removed. The repository became public in this release.
 
 Minor Changes
 -------------
@@ -84,7 +84,7 @@ Minor Changes
 - cis_common - build the report by grouping rows by toggle once, instead of scanning every row for each rule.
 - cis_common - file_access.yml takes patterns to pick files in a directory.
 - cis_common - new file_access.yml tasks set owner, group and mode from rule data.
-- cis_ubuntu_2404 - 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and Level 2 Workstation. v2.0.0 lists Level 1 - Server and Level 2 - Server for these, which looks like a typo for a Workstation level; Workstation Level 2 is the role's choice.
+- cis_ubuntu_2404 - 1.2.1.3, 1.2.1.4, 1.2.1.5, 1.2.1.7, 1.2.1.8 and 1.2.1.9 are Level 1 Server and Level 2 Workstation. v2.0.0 lists Level 1 - Server and Level 2 - Server for these rules. The role uses Level 2 for Workstation.
 - cis_ubuntu_2404 - 5.4.2.5 is now fixed, not only reported. The toggle is cis_set_root_path. Missing directories, empty entries and "." are removed from PATH in /etc/environment and ENV_SUPATH and ENV_PATH in /etc/login.defs, a profile.d script drops them at root login, and the PATH directories are made root owned and not group or other writable.
 - cis_ubuntu_2404 - 7.1.11 writes the full list of changed paths to /var/log/cis_hardening_world_writable_<time>.log and skips Docker and LXD paths.
 - cis_ubuntu_2404 - a check before any change stops the run when a rule that is on would lock out the account Ansible connects as (5.4.2.7 nologin, 5.1.20 PermitRootLogin when connecting as root, AllowUsers and AllowGroups that do not cover it). New variable cis_allow_connection_lockout (default false) applies the rules anyway with a warning. Audit runs only warn.
@@ -127,7 +127,7 @@ Breaking Changes / Porting Guide
 --------------------------------
 
 - cis_common - the JSON and CSV reports no longer have the v1_id field or column. Every rule has a v2.0.0 ID, so the v1.0.0 ID is no longer kept.
-- cis_ubuntu_2404 - all variables renamed. Rule toggles are now named after what they do, for example cis_disable_cramfs instead of cis_ubuntu_2404_rule_1_1_1_1_enabled. Old names are ignored with a warning. See the migration table in the role README.
+- cis_ubuntu_2404 - all variables renamed. Rule toggles are now named after what they do, for example cis_disable_cramfs instead of cis_ubuntu_2404_rule_1_1_1_1_enabled. Old names are ignored with a warning. See the migration table in the `role documentation <https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/>`__.
 - cis_ubuntu_2404 - cis_grub_password_hash is empty by default. The bootloader password rule is reported as manual until it is set.
 - cis_ubuntu_2404 - cis_ubuntu_2404_level and cis_ubuntu_2404_profile are now cis_level and cis_profile.
 - cis_ubuntu_2404 - the role no longer creates partitions on a dedicated disk, and the reboot option is gone. A missing partition is reported as manual.
