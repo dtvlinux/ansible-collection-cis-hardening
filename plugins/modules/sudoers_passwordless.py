@@ -53,7 +53,8 @@ options:
   account:
     description:
       - Account to check against the entries, for example the one Ansible connects as.
-      - Entries that would be removed and apply to it, because they name the user, its numeric user ID (uid), one of its groups or C(ALL), are marked in the result.
+      - Entries that would be removed and apply to it, because they name the user, its numeric user ID (uid), one of its groups
+        or C(ALL), are marked in the result.
       - Entries for a NIS netgroup (a named list of users and hosts kept on a network server) or a C(%:) non-Unix group might include it,
         so they are marked as a possible match.
     type: str
