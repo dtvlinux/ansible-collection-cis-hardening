@@ -76,6 +76,12 @@
 
 # The MOTD files PAM shows, from motd= in the PAM service files.
 # /etc/pam.d overrides /usr/lib/pam.d, as in the CIS audit.
+# Empty until the pam_motd rules run, so later access checks still work
+# when those rules are off.
+- name: Start with no pam_motd files
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: []
+
 - name: Read the PAM service files (1.6.4, 1.6.9)
   ansible.builtin.slurp:
     src: "{{ item }}"
@@ -274,7 +280,7 @@
     tasks_from: file_access.yml
   vars:
     __cis_file_access: >-
-      {{ __cis_pam_motd_files | map('community.general.dict_kv', 'path')
+      {{ __cis_pam_motd_files | default([]) | map('community.general.dict_kv', 'path')
          | map('combine', {'toggle': 'cis_set_pam_motd_permissions', 'mode': 'u-x,go-wx'}) | list
          + [{'toggle': 'cis_set_sshd_banner_permissions', 'path': cis_sshd_banner_file,
              'mode': 'u-x,go-wx', 'package': 'openssh-server'}] }}

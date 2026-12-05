@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - 1.6.9 no longer fails when the pam_motd rules are turned off.
