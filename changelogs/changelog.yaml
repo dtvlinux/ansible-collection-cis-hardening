@@ -259,6 +259,70 @@ releases:
     - 0.16.0-release_summary.yml
     - 0.16.0-removed.yml
     release_date: '2026-12-04'
+  0.17.0:
+    changes:
+      bugfixes:
+      - cis_ubuntu_2404 - 1.2.1.1 no longer flags a deb822 stanza as missing Signed-By
+        when a comment line sits inside the stanza, and skips stanzas with Enabled
+        set to no, false, 0 or off. A source file that cannot be read makes the rule
+        manual instead of being ignored.
+      minor_changes:
+      - cis_common - a relative ``cis_report_dir`` is now resolved against ``playbook_dir``,
+        so report files land in the same place whichever directory ``ansible-playbook``
+        is run from. ``~`` is expanded and absolute paths are unchanged.
+      - cis_ubuntu_2404 - 1.2.1.1 lists each APT source entry without Signed-By with
+        its file, the first 20 and a count, for both one-line ``.list`` entries and
+        deb822 ``.sources`` stanzas. When all entries are signed the detail gives
+        the number of entries and files checked.
+      - cis_ubuntu_2404 - 1.6.4 writes ``cis_pam_motd_text`` to ``cis_pam_motd_file``
+        and points pam_motd at that file.
+      - 'cis_ubuntu_2404 - 5.2.4 and 5.2.5 now change sudoers instead of only reporting.
+        NOPASSWD tags and ``!authenticate`` settings are removed from /etc/sudoers,
+        every file in /etc/sudoers.d and the files they include, and every changed
+        file is checked with ``visudo``. For 5.2.4 only the NOPASSWD tag is removed,
+        not the whole line as the benchmark remediation says. This is a deliberate
+        deviation: the CIS audit still passes and it is less disruptive, because a
+        user with a password keeps sudo and is asked for the password. An account
+        without a usable password, such as a key-only account with a locked password,
+        can no longer use sudo, and the report warns about each one. The new ``cis_sudo_passwordless_exempt_users``
+        and ``cis_sudo_passwordless_exempt_groups`` (empty by default) keep the entries
+        of the users and groups they list. The rule detail lists the entries removed,
+        the entries kept as exempt and any line that mentions a tag without being
+        one. 5.2.4 is a level 2 rule. 5.2.5 is a level 1 rule, so it is now applied
+        by default.'
+      - cis_ubuntu_2404 - add ``cis_journald_rotation`` (6.1.1.1.5). When set, the
+        given rotation values are written to the journald drop-in after the keys and
+        journald.conf value formats are checked. While empty the rule stays manual
+        and the report shows the current values.
+      - cis_ubuntu_2404 - manual report details now say what to check and name the
+        setting that applies the change, for 5.1.4, 5.1.24, 5.3.3.2.3, 5.4.1.2 and
+        the 6.1 logging rules.
+      - cis_ubuntu_2404 - the lockout check also stops the run, before any change,
+        when 5.2.4 or 5.2.5 would remove passwordless sudo from an entry that applies
+        to the account Ansible connects as and that account is not exempt. Netgroup
+        (``+name``) and non-Unix group (``%:name``) entries count as possible matches.
+        The message names each entry and says whether an exemption can keep it. ``cis_allow_connection_lockout``
+        still overrides the stop and audit runs only warn. The sudoers rules run last
+        in the role, after the handlers, so a run that was allowed to remove that
+        access does not lose it part way through.
+      - cis_ubuntu_2404 - the role documentation has a section on the settings to
+        decide before running, with each one's CIS ID, default and what happens if
+        it is left as it is, and explains the difference between the report ``type``
+        and ``status`` fields.
+      release_summary: '5.2.4 and 5.2.5 now change sudoers instead of only reporting,
+        and the new sudoers_passwordless module is included. Report details for several
+        rules are more specific, and a few Ubuntu 24.04 rules and settings are improved.
+
+        '
+    fragments:
+    - 0.17.0-report-detail.yml
+    - 0.17.0-sudo-passwordless.yml
+    - 0.17.0-summary.yml
+    modules:
+    - description: Remove NOPASSWD tags and !authenticate settings from sudoers files.
+      name: sudoers_passwordless
+      namespace: ''
+    release_date: '2026-12-05'
   0.2.0:
     changes:
       major_changes:
