@@ -30,7 +30,7 @@ provisioner:
       callbacks_enabled: ansible.posix.profile_tasks
     ssh_connection:
       pipelining: true
-      ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s
+      ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s -o ServerAliveInterval=30 -o ServerAliveCountMax=4
   inventory:
     host_vars:
       ubuntu-2404:
@@ -45,6 +45,8 @@ provisioner:
           -o UserKnownHostsFile=/dev/null
           -o IdentitiesOnly=yes
           -o ConnectTimeout=10
+          -o ServerAliveInterval=30
+          -o ServerAliveCountMax=4
         # Level 2 rules turned on for this scenario.
         cis_disable_overlay: true
         cis_disable_apt_weak_dependencies: true
