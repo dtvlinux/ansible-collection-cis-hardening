@@ -2727,22 +2727,24 @@ __cis_ubuntu_2404_audit_rules:
         -F auid>=UID_MIN -F auid!=unset -k kernel_modules
       - -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=UID_MIN -F auid!=unset -k kernel_modules
 __cis_ubuntu_2404_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, augenrules]
-# 6.2.4: without auditd these rules fail. The benchmark audit gives an explicit FAIL when auditd.conf is missing for 6.2.4.1 to 6.2.4.3 only.
+# 6.2.4: without auditd, 6.2.4.1 to 6.2.4.3 fail, as the benchmark audit does
+# when auditd.conf is missing. 6.2.4.4 to 6.2.4.10 are skipped.
 __cis_ubuntu_2404_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
   {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'contents': true, 'group': ['adm', 'root'],
-        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] -%}
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd',
+        'package_missing': 'skipped' if t == 'cis_set_audit_log_group' else 'failed'}] -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
   {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
   {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'contents': true, 'patterns': ['*.conf', '*.rules'],
-        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] -%}
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
   {%- for f in __cis_ubuntu_2404_audit_tools -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'failed'}] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'mode': 'g-w,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] }}

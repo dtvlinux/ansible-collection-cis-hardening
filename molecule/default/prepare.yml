@@ -56,6 +56,10 @@
           - row.cis_enable_auditd.status == 'failed'
           - row.cis_enable_auditd.detail is search('auditd is not installed')
           - row.cis_set_audit_log_dir_mode.status == 'failed'
+          - row.cis_set_audit_log_dir_mode.detail is search('auditd is not installed')
+          - row.cis_set_audit_log_group.status == 'skipped'
+          - row.cis_set_audit_log_group.detail is search('auditd is not installed')
+          - row.cis_set_audit_tools_mode.status == 'skipped'
           - row.cis_set_audit_tools_mode.detail is search('auditd is not installed')
           - row.cis_check_audit_rules_loaded.status == 'manual'
           - row.cis_check_audit_rules_loaded.detail is search('auditd is not installed')
@@ -64,9 +68,9 @@
           - row.cis_enable_pwquality_dictcheck.status == 'passed'
           - row.cis_enable_pwquality_enforcing.status == 'passed'
         fail_msg: >-
-          {{ ['cis_install_auditd', 'cis_enable_auditd', 'cis_set_audit_log_dir_mode', 'cis_set_audit_tools_mode',
-              'cis_check_audit_rules_loaded', 'cis_enable_aide_check', 'cis_enable_pwquality_dictcheck',
-              'cis_enable_pwquality_enforcing'] | map('extract', row) | list | to_json }}
+          {{ ['cis_install_auditd', 'cis_enable_auditd', 'cis_set_audit_log_dir_mode', 'cis_set_audit_log_group',
+              'cis_set_audit_tools_mode', 'cis_check_audit_rules_loaded', 'cis_enable_aide_check',
+              'cis_enable_pwquality_dictcheck', 'cis_enable_pwquality_enforcing'] | map('extract', row) | list | to_json }}
 
     - name: Look for files the role would write
       ansible.builtin.stat:
