@@ -22,9 +22,14 @@ plugins:
       name: apparmor_mode
       namespace: ''
       version_added: 0.6.0
+    sudoers_passwordless:
+      description: Remove NOPASSWD tags and !authenticate settings from sudoers files
+      name: sudoers_passwordless
+      namespace: ''
+      version_added: 0.17.0
   netconf: {}
   shell: {}
   strategy: {}
   test: {}
   vars: {}
-version: 0.16.0
+version: 0.17.0
