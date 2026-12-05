@@ -2,6 +2,8 @@
 
 This collection checks Ubuntu hosts against the CIS Benchmark and, if you choose, changes them to match it.
 
+Terms such as ufw, PAM and single-user mode are explained in the [glossary](#glossary) at the end.
+
 CIS is the Center for Internet Security, a non-profit that publishes security settings guides. A benchmark is one of those guides, written for one operating system. Each item in it is a rule with an ID such as 5.1.20. Hardening means changing a system's settings to make it harder to attack.
 
 This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0.
@@ -81,6 +83,8 @@ This example audits one host first and then applies the rules. You need an Ubunt
    ```shell
    ansible-playbook -i inventory.ini harden.yml -e cis_audit_only=true
    ```
+
+   In audit mode the Ansible recap at the end can show `changed` above 0. Ansible counts a task that would change something as changed, even though nothing on the host changed. Read the CIS report line instead, for example `passed 106, changed 0, failed 135, manual 11, skipped 94`.
 
    Read the report at the end of the output. See "Reading the report".
 
@@ -201,6 +205,11 @@ Version 0.13.0 renamed every variable. For example `cis_ubuntu_2404_level` becam
 | Single-user mode | A minimal maintenance mode with no network login. |
 | Kernel module | A driver or filesystem type that the Linux kernel can load. |
 | Console | A way to log in to a host without the network, such as a cloud provider's console. |
+| sshd | The SSH server program on a host. It accepts SSH logins. |
+| nologin | A shell setting that stops an account from logging in. |
+| GRUB | The bootloader that starts Ubuntu. |
+| journald | The systemd journal, the service that collects system logs. |
+| rsyslog | A log service that writes system logs to files and can send them to another host. |
 
 ## Release notes
 

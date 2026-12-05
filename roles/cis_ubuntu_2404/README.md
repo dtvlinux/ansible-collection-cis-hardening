@@ -93,6 +93,8 @@ This example audits one host first and then applies the rules. You need an Ubunt
    ansible-playbook -i inventory.ini harden.yml -e cis_audit_only=true
    ```
 
+   In audit mode the Ansible recap at the end can show `changed` above 0. Ansible counts a task that would change something as changed, even though nothing on the host changed. Read the CIS report line instead, for example `passed 106, changed 0, failed 135, manual 11, skipped 94`.
+
    Read the report at the end of the output. See "Reading the report".
 
 6. Read "Before you run it". Fix anything that applies to your host, for example by listing the users who must keep passwordless sudo.
@@ -183,7 +185,7 @@ The role writes the SSH settings to its own file, `/etc/ssh/sshd_config.d/00-cis
 
 ### sudo and passwordless sudo (rules 5.2)
 
-sudo can be set so that a user never has to type a password. Rules 5.2.4 and 5.2.5 remove that setting. 5.2.5 is a Level 1 rule, so the default level applies it. 5.2.4 is Level 2. "What each group of rules changes" below explains exactly what is removed.
+sudo can be set so that a user never has to type a password. Rules 5.2.4 and 5.2.5 remove that setting. 5.2.5 is a Level 1 rule, so the default level applies it. 5.2.4 is Level 2. "What the sudo rules change", under "What each group of rules changes" below, explains exactly what is removed.
 
 A user with no usable password, such as a key-only account, cannot use sudo after the setting is removed. This includes the account Ansible uses, if it is key-only. To keep passwordless sudo for chosen users or groups, list them:
 
@@ -206,7 +208,7 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 
 ## Reading the report
 
-At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. This is an example from an audit run:
+At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. Ansible prints the report as a list in the `msg` of the task "Show the CIS report". The example below shows the lines without the quotes and commas. This is an example from an audit run:
 
     CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, audit run, level 1 server
     passed 106, changed 0, failed 135, manual 11, skipped 94
@@ -253,6 +255,8 @@ ansible-playbook -i inventory.ini harden.yml -e cis_audit_only=true
 ```
 
 In audit mode the role does not refresh the list of available package updates, so the pending updates in the report (rule 1.2.2.1) can be out of date. Run `apt update` on the host first if you need the current list.
+
+In audit mode the Ansible recap at the end can show `changed` above 0. Ansible counts a task that would change something as changed, even though nothing on the host changed. Read the CIS report line instead, for example `passed 106, changed 0, failed 135, manual 11, skipped 94`.
 
 ## General settings
 
@@ -340,7 +344,7 @@ The role never changes the rules below. It only reports on them, and their repor
 | `cis_sshd_listen_addresses` | `[]` (empty) | Network addresses sshd listens on (5.1.24). Empty means the rule shows as manual. |
 | `cis_sudo_logfile` | `/var/log/sudo.log` | The file where sudo records every command it runs (5.2.3). |
 | `cis_sudo_timestamp_timeout` | `15` | Minutes sudo remembers a password before it asks again (5.2.6). 15 or less. |
-| `cis_sudo_passwordless_exempt_users` | `[]` (empty) | Users who keep passwordless sudo when 5.2.4 and 5.2.5 are on. A line is kept only when every user it names is listed. List key-only accounts here too, or they lose sudo. See "sudo and passwordless sudo". |
+| `cis_sudo_passwordless_exempt_users` | `[]` (empty) | Users who keep passwordless sudo when 5.2.4 and 5.2.5 are on. A line is kept only when every user it names is listed. List key-only accounts here too, or they lose sudo. See "What the sudo rules change". |
 | `cis_sudo_passwordless_exempt_groups` | `[]` (empty) | Groups, written without the `%`, that keep passwordless sudo. Use it for a group the account Ansible connects as is in. |
 | `cis_su_group` | `sugroup` | The group allowed to use `su`, the command that switches user. The role creates it empty, so only root can use `su` (5.2.7). Use `sudo` instead of `su` afterwards. |
 | `cis_faillock_deny` | `5` | Failed password attempts before the account is locked (5.3.3.1.1). 5 or less. |
@@ -893,7 +897,7 @@ The safety points are in "Before you run it". This section lists what the other 
 - SSH drop-in file: the SSH rules write their settings to `/etc/ssh/sshd_config.d/00-cis_hardening.conf`. A drop-in is a small extra file that the service reads along with its main file, so the main `sshd_config` stays as it was.
 - The weak ciphers, MACs and key exchange algorithms (5.1.6, 5.1.12, 5.1.15) are removed with `-` lists in that file. Ubuntu does not use crypto-policies for OpenSSH. The result is checked with `sshd -T`, as the benchmark's audit does.
 
-### sudo and passwordless sudo (rules 5.2.4 and 5.2.5)
+### What the sudo rules change (rules 5.2.4 and 5.2.5)
 
 sudo can be set so that a user never has to type a password. The setting is the `NOPASSWD` tag on a line in `/etc/sudoers` or a file in `/etc/sudoers.d`, for example `alice ALL=(ALL) NOPASSWD: ALL`. A `Defaults` line with `!authenticate` turns the password prompt off for everyone it covers.
 
@@ -926,7 +930,6 @@ Safety checks: the role checks each changed file with `visudo -cf`, the sudo syn
 - `cis_set_system_account_shells` (5.4.2.7) sets `nologin` as the shell of system accounts. `cis_lock_nologin_accounts` (5.4.2.8) locks the password of accounts that have no login shell. Check first for service accounts that need a shell.
 - `cis_set_root_path` (5.4.2.5) removes directories that do not exist, empty entries and `.` from `PATH` in `/etc/environment` and from `ENV_SUPATH` and `ENV_PATH` in `/etc/login.defs`. The `PATH` in `/etc/environment` applies to every user, and `ENV_PATH` is the `PATH` for users other than root, so both lose any directory that does not exist. A value that would end up empty is not written. The rule also adds `/etc/profile.d/zz-cis_hardening-root-path.sh`, which removes such entries again at root login when a package script adds one, for example `/snap/bin` before any snap is installed. The `PATH` directories are made owned by root and not writable by the group or others. A `PATH` line in `/root/.profile` or `/root/.bashrc` is not changed. The report lists it.
 - `cis_set_shell_timeout` (5.4.3.2) makes `TMOUT` read-only, so users cannot turn off the idle logout.
-- `cis_check_empty_passwords` (7.2.2) locks accounts with an empty password.
 
 ### Logging (section 6.1)
 
@@ -963,7 +966,7 @@ Single-user mode is a minimal maintenance mode with no network login. Because ol
 
 - Sticky bit: a permission on a directory that stops users deleting each other's files. `cis_secure_world_writable` (7.1.11) removes write access for "others" from files that anyone can write, and adds the sticky bit to directories that anyone can write, on local file systems. The report shows the first 20 paths. The full list is written to `/var/log/cis_hardening_world_writable_<time>.log` on the host, so you can undo a change. Paths under `*/docker/*` and `*/lxd/*` are skipped, as are paths that other tools own, such as containerd and snap. An application that relies on a file that anyone can write stops working until it is set up another way.
 - `cis_check_unowned_files` (7.1.12) only lists files that have no owner or group. `cis_check_suid_sgid_files` (7.1.13) lists setuid and setgid files and shows as manual. Both read every local file system, so they take a while on large disks.
-- `cis_check_shadow_group` (7.2.4) removes all members from the `shadow` group. The other 7.2 checks only report, apart from 7.2.2 (see section 5.4 above), 7.2.9 and 7.2.10.
+- `cis_check_empty_passwords` (7.2.2) locks accounts with an empty password. `cis_check_shadow_group` (7.2.4) removes all members from the `shadow` group. The other 7.2 checks only report, apart from 7.2.9 and 7.2.10.
 - `cis_set_home_directories` (7.2.9) and `cis_set_dot_files` (7.2.10) set the owner, group and permissions of the home directories and dot files (hidden settings files) of users who can log in. `.forward` and `.rhost` files are listed for you to remove by hand.
 
 ## Migration from 0.12.x
