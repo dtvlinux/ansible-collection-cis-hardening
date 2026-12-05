@@ -326,8 +326,8 @@ The role never changes the rules below. It only reports on them, and their repor
 | `cis_grub_unrestricted_boot` | `true` | Lets the normal boot entries start without the GRUB password. Only the GRUB editor and command line ask for it. Set `false` to ask for the password at every boot, which stops unattended reboots. |
 | `cis_ptrace_scope` | `1` | `1`, `2` or `3`. Controls which processes may attach a debugger to or inspect another process (1.5.3). At `1`, a process can inspect only its own child processes. At `2`, only administrators can attach a debugger to a process. At `3`, nobody can. |
 | `cis_sshd_ciphers` | the benchmark's weak ciphers removed | The encryption methods sshd must not offer. A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy (5.1.6). |
-| `cis_sshd_kex_algorithms` | the benchmark's weak key exchange algorithms removed | The key exchange methods sshd must not offer, written the same way (5.1.12). |
-| `cis_sshd_macs` | the benchmark's weak message authentication codes removed | The message authentication methods sshd must not offer, written the same way (5.1.15). |
+| `cis_sshd_kex_algorithms` | the benchmark's weak key exchange algorithms removed | The key exchange methods sshd must not offer (5.1.12). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
+| `cis_sshd_macs` | the benchmark's weak message authentication codes removed | The message authentication codes (MACs) sshd must not offer (5.1.15). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
 | `cis_sshd_client_alive_interval` | `15` | Seconds between sshd's checks that an idle SSH client is still there (5.1.7). Must be above 0. |
 | `cis_sshd_client_alive_count_max` | `3` | How many unanswered checks sshd allows before it ends the session (5.1.7). With the defaults, a session whose client stops answering ends after about 45 seconds. Must be above 0. |
 | `cis_sshd_login_grace_time` | `60` | Seconds a user has to finish logging in before sshd disconnects (5.1.13). 60 or less. |

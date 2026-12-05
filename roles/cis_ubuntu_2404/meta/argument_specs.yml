@@ -180,14 +180,16 @@ argument_specs:
         type: str
         default: -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
         description:
-          - 'The key exchange methods sshd must not offer, written the same way as O(cis_sshd_ciphers) (5.1.12).'
+          - 'The key exchange methods sshd must not offer (5.1.12).'
+          - 'A leading C(-) means remove these from the OpenSSH default list. Change it only to match your own policy.'
       cis_sshd_macs:
         type: str
         default: "-hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,\
           hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,\
           hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com"
         description:
-          - 'The message authentication methods sshd must not offer, written the same way as O(cis_sshd_ciphers) (5.1.15).'
+          - 'The message authentication codes (MACs) sshd must not offer (5.1.15).'
+          - 'A leading C(-) means remove these from the OpenSSH default list. Change it only to match your own policy.'
       cis_sshd_client_alive_interval:
         type: int
         default: 15
