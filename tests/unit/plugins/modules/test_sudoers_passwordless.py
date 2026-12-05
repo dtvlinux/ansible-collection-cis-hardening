@@ -54,7 +54,9 @@ class FakeModule:
 
 try:
     ME = pwd.getpwuid(os.getuid()).pw_name
+    HAVE_PASSWD = True
 except KeyError:
+    HAVE_PASSWD = False
     ME = os.environ.get('USER')
     if not ME:
         pytest.skip('no passwd entry for this uid', allow_module_level=True)
@@ -146,12 +148,14 @@ def test_lowercase_is_not_a_tag(tmp_path):
     assert plan(tmp_path, text) == (text, [], [])
 
 
+@pytest.mark.skipif(not HAVE_PASSWD, reason='the #uid spec needs a passwd entry for this uid')
 def test_uid_user_spec_is_not_a_comment(tmp_path):
     new, entries, dummy = plan(tmp_path, '#%d ALL=(ALL) NOPASSWD: ALL\n' % os.getuid(), account=ME)
     assert new == '#%d ALL=(ALL) ALL\n' % os.getuid()
     assert entries[0]['applies_to_account'] and entries[0]['exemptable']
 
 
+@pytest.mark.skipif(not HAVE_PASSWD, reason='the #uid spec needs a passwd entry for this uid')
 def test_uid_user_spec_is_exempt_by_name(tmp_path):
     text = '#%d ALL=(ALL) NOPASSWD: ALL\n' % os.getuid()
     new, entries, dummy = plan(tmp_path, text, exempt_users=[ME])

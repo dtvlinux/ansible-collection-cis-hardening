@@ -140,10 +140,15 @@
             what: allow incoming
             toggles: [cis_enable_ufw]
           - result: "{{ __cis_ufw_out }}"
-            what: allow outgoing
+            what: add the cis_ufw_allow_out rules
             toggles: [cis_set_ufw_default_outgoing]
-          - result: "{{ __cis_ufw_defaults }}"
-            what: set the ufw default policy
+          # One entry per direction, so the detail names the policy.
+          - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'incoming') | list} }}"
+            what: set the ufw default incoming policy to {{ cis_ufw_default_incoming }}
+          - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'outgoing') | list} }}"
+            what: set the ufw default outgoing policy to {{ cis_ufw_default_outgoing }}
+          - result: "{{ {'results': __cis_ufw_defaults.results | default([]) | selectattr('item.direction', 'equalto', 'routed') | list} }}"
+            what: set the ufw default routed policy to deny
           - result: "{{ __cis_ufw_enable }}"
             what: enable ufw
             toggles: [cis_enable_ufw]

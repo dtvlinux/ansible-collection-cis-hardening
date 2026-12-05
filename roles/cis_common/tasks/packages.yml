@@ -1,6 +1,8 @@
 ---
 # Install or remove packages. Needs __cis_packages, a list of:
-#   toggle, packages (list), state (present/absent), purge, autoremove
+#   toggle or toggles (list), packages (list), state (present/absent),
+#   purge, autoremove
+# An entry with toggles runs when any of them is on.
 - name: Install or remove packages
   ansible.builtin.apt:
     name: "{{ item.packages }}"
@@ -10,17 +12,36 @@
   loop: "{{ __cis_packages }}"
   loop_control:
     label: "{{ item.state }} {{ item.packages | join(', ') }}"
-  when: __cis_rule_state[item.toggle].enabled
+  when: (item.toggles | default([item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
   register: __cis_pkg_results
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# The detail names the packages, for example "would install chrony". An
+# audit on a host with no APT lists cannot check a missing package, so it is
+# still reported as one that would be installed.
 - name: Record package results
-  ansible.builtin.import_tasks: record.yml
-  vars:
-    __cis_results:
-      - result: "{{ __cis_pkg_results }}"
-        what: change packages
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(rows=__cis_rows) -%}
+      {%- for r in __cis_pkg_results.results | default([]) if not r.skipped | default(false) -%}
+      {%- set what = ('install ' if r.item.state == 'present' else 'remove ') ~ r.item.packages | join(', ') -%}
+      {%- set missing = r.item.packages | reject('in', ansible_facts.packages | default({})) | list -%}
+      {%- if r.failed | default(false) and __cis_audit and r.item.state == 'present' and missing -%}
+      {%- set row = {'status': 'failed', 'detail': 'not compliant, would ' ~ what ~ ' (apt could not check: '
+            ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(200)) ~ ')'} -%}
+      {%- elif r.failed | default(false) -%}
+      {%- set row = {'status': 'failed', 'detail': what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300))} -%}
+      {%- elif r.changed | default(false) -%}
+      {%- set row = {'status': 'failed' if __cis_audit else 'changed', 'detail': ('not compliant, would ' if __cis_audit else '') ~ what} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed', 'detail': ''} -%}
+      {%- endif -%}
+      {%- for t in r.item.toggles | default([r.item.toggle]) if __cis_rule_state[t].enabled -%}
+      {%- set ns.rows = ns.rows + [{'toggle': t} | combine(row)] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.rows }}
 
 - name: Refresh package facts
   ansible.builtin.package_facts:

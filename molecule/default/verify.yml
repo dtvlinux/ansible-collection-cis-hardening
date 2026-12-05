@@ -399,7 +399,9 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail is search('SystemMaxUse=')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status == 'passed'
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).detail is search('Signed-By is set on all')
+          - >-
+            (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).detail
+            is search('Signed-By is set on all [0-9]+ source entr[a-z]+ in 1 file \\(1 other file has no entries\\)')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_file_create_mode') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_remote_host') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_logfile_access') | first).status == 'passed'
@@ -579,7 +581,9 @@
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
           - failed_toggles == ['cis_disable_udf', 'cis_configure_sshd_access', 'cis_check_journald_rotation']
-          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail is search('would update')
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail
+            is search('would set SystemMaxUse=1G, MaxFileSec=1month')
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
@@ -811,12 +815,24 @@
         # A drop-in whose name has a dot is ignored by sudo, so become stays
         # working, but the module still reads it. visudo rejects the new file
         # and nothing else is changed.
-        - name: Read the keep and remove files before the rejected run
+        # A drop-in with a pending change, so "nothing else changed" can fail.
+        - name: Create a drop-in the rejected run would otherwise change
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/cis-test-pending
+            content: |
+              cistestpending ALL=(ALL) NOPASSWD: ALL
+            owner: root
+            group: root
+            mode: "0440"
+            validate: visudo -cf %s
+
+        - name: Read the keep, remove and pending files before the rejected run
           ansible.builtin.slurp:
             src: "{{ item }}"
           loop:
             - /etc/sudoers.d/cis-test-keep
             - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-pending
           register: sudo_before_reject
 
         - name: Create a broken drop-in that sudo ignores
@@ -846,6 +862,7 @@
               loop:
                 - /etc/sudoers.d/cis-test-keep
                 - /etc/sudoers.d/cis-test-remove
+                - /etc/sudoers.d/cis-test-pending
               register: sudo_after_reject
 
             - name: Check visudo rejected the new file and nothing else changed
@@ -859,12 +876,17 @@
                   - nopw.detail is search('cis-test-bad.disabled')
                   - sudo_after_reject.results[0].content == sudo_before_reject.results[0].content
                   - sudo_after_reject.results[1].content == sudo_before_reject.results[1].content
+                  - sudo_after_reject.results[2].content == sudo_before_reject.results[2].content
+                  - (sudo_after_reject.results[2].content | b64decode) is search('NOPASSWD')
                 fail_msg: "nopasswd={{ nopw }} failed={{ ansible_failed_result.msg }}"
 
-        - name: Remove the broken drop-in so later runs can change sudoers
+        - name: Remove the broken and pending drop-ins so later runs can change sudoers
           ansible.builtin.file:
-            path: /etc/sudoers.d/cis-test-bad.disabled
+            path: "{{ item }}"
             state: absent
+          loop:
+            - /etc/sudoers.d/cis-test-bad.disabled
+            - /etc/sudoers.d/cis-test-pending
 
         # A group entry for a group molecule is in (sudo), an alias defined in
         # another drop-in and a key-only user with a locked password.
@@ -1006,6 +1028,7 @@
             - /etc/sudoers.d/cis-test-alias-use
             - /etc/sudoers.d/cis-test-alias-def
             - /etc/sudoers.d/cis-test-bad.disabled
+            - /etc/sudoers.d/cis-test-pending
             - /etc/cis-test-sudoers-extra
 
         - name: Remove the key-only test user

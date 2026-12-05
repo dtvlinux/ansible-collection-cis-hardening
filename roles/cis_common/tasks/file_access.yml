@@ -10,6 +10,7 @@
 #   patterns: with contents, only files matching these names, for example ssh_host_*_key
 #   create:   true to create an empty file when it does not exist
 #   package:  only check when this package is installed
+#   package_missing: status when the package is not installed, default passed
 # A path that does not exist is compliant, unless create is set.
 - name: Read the groups
   ansible.builtin.getent:
@@ -70,7 +71,7 @@
       {%- set ns = namespace(out=__cis_rows) -%}
       {%- for it in __cis_file_access if __cis_rule_state[it.toggle].enabled -%}
       {%- if it.package is defined and it.package not in ansible_facts.packages -%}
-      {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': 'passed', 'detail': it.package ~ ' is not installed'}] -%}
+      {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': it.package_missing | default('passed'), 'detail': it.package ~ ' is not installed'}] -%}
       {%- endif -%}
       {%- endfor -%}
       {%- for res in __cis_fa_stat.results if not res.skipped | default(false) and not res.stat.exists
