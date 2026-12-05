@@ -4,6 +4,38 @@ dtvlinux.cis\_hardening Release Notes
 
 .. contents:: Topics
 
+v0.17.1
+=======
+
+Release Summary
+---------------
+
+Audit statuses and details are corrected for several Ubuntu 24.04 rules. 1.6.9 no longer stops the run when the pam_motd rules are off, and 4.1.4 turns ufw on before setting the default outgoing policy to deny. The documentation is rewritten for beginners. Molecule adds Level 2 Workstation and all-off scenarios.
+
+Minor Changes
+-------------
+
+- Documentation - the collection README, the role READMEs, the role argument specs, the defaults comments and the module documentation are rewritten for readers new to CIS and Ansible. The READMEs now have a quick start that audits before it applies, a "Before you run it" section on the rules that can lock you out, a guide to reading the report and a glossary.
+- Molecule SSH connections send keepalives (ServerAliveInterval=30, ServerAliveCountMax=4) so a hung session fails instead of waiting.
+- cis_ubuntu_2404 - Add Molecule scenarios for Level 2 Workstation with every rule at that level on, and for every rule turned off.
+- cis_ubuntu_2404 - the lockout check stop message now explains UID_MIN.
+
+Bugfixes
+--------
+
+- cis_common - an audit on a host that has no APT package lists now reports a missing package as "would install" and includes the apt error, instead of showing only the apt error.
+- cis_common - when a rule must enable a systemd service that is not installed, the rule now fails with a clear detail, for example 6.2.1.2 "auditd is not installed" and 6.3.2 "aide is not installed". Rules that disable a service are unchanged.
+- cis_ubuntu_2404 - 1.2.1.1 no longer treats a file that holds only comments, such as the placeholder ``/etc/apt/sources.list``, as a file with package source entries.
+- cis_ubuntu_2404 - 1.6.9 no longer stops the run with an error when all of the pam_motd rules (1.6.4 and 1.6.9) are turned off.
+- cis_ubuntu_2404 - 2.3.3.3 says "chrony is not installed" when chrony is missing.
+- cis_ubuntu_2404 - 4.1.4 now turns ufw on before it sets the default outgoing policy to deny. Before, a Level 2 run could cut the SSH connection to the host part way through the run.
+- cis_ubuntu_2404 - 5.3.3.2 no longer warns when /etc/security/pwquality.conf.d does not exist.
+- cis_ubuntu_2404 - 5.3.3.2.6 and 5.3.3.2.7 now report passed when the password quality files do not set ``dictcheck=0`` or ``enforcing=0``, including when there are no such files. Before, they reported no result.
+- cis_ubuntu_2404 - 6.2.3.30 is reported as manual with "auditd is not installed" when auditd is missing, instead of being skipped.
+- cis_ubuntu_2404 - 6.2.4.1 to 6.2.4.3 fail with "auditd is not installed" when auditd is not installed. The benchmark's audit fails in the same case. 6.2.4.4 to 6.2.4.10 are skipped with the same detail.
+- cis_ubuntu_2404 - the 6.1.1.1.5 detail names the rotation keys and values, and the 4.1.3 to 4.1.5 details name the ufw default policy.
+- cis_ubuntu_2404 - the chrony rules (2.3.3) install chrony when cis_ntp_daemon is chrony and it is missing, also when 2.3.1.1 is off. The report detail now names the package, for example "would install chrony".
+
 v0.17.0
 =======
 
