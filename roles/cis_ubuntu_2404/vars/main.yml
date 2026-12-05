@@ -1970,10 +1970,16 @@ __cis_ubuntu_2404_packages:
     state: absent
     purge: true
     autoremove: true
+  # The chrony rules (2.3.3) need chrony, also when 2.3.1.1 is off. They are
+  # only on when cis_ntp_daemon is chrony.
+  - toggles: [cis_configure_chrony, cis_run_chrony_as_chrony_user, cis_enable_chrony]
+    packages: [chrony]
+    state: present
 
 __cis_ubuntu_2404_services:
   - toggle: cis_enable_cron
     units: [cron]
+    missing: cron is not installed
     state: started
     enabled: true
     masked: false
@@ -2084,6 +2090,7 @@ __cis_ubuntu_2404_services:
     masked: true
   - toggle: cis_enable_timesyncd
     units: [systemd-timesyncd]
+    missing: systemd-timesyncd is not installed
     state: started
     enabled: true
     masked: false
@@ -2094,6 +2101,7 @@ __cis_ubuntu_2404_services:
     masked: true
   - toggle: cis_enable_chrony
     units: [chrony]
+    missing: chrony is not installed
     state: started
     enabled: true
     masked: false
@@ -2114,16 +2122,19 @@ __cis_ubuntu_2404_services:
     masked: true
   - toggle: cis_enable_rsyslog
     units: [rsyslog.service]
+    missing: rsyslog is not installed
     state: started
     enabled: true
     masked: false
   - toggle: cis_enable_auditd
     units: [auditd]
+    missing: auditd is not installed
     state: started
     enabled: true
     masked: false
   - toggle: cis_enable_aide_check
     units: [dailyaidecheck.timer]
+    missing: aide is not installed
     state: started
     enabled: true
     masked: false
@@ -2716,24 +2727,25 @@ __cis_ubuntu_2404_audit_rules:
         -F auid>=UID_MIN -F auid!=unset -k kernel_modules
       - -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=UID_MIN -F auid!=unset -k kernel_modules
 __cis_ubuntu_2404_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, augenrules]
+# 6.2.4: without auditd these rules fail, as the benchmark audit does.
 __cis_ubuntu_2404_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
   {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'contents': true, 'group': ['adm', 'root'],
-        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd'}] -%}
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
   {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
   {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'contents': true, 'patterns': ['*.conf', '*.rules'],
-        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd'}] -%}
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
   {%- for f in __cis_ubuntu_2404_audit_tools -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd'}] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'failed'}] -%}
   {%- endfor -%}
   {%- endfor -%}
-  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'mode': 'g-w,o-rwx', 'package': 'auditd'}] }}
+  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'mode': 'g-w,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] }}
 
 # AIDE (6.3).
 __cis_ubuntu_2404_aide_conf: /etc/aide/aide.conf

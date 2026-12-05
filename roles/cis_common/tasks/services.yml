@@ -1,7 +1,31 @@
 ---
 # Set systemd units. Needs __cis_services, a list of:
 #   toggle, units (list), state, enabled, masked
-# A unit that does not exist is fine, there is nothing to turn off.
+#   missing: optional detail when a unit to enable does not exist,
+#            for example "auditd is not installed"
+# A unit to stop or disable that does not exist is fine, there is nothing to
+# turn off. A unit to enable that does not exist is a failure.
+# service_facts does not list timers, so systemctl is read directly.
+- name: List the systemd unit files
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    cmd: systemctl list-unit-files --no-legend --no-pager --plain
+  register: __cis_unit_files
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Work out the missing units to enable
+  ansible.builtin.set_fact:
+    __cis_svc_missing: >-
+      {%- set known = __cis_unit_files.stdout_lines | default([]) | map('split') | map('first') | list -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for svc in __cis_services if svc.enabled | bool and __cis_rule_state[svc.toggle].enabled -%}
+      {%- for u in svc.units if (u if '.' in u else u ~ '.service') not in known -%}
+      {%- set ns.out = ns.out + [u] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Set systemd units
   ansible.builtin.systemd_service:
     name: "{{ item.1 }}"
@@ -11,7 +35,9 @@
   loop: "{{ __cis_services | subelements('units') }}"
   loop_control:
     label: "{{ item.1 }}"
-  when: __cis_rule_state[item.0.toggle].enabled
+  when:
+    - __cis_rule_state[item.0.toggle].enabled
+    - item.1 not in __cis_svc_missing
   register: __cis_svc_results
   failed_when:
     - __cis_svc_results is failed
@@ -25,3 +51,15 @@
     __cis_results:
       - result: "{{ __cis_svc_results }}"
         what: change the unit
+
+- name: Record the missing units to enable
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(rows=__cis_rows) -%}
+      {%- for svc in __cis_services if svc.enabled | bool and __cis_rule_state[svc.toggle].enabled -%}
+      {%- for u in svc.units if u in __cis_svc_missing -%}
+      {%- set ns.rows = ns.rows + [{'toggle': svc.toggle, 'status': 'failed',
+            'detail': svc.missing | default(u ~ ' does not exist, is its package installed?')}] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.rows }}

@@ -251,6 +251,32 @@
       {%- endif -%}
       {{ ns.out }}
 
+# One row for the rotation values that names each key and value. Loop
+# labels are not kept in registered results, so the generic record could
+# only name the file.
+- name: Record the journald rotation result (6.1.1.1.5)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set rot = __cis_journald.results | default([]) | selectattr('item.toggle', 'equalto', 'cis_check_journald_rotation')
+            | rejectattr('skipped', 'defined') | list -%}
+      {%- set bad = rot | selectattr('failed', 'defined') | selectattr('failed') | list -%}
+      {%- set chg = rot | selectattr('changed', 'defined') | selectattr('changed') | map(attribute='item') | list -%}
+      {%- set kv = (chg if chg else rot | map(attribute='item') | list) | map(attribute='key')
+            | zip((chg if chg else rot | map(attribute='item') | list) | map(attribute='value') | map('string'))
+            | map('join', '=') | join(', ') -%}
+      {%- if not rot -%}
+      {{ __cis_rows }}
+      {%- elif bad -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_journald_rotation', 'status': 'failed',
+          'detail': 'could not set ' ~ bad | map(attribute='item.key') | join(', ') ~ ' in ' ~ __cis_ubuntu_2404_journald_file
+                    ~ ': ' ~ (bad[0].msg | default('task failed') | string | truncate(200))}] }}
+      {%- elif chg -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_journald_rotation', 'status': 'failed' if __cis_audit else 'changed',
+          'detail': ('not compliant, would set ' if __cis_audit else 'set ') ~ kv ~ ' in ' ~ __cis_ubuntu_2404_journald_file}] }}
+      {%- else -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_journald_rotation', 'status': 'passed', 'detail': kv ~ ' in ' ~ __cis_ubuntu_2404_journald_file}] }}
+      {%- endif -%}
+
 - name: Record logging results (6.1)
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
@@ -260,7 +286,9 @@
       - result: "{{ __cis_journald_section }}"
         what: add [Journal] to {{ __cis_ubuntu_2404_journald_file }}
         toggles: "{{ __cis_journald_options | map(attribute='toggle') | unique | list }}"
-      - result: "{{ __cis_journald }}"
+      - result: >-
+          {{ {'results': __cis_journald.results | rejectattr('item.toggle', 'equalto', 'cis_check_journald_rotation') | list}
+             if __cis_journald.results is defined else __cis_journald }}
         what: update {{ __cis_ubuntu_2404_journald_file }}
       - result: "{{ __cis_rsyslog_mode }}"
         what: update {{ __cis_ubuntu_2404_rsyslog_file }}

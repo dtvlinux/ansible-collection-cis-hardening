@@ -46,6 +46,28 @@
         fail_msg: "Unexpected audit summary: {{ audit_report.summary }}"
         success_msg: "Audit summary: {{ audit_report.summary }}"
 
+    # auditd and aide are not installed on the fresh VM.
+    - name: Check the audit rows for packages that are not installed yet
+      vars:
+        row: "{{ dict(audit_report.rules | map(attribute='toggle') | zip(audit_report.rules)) }}"
+      ansible.builtin.assert:
+        that:
+          - row.cis_install_auditd.detail is search('would install auditd')
+          - row.cis_enable_auditd.status == 'failed'
+          - row.cis_enable_auditd.detail is search('auditd is not installed')
+          - row.cis_set_audit_log_dir_mode.status == 'failed'
+          - row.cis_set_audit_tools_mode.detail is search('auditd is not installed')
+          - row.cis_check_audit_rules_loaded.status == 'failed'
+          - row.cis_check_audit_rules_loaded.detail is search('auditd is not installed')
+          - row.cis_enable_aide_check.status == 'failed'
+          - row.cis_enable_aide_check.detail is search('aide is not installed')
+          - row.cis_enable_pwquality_dictcheck.status == 'passed'
+          - row.cis_enable_pwquality_enforcing.status == 'passed'
+        fail_msg: >-
+          {{ ['cis_install_auditd', 'cis_enable_auditd', 'cis_set_audit_log_dir_mode', 'cis_set_audit_tools_mode',
+              'cis_check_audit_rules_loaded', 'cis_enable_aide_check', 'cis_enable_pwquality_dictcheck',
+              'cis_enable_pwquality_enforcing'] | map('extract', row) | list }}
+
     - name: Look for files the role would write
       ansible.builtin.stat:
         path: "{{ item }}"

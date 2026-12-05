@@ -243,8 +243,7 @@
             'detail': 'augenrules --check: ' ~ (__cis_augenrules_check.stdout ~ ' ' ~ __cis_augenrules_check.stderr) | trim}] -%}
       {%- endif -%}
       {%- if 'auditd' not in ansible_facts.packages -%}
-      {%- for rule in __cis_ubuntu_2404_rules if rule.id is match('6\\.2\\.[23]\\.')
-            and rule.toggle != 'cis_check_audit_rules_loaded' and __cis_rule_state[rule.toggle].enabled -%}
+      {%- for rule in __cis_ubuntu_2404_rules if rule.id is match('6\\.2\\.[23]\\.') and __cis_rule_state[rule.toggle].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': rule.toggle, 'status': 'failed', 'detail': 'auditd is not installed'}] -%}
       {%- endfor -%}
       {%- endif -%}

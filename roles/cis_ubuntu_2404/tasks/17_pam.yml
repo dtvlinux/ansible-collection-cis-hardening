@@ -98,12 +98,21 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# The directory is missing until libpam-pwquality is installed, and find
+# warns about a missing path.
+- name: Check for /etc/security/pwquality.conf.d (5.3.3.2)
+  ansible.builtin.stat:
+    path: /etc/security/pwquality.conf.d
+  register: __cis_pwquality_dir
+  check_mode: false
+
 - name: Find other pwquality files (5.3.3.2)
   ansible.builtin.find:
     paths: /etc/security/pwquality.conf.d
     patterns: "*.conf"
     excludes: "{{ __cis_ubuntu_2404_pwquality_file | basename }}"
   register: __cis_pwquality_files
+  when: __cis_pwquality_dir.stat.isdir | default(false)
   check_mode: false
 
 - name: Check for /etc/security/pwquality.conf (5.3.3.2)
@@ -122,7 +131,7 @@
     replace: '# \1'
   loop: >-
     {{ ((['/etc/security/pwquality.conf'] if __cis_pwquality_main.stat.exists else [])
-       + __cis_pwquality_files.files | map(attribute='path') | list)
+       + __cis_pwquality_files.files | default([]) | map(attribute='path') | list)
        | product(__cis_ubuntu_2404_pwquality
                  + [{'toggle': 'cis_enable_pwquality_dictcheck', 'key': 'dictcheck', 'match': '\s*=\s*0\b'},
                     {'toggle': 'cis_enable_pwquality_enforcing', 'key': 'enforcing', 'match': '\s*=\s*0\b'}]
@@ -194,6 +203,15 @@
       {%- set ns = namespace(out=__cis_rows) -%}
       {%- for t, ok, why in checks if __cis_rule_state[t].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed' if ok else 'failed', 'detail': 'checked /etc/pam.d/common-*' if ok else why}] -%}
+      {%- endfor -%}
+      {#- 5.3.3.2.6, 5.3.3.2.7: an =0 line in a pwquality file is a row from the
+          comment-out task below. Here the module arguments are checked. -#}
+      {%- for t, key in [('cis_enable_pwquality_dictcheck', 'dictcheck'), ('cis_enable_pwquality_enforcing', 'enforcing')]
+            if __cis_rule_state[t].enabled -%}
+      {%- set bad = pwq | select('search', '\\b' ~ key ~ '\\s*=\\s*0\\b') | list -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if bad else 'passed',
+            'detail': ('pam_pwquality.so has ' ~ key ~ '=0 in common-password') if bad
+                      else 'no ' ~ key ~ '=0 in common-password or the pwquality files'}] -%}
       {%- endfor -%}
       {%- if __cis_rule_state['cis_set_pwquality_complexity'].enabled -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_pwquality_complexity', 'status': 'manual',
