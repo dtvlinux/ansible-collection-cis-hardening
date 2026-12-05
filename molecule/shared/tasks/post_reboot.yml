@@ -1,0 +1,284 @@
+---
+# Reboots the VM, then checks that what the role set up is still in place.
+# Included at the end of verify.yml in the default and uefi scenarios. It is a
+# task file, not a scenario: Molecule only runs directories that hold a
+# molecule.yml.
+#
+# Needs the variable report_root (the controller directory with the reports)
+# and the converge report in report_root/converge. Every check follows the
+# report: a rule that was applied is checked after the boot, a rule that was
+# skipped is not. The module and GRUB lists come from the role's own rule data
+# file, so a rule added to the role is covered without editing this file.
+#
+# Checks, all after the reboot:
+#   1. SSH is back.
+#   2. The EFI system partition (vfat), when the VM has one mounted.
+#   3. The kernel modules the role blocks stay blocked.
+#   4. The kernel parameters the role puts in GRUB are on the running command
+#      line, and the GRUB password and file permissions are still in place.
+#   5. auditd runs, and the audit rules are immutable when the role set them so.
+- name: Read the converge report and the role's rule data
+  vars:
+    __pr_role_vars: "{{ playbook_dir }}/../../roles/cis_ubuntu_2404/vars/main.yml"
+    __pr_data: "{{ lookup('ansible.builtin.file', __pr_role_vars) | from_yaml }}"
+  ansible.builtin.set_fact:
+    pr_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+    # Only the plain toggle, module and key fields are copied out of the data.
+    # The values in the file can hold templates that mean nothing here.
+    pr_module_defs: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for m in __pr_data['__cis_ubuntu_2404_kernel_modules'] + __pr_data['__cis_ubuntu_2404_network_kernel_modules'] -%}
+      {%- set ns.out = ns.out + [{'toggle': m.toggle, 'module': m.module}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    pr_grub_defs: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for p in __pr_data['__cis_ubuntu_2404_grub_params'] -%}
+      {%- set ns.out = ns.out + [{'toggle': p.toggle, 'key': p.key}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Work out which rules were applied
+  ansible.builtin.set_fact:
+    pr_rows: "{{ dict(pr_report.rules | map(attribute='toggle') | zip(pr_report.rules)) }}"
+    pr_applied_modules: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for m in pr_module_defs
+          if pr_report.rules | selectattr('toggle', 'equalto', m.toggle) | selectattr('status', 'in', ['passed', 'changed']) | list | length > 0 -%}
+      {%- set row = pr_report.rules | selectattr('toggle', 'equalto', m.toggle) | first -%}
+      {%- set ns.out = ns.out + [{'toggle': m.toggle, 'module': m.module, 'in_use': row.warning is search('in use')}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    pr_applied_grub_keys: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for p in pr_grub_defs
+          if pr_report.rules | selectattr('toggle', 'equalto', p.toggle) | selectattr('status', 'in', ['passed', 'changed']) | list | length > 0 -%}
+      {%- set ns.out = ns.out + [p.key] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Check the converge report left something to test
+  ansible.builtin.assert:
+    that:
+      - pr_applied_modules | length > 0
+    fail_msg: No kernel module rule was applied, so there is nothing to check after the reboot
+
+- name: Read the boot ID before the reboot
+  ansible.builtin.slurp:
+    src: /proc/sys/kernel/random/boot_id
+  register: pr_boot_before
+
+- name: Reboot the VM
+  ansible.builtin.reboot:
+    reboot_timeout: 900
+    msg: Molecule reboot test
+  register: pr_reboot
+
+- name: Read the boot ID after the reboot
+  ansible.builtin.slurp:
+    src: /proc/sys/kernel/random/boot_id
+  register: pr_boot_after
+
+- name: Check SSH is back on a new boot
+  ansible.builtin.assert:
+    that:
+      - pr_reboot.rebooted
+      - pr_boot_before.content != pr_boot_after.content
+    fail_msg: "The VM did not come back from the reboot: {{ pr_reboot }}"
+    success_msg: SSH is back after the reboot
+
+# Kernel modules.
+- name: Read the modprobe file the role wrote
+  ansible.builtin.slurp:
+    src: /etc/modprobe.d/cis_hardening.conf
+  register: pr_modprobe_file
+
+- name: Probe every blocked module after the reboot
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      set -u
+      kver=$(uname -r)
+      for m in {{ pr_applied_modules | map(attribute='module') | join(' ') }}; do
+        n=${m//-/_}
+        file=$(modinfo -k "$kver" -F filename "$m" 2>/dev/null | head -n 1)
+        case "$file" in
+          '') kind=absent ;;
+          '(builtin)') kind=builtin ;;
+          *) kind=module ;;
+        esac
+        if grep -q "^$n " /proc/modules; then loaded=yes; else loaded=no; fi
+        out=$(modprobe -n -v "$m" 2>&1 || true)
+        case "$out" in
+          *'install /bin/false'*) blocked=yes ;;
+          *) blocked=no ;;
+        esac
+        printf '%s %s %s %s\n' "$m" "$kind" "$loaded" "$blocked"
+      done
+    executable: /bin/bash
+  register: pr_probe
+  changed_when: false
+
+# Each line is: module, kind (module, builtin or absent in this kernel), loaded
+# (in lsmod) and blocked (modprobe -n -v shows install /bin/false). A loaded
+# module cannot show as blocked, because modprobe does nothing for it, and a
+# built-in module cannot be blocked at all. Neither can be loaded by the user
+# after the reboot, but a loaded module must be one the role reported as in use.
+- name: Check the blocked modules stay blocked after the reboot
+  vars:
+    __pr_text: "{{ pr_modprobe_file.content | b64decode }}"
+    __pr_modules: "{{ pr_probe.stdout_lines | map('split', ' ') | list }}"
+    __pr_in_use: "{{ pr_applied_modules | selectattr('in_use') | map(attribute='module') | list }}"
+    __pr_not_in_file: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for m in pr_applied_modules | map(attribute='module') -%}
+      {%- if ('install ' ~ m ~ ' /bin/false') not in __pr_text.splitlines() or ('blacklist ' ~ m) not in __pr_text.splitlines() -%}
+      {%- set ns.out = ns.out + [m] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __pr_loaded: "{{ __pr_modules | selectattr(2, 'equalto', 'yes') | map(attribute=0) | list }}"
+    __pr_loadable: >-
+      {{ __pr_modules | selectattr(1, 'equalto', 'module') | selectattr(2, 'equalto', 'no')
+         | selectattr(3, 'equalto', 'no') | map(attribute=0) | list }}
+    # One plain line per module, for example "cramfs: not on this kernel, not loaded, blocked".
+    __pr_lines: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for m in __pr_modules -%}
+      {%- set kind = {'absent': 'not on this kernel', 'builtin': 'built into the kernel', 'module': 'loadable module'}[m[1]] -%}
+      {%- set state = 'loaded' if m[2] == 'yes' else 'not loaded' -%}
+      {%- if m[1] == 'builtin' -%}
+      {%- set end = 'cannot be blocked' -%}
+      {%- elif m[2] == 'yes' -%}
+      {%- set end = 'cannot be blocked while loaded' -%}
+      {%- else -%}
+      {%- set end = 'blocked' if m[3] == 'yes' else 'not blocked' -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out + [m[0] ~ ': ' ~ kind ~ ', ' ~ state ~ ', ' ~ end] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  ansible.builtin.assert:
+    that:
+      - __pr_modules | length == pr_applied_modules | length
+      - __pr_not_in_file | length == 0
+      - __pr_loaded | difference(__pr_in_use) | length == 0
+      - __pr_loadable | length == 0
+    fail_msg: >-
+      Missing from the modprobe file: {{ __pr_not_in_file }}.
+      Loaded after the reboot and not reported as in use: {{ __pr_loaded | difference(__pr_in_use) }}.
+      Not loaded and not blocked: {{ __pr_loadable }}.
+      Probe (module kind loaded blocked): {{ pr_probe.stdout_lines }}
+    success_msg: "{{ pr_applied_modules | length }} module rules checked after the reboot: {{ __pr_lines | join('; ') }}"
+
+# The EFI system partition (vfat). The role skips the fat module for it.
+- name: Read the EFI system partition after the reboot
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "fstype=$(findmnt -n -o FSTYPE /boot/efi || true)"
+      echo "vfat_fs=$(grep -cw vfat /proc/filesystems)"
+      echo "listing=$(ls /boot/efi >/dev/null 2>&1 && echo ok)"
+      echo "fat_load=$(modprobe -n -v fat 2>&1 | tr '\n' ' ')"
+    executable: /bin/bash
+  register: pr_esp
+  changed_when: false
+
+- name: Check the EFI system partition still works after the reboot
+  vars:
+    __pr_esp: "{{ dict(pr_esp.stdout_lines | map('split', '=', 1)) }}"
+    __pr_fat: "{{ pr_rows['cis_disable_fat'] }}"
+  ansible.builtin.assert:
+    that:
+      - __pr_esp.fstype == 'vfat'
+      - __pr_esp.vfat_fs | int > 0
+      - __pr_esp.listing == 'ok'
+      - "'install /bin/false' not in __pr_esp.fat_load"
+      - "'install fat /bin/false' not in (pr_modprobe_file.content | b64decode)"
+      - "'blacklist fat' not in (pr_modprobe_file.content | b64decode)"
+      - __pr_fat.status == 'skipped'
+      - __pr_fat.detail is search('/boot/efi')
+    fail_msg: "ESP: {{ __pr_esp }} fat rule: {{ __pr_fat }}"
+    success_msg: /boot/efi is vfat after the reboot and the fat module rule was skipped
+  when: (pr_rows['cis_disable_fat'].detail | default('')) is search('/boot/efi')
+
+# GRUB.
+- name: Read the kernel command line and the GRUB settings after the reboot
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "cmdline=$(cat /proc/cmdline)"
+      echo "grub_params=$(bash -c '. /etc/default/grub; echo $GRUB_CMDLINE_LINUX')"
+      echo "cfg_mode=$(stat -c '%U:%G %a' /boot/grub/grub.cfg)"
+      echo "superusers=$(grep -c '^set superusers=' /boot/grub/grub.cfg || true)"
+      echo "password=$(grep -c '^password_pbkdf2 ' /boot/grub/grub.cfg || true)"
+      echo "unrestricted=$(grep -c '^menuentry .*--unrestricted' /boot/grub/grub.cfg || true)"
+    executable: /bin/bash
+  register: pr_grub
+  changed_when: false
+
+- name: Check the kernel parameters set through GRUB are on the running command line
+  vars:
+    __pr_grub: "{{ dict(pr_grub.stdout_lines | map('split', '=', 1)) }}"
+    __pr_cmdline: "{{ __pr_grub.cmdline.split() }}"
+    __pr_wanted: "{{ __pr_grub.grub_params.split() }}"
+    __pr_key_missing: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for k in pr_applied_grub_keys -%}
+      {%- if __pr_wanted | select('match', k ~ '=') | list | length == 0 -%}
+      {%- set ns.out = ns.out + [k] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  ansible.builtin.assert:
+    that:
+      - __pr_wanted | difference(__pr_cmdline) | length == 0
+      - __pr_key_missing | length == 0
+    fail_msg: >-
+      GRUB_CMDLINE_LINUX has {{ __pr_wanted }}, the running command line is {{ __pr_cmdline }},
+      the role applied {{ pr_applied_grub_keys }}, missing from GRUB_CMDLINE_LINUX: {{ __pr_key_missing }}.
+    success_msg: "Kernel command line: {{ __pr_cmdline | join(' ') }}"
+
+- name: Check the GRUB password and file permissions are still in place
+  vars:
+    __pr_grub: "{{ dict(pr_grub.stdout_lines | map('split', '=', 1)) }}"
+  ansible.builtin.assert:
+    that:
+      - __pr_grub.cfg_mode == 'root:root 600'
+    fail_msg: "/boot/grub/grub.cfg is {{ __pr_grub.cfg_mode }}, expected root:root 600"
+  when: pr_rows['cis_set_grub_cfg_permissions'].status in ['passed', 'changed']
+
+- name: Check the GRUB password is in the generated menu and the entries still start
+  vars:
+    __pr_grub: "{{ dict(pr_grub.stdout_lines | map('split', '=', 1)) }}"
+  ansible.builtin.assert:
+    that:
+      - __pr_grub.superusers | int == 1
+      - __pr_grub.password | int >= 1
+      - __pr_grub.unrestricted | int >= 1
+    fail_msg: "GRUB menu: {{ __pr_grub }}"
+    success_msg: "GRUB menu has the superuser, the password hash and {{ __pr_grub.unrestricted }} unrestricted entries"
+  when: pr_rows['cis_set_grub_password'].status in ['passed', 'changed']
+
+# auditd.
+- name: Read the audit state after the reboot
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "auditd=$(systemctl is-active auditd || true)"
+      echo "enabled=$(auditctl -s | awk '$1 == "enabled" {print $2}')"
+    executable: /bin/bash
+  register: pr_audit
+  changed_when: false
+  when: pr_rows['cis_enable_auditd'].status in ['passed', 'changed']
+
+- name: Check auditd runs and the audit rules are immutable when the role set them so
+  vars:
+    __pr_audit: "{{ dict(pr_audit.stdout_lines | map('split', '=', 1)) }}"
+    __pr_immutable: "{{ pr_rows['cis_set_audit_immutable'].status in ['passed', 'changed'] }}"
+  ansible.builtin.assert:
+    that:
+      - __pr_audit.auditd == 'active'
+      - __pr_audit.enabled == ('2' if __pr_immutable else '1')
+    fail_msg: "audit state {{ __pr_audit }}, immutable rule applied: {{ __pr_immutable }}"
+    success_msg: "auditd is active, enabled={{ __pr_audit.enabled }}"
+  when: pr_audit is not skipped

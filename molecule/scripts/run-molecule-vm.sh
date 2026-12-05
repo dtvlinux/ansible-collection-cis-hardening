@@ -3,6 +3,7 @@
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
+#                               [--firmware bios|uefi]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
@@ -19,7 +20,16 @@
 # much slower, so the SSH wait is at least 1800s then.
 # SSH on 127.0.0.1, ports 2230+.
 # Start is refused unless MemAvailable >= memory + 700 MiB.
-# BIOS boot.
+#
+# Firmware: BIOS (SeaBIOS) by default. --firmware uefi boots with OVMF, so the
+# guest has /sys/firmware/efi and mounts the EFI system partition (vfat) on
+# /boot/efi. The Ubuntu cloud image boots under both. OVMF comes from the
+# "ovmf" package (Debian and Ubuntu). Each run gets its own copy of the
+# variable store at runs/NAME/OVMF_VARS.fd, which stop deletes with the run.
+# The script looks for these pairs and uses the first one that exists:
+#   /usr/share/OVMF/OVMF_CODE_4M.fd + /usr/share/OVMF/OVMF_VARS_4M.fd
+#   /usr/share/OVMF/OVMF_CODE.fd    + /usr/share/OVMF/OVMF_VARS.fd
+# To use other files set MOLECULE_OVMF_CODE and MOLECULE_OVMF_VARS together.
 
 set -euo pipefail
 
@@ -32,6 +42,7 @@ DEFAULT_PORT=2230
 DEFAULT_MEMORY=2048
 DEFAULT_CPUS=2
 DEFAULT_TIMEOUT=300
+DEFAULT_FIRMWARE=bios
 # kvm or tcg.
 ACCEL="${MOLECULE_QEMU_ACCEL:-kvm}"
 TCG_MIN_TIMEOUT=1800
@@ -46,6 +57,7 @@ Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
+                              [--firmware bios|uefi]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 USAGE
@@ -86,6 +98,7 @@ parse_args() {
   MEMORY="$DEFAULT_MEMORY"
   CPUS="$DEFAULT_CPUS"
   TIMEOUT="$DEFAULT_TIMEOUT"
+  FIRMWARE="$DEFAULT_FIRMWARE"
   while [ $# -gt 0 ]; do
     case "$1" in
       --name)
@@ -99,6 +112,7 @@ parse_args() {
       --memory) MEMORY="${2:-}"; shift 2 ;;
       --cpus) CPUS="${2:-}"; shift 2 ;;
       --timeout) TIMEOUT="${2:-}"; shift 2 ;;
+      --firmware) FIRMWARE="${2:-}"; shift 2 ;;
       -h|--help) usage ;;
       *) die "unknown argument: $1" ;;
     esac
@@ -128,6 +142,10 @@ parse_args() {
   if ! [[ "$CPUS" =~ ^[0-9]+$ ]] || [ "$CPUS" -lt 1 ]; then
     die "--cpus must be an integer >= 1 (got: $CPUS)"
   fi
+  case "$FIRMWARE" in
+    bios|uefi) ;;
+    *) die "--firmware must be bios or uefi (got: $FIRMWARE)" ;;
+  esac
 }
 
 run_dir() { printf '%s/runs/%s' "$WORKDIR" "$NAME"; }
@@ -275,6 +293,34 @@ cmd_stop() {
   fi
 }
 
+# Find the OVMF firmware for --firmware uefi. Sets OVMF_CODE and OVMF_VARS_SRC.
+# CODE and VARS must come from the same build, so they are picked as a pair.
+find_ovmf() {
+  local code vars
+  OVMF_CODE=""
+  OVMF_VARS_SRC=""
+  if [ -n "${MOLECULE_OVMF_CODE:-}" ] || [ -n "${MOLECULE_OVMF_VARS:-}" ]; then
+    [ -n "${MOLECULE_OVMF_CODE:-}" ] && [ -n "${MOLECULE_OVMF_VARS:-}" ] \
+      || die "set both MOLECULE_OVMF_CODE and MOLECULE_OVMF_VARS, or neither"
+    [ -r "$MOLECULE_OVMF_CODE" ] || die "MOLECULE_OVMF_CODE is not readable: $MOLECULE_OVMF_CODE"
+    [ -r "$MOLECULE_OVMF_VARS" ] || die "MOLECULE_OVMF_VARS is not readable: $MOLECULE_OVMF_VARS"
+    OVMF_CODE="$MOLECULE_OVMF_CODE"
+    OVMF_VARS_SRC="$MOLECULE_OVMF_VARS"
+    return 0
+  fi
+  for pair in \
+    "/usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd" \
+    "/usr/share/OVMF/OVMF_CODE.fd /usr/share/OVMF/OVMF_VARS.fd"; do
+    read -r code vars <<< "$pair"
+    if [ -r "$code" ] && [ -r "$vars" ]; then
+      OVMF_CODE="$code"
+      OVMF_VARS_SRC="$vars"
+      return 0
+    fi
+  done
+  die "--firmware uefi needs OVMF, but no firmware pair was found under /usr/share/OVMF (expected OVMF_CODE_4M.fd and OVMF_VARS_4M.fd). Install the ovmf package, or set MOLECULE_OVMF_CODE and MOLECULE_OVMF_VARS."
+}
+
 cmd_start() {
   need_cmd qemu-system-x86_64
   need_cmd qemu-img
@@ -289,6 +335,11 @@ cmd_start() {
     "${SUDO[@]}" true 2>/dev/null || die "'${SUDO[*]}' does not work; set MOLECULE_SUDO= to run QEMU as your own user"
   elif [ ! -w /dev/kvm ] && [ "$ACCEL" = kvm ]; then
     die "/dev/kvm is not writable by this user"
+  fi
+
+  # Fail before anything is created when the firmware is missing.
+  if [ "$FIRMWARE" = uefi ]; then
+    find_ovmf
   fi
 
   if our_vm_running; then
@@ -326,6 +377,18 @@ cmd_start() {
 
   write_cloud_init "$rdir"
 
+  # BIOS is the QEMU default. UEFI needs the q35 machine type and the OVMF
+  # code image (read-only) plus a private, writable copy of the variable store.
+  local fw_args=()
+  if [ "$FIRMWARE" = uefi ]; then
+    cp -- "$OVMF_VARS_SRC" "$rdir/OVMF_VARS.fd"
+    fw_args=(
+      -machine q35
+      -drive "if=pflash,format=raw,unit=0,readonly=on,file=${OVMF_CODE}"
+      -drive "if=pflash,format=raw,unit=1,file=${rdir}/OVMF_VARS.fd"
+    )
+  fi
+
   local qemu_log="$rdir/qemu.log"
   local serial_log="$rdir/serial.log"
   local sock="$rdir/monitor.sock"
@@ -338,11 +401,10 @@ cmd_start() {
     *) die "MOLECULE_QEMU_ACCEL must be kvm or tcg, not ${ACCEL}" ;;
   esac
 
-  log "starting QEMU (${ACCEL}, ${CPUS} CPUs, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
-  # BIOS boot.
+  log "starting QEMU (${ACCEL}, ${FIRMWARE}, ${CPUS} CPUs, ${MEMORY} MiB, SSH 127.0.0.1:${PORT})"
   setsid nohup "${SUDO[@]}" qemu-system-x86_64 \
     -name "${QEMU_NAME_PREFIX}-${NAME}" \
-    "${accel_args[@]}" -smp "$CPUS" -m "$MEMORY" \
+    "${accel_args[@]}" ${fw_args[@]+"${fw_args[@]}"} -smp "$CPUS" -m "$MEMORY" \
     -drive "file=${overlay},if=virtio,format=qcow2" \
     -drive "file=${rdir}/seed.iso,if=virtio,format=raw,readonly=on" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:${PORT}-:22" \

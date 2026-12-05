@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - cis_ubuntu_2404 - Add a Molecule scenario that boots Ubuntu 24.04 with UEFI, applies Level 2 Server, reboots the VM and checks that the blocked kernel modules, the EFI system partition, GRUB and auditd settings hold after the boot.
+  - The default Molecule scenario reboots the VM at the end and runs the same checks after the boot.
+  - The Molecule VM script has a ``--firmware uefi`` option that boots the VM with OVMF.
