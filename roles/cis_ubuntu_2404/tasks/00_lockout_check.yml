@@ -122,7 +122,8 @@
       {% endfor %}
       Nothing was changed.
       {% if __cis_lockout.keys() | reject('in', ['cis_check_sudo_nopasswd', 'cis_check_sudo_authenticate']) | list | length > 0 %}
-      Connect with a non-root sudo account that has a UID of UID_MIN or more,
+      Connect with a non-root account that can use sudo and has a user ID at or
+      above UID_MIN (the lowest normal user ID, set in /etc/login.defs, usually 1000),
       or add the account to cis_sshd_allow_users or cis_sshd_allow_groups.
       {% endif %}
       To apply the rules anyway, set cis_allow_connection_lockout to true.
