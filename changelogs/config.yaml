@@ -31,7 +31,7 @@ sections:
     - Bugfixes
   - - known_issues
     - Known Issues
-title: Dtvlinux.Cis_Hardening
+title: dtvlinux.cis_hardening
 trivial_section_name: trivial
 use_fqcn: true
 vcs: auto

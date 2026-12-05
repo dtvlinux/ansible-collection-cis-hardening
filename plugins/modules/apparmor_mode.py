@@ -14,8 +14,10 @@ author:
   - Michael Lucraft (@dtvlinux)
 version_added: "0.6.0"
 description:
-  - Sets every profile in C(/etc/apparmor.d/) to enforce or complain mode with C(aa-enforce) or C(aa-complain).
-  - Fails if any process is running unconfined while a profile is defined for it.
+  - AppArmor limits what each program can do, using a profile for each program.
+  - This module sets every profile in C(/etc/apparmor.d/) to enforce mode (rules are applied) or complain mode (rule breaks are
+    only logged), with C(aa-enforce) or C(aa-complain).
+  - It fails if a program that has a profile is running without it (unconfined).
   - The Ubuntu 24.04 role uses this module for CIS rule 1.3.1.3.
 options:
   mode:
