@@ -4,8 +4,10 @@ name: cis_hardening
 version: 0.17.0
 readme: README.md
 authors:
-  - Michael Lucraft (x.com/dtvlinux)
-description: CIS Benchmark hardening for Linux. This release includes the Ubuntu 24.04 LTS Benchmark v2.0.0.
+  - Michael Lucraft (https://x.com/dtvlinux)
+description: >-
+  Ansible roles that check Linux hosts against the CIS (Center for Internet Security) Benchmark and optionally apply it.
+  This release has a role for Ubuntu 24.04 LTS (CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0).
 license:
   - GPL-3.0-or-later
 tags:

@@ -1,6 +1,7 @@
 ---
-# General settings (cis_level, cis_profile, cis_audit_only, reporting) are in
-# the cis_common role defaults. They can be set here in the same way.
+# The general settings (cis_level, cis_profile, cis_audit_only, cis_report_dir and
+# the others) are defined in the cis_common role. Set them in your playbook or
+# inventory. The role README has a table of all of them.
 
 # Banner text for /etc/motd, /etc/issue and /etc/issue.net.
 cis_banner_text: |
@@ -54,76 +55,119 @@ cis_grub_password_hash: ""
 # editor and command line need it.
 cis_grub_unrestricted_boot: true
 
-# kernel.yama.ptrace_scope value for cis_restrict_ptrace: 1, 2 or 3.
+# kernel.yama.ptrace_scope value for cis_restrict_ptrace (1.5.3): 1, 2 or 3.
+# 1: a process can inspect only its own child processes. 2: only administrators
+# can attach a debugger to a process. 3: nobody can.
 cis_ptrace_scope: 1
 
-# sshd values (5.1). The "-" lists remove weak algorithms from the OpenSSH
-# defaults. chacha20-poly1305 is removed as the benchmark does; drop it from
-# the list if CVE-2023-48795 is patched and site policy allows it.
+# SSH server settings (section 5.1). A value that starts with "-" means "remove
+# these entries from the OpenSSH default list", so the lists below name the
+# algorithms sshd must not offer. The benchmark also removes chacha20-poly1305.
+# You can take it out of the cis_sshd_ciphers list if your OpenSSH is patched
+# against CVE-2023-48795 and your own policy allows it.
 cis_sshd_ciphers: "-3des-cbc,aes128-cbc,aes192-cbc,aes256-cbc,chacha20-poly1305@openssh.com"
 cis_sshd_kex_algorithms: "-diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1"
 cis_sshd_macs: >-
   -hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com
+# Seconds between sshd's checks that an idle SSH client is still there. Must be
+# above 0.
 cis_sshd_client_alive_interval: 15
+# How many unanswered checks sshd allows before it ends the session. Must be
+# above 0. With the defaults a session whose client stops answering ends after
+# about 45 seconds.
 cis_sshd_client_alive_count_max: 3
+# Seconds a user has to finish logging in before sshd disconnects. 60 or less.
 cis_sshd_login_grace_time: 60
+# How much sshd logs: VERBOSE or INFO. VERBOSE also records the fingerprint of
+# the key used to log in.
 cis_sshd_log_level: VERBOSE
+# Login attempts allowed per SSH connection. 4 or less.
 cis_sshd_max_auth_tries: 4
+# Limits connections that have not logged in yet. When 10 are waiting, sshd
+# refuses 30 percent of new ones, rising to all of them at 60.
 cis_sshd_max_startups: "10:30:60"
+# Open sessions allowed per SSH connection. 10 or less.
 cis_sshd_max_sessions: 10
-# 5.1.4: users and groups allowed to log in over SSH. While both are empty
-# the rule is reported as manual and nothing is set. Include your own user.
+# 5.1.4: users and groups allowed to log in over SSH. While both are empty, the
+# role does not restrict SSH logins and the report shows the rule as manual.
+# When you set either list, include the account Ansible connects as. Otherwise
+# the run stops before it changes anything.
 cis_sshd_allow_users: []
 cis_sshd_allow_groups: []
-# 5.1.24: addresses for ListenAddress. While empty the rule is manual.
+# 5.1.24: network addresses sshd listens on. While empty the rule is manual.
 cis_sshd_listen_addresses: []
 
 # sudo (5.2).
+# The file where sudo records every command it runs.
 cis_sudo_logfile: /var/log/sudo.log
+# Minutes sudo remembers a password before it asks again. 15 or less.
 cis_sudo_timestamp_timeout: 15
-# 5.2.4 and 5.2.5: when these rules are on, NOPASSWD tags and !authenticate
-# settings are removed from /etc/sudoers, every file in /etc/sudoers.d and the
-# files they include. 5.2.4 removes only the tag, a deliberate deviation from
-# the benchmark remediation that still passes the audit: users with a password
-# keep sudo, accounts without one (key-only) lose it. Users and groups listed
-# here keep theirs. A line is kept only when every user or group it names is
-# listed, and a Defaults:user line only when the user is listed. Add the account
-# Ansible connects as, or the run stops before any change.
+# 5.2.4 and 5.2.5: sudo can be set to skip the password prompt for a user (the
+# NOPASSWD tag, or "!authenticate" on a Defaults line). When these rules are on,
+# the role removes those settings from /etc/sudoers, from every file in
+# /etc/sudoers.d and from the files they include. A user with a password keeps
+# sudo and has to type the password. A user with no usable password, such as a
+# key-only account, loses sudo.
+# Users and groups listed below keep their passwordless sudo. A line is kept
+# only when every user or group on it is listed. Add the account Ansible
+# connects as, or the run stops before it changes anything.
 cis_sudo_passwordless_exempt_users: []
 cis_sudo_passwordless_exempt_groups: []
-# 5.2.7: empty group allowed to use su. Only root can su after this.
+# 5.2.7: the group allowed to use su. The role creates it empty, so only root
+# can use su afterwards.
 cis_su_group: sugroup
 
 # PAM (5.3).
+# Failed password attempts before the account is locked. 5 or less.
 cis_faillock_deny: 5
+# Seconds a locked account stays locked. 0 means until an administrator unlocks
+# it. Otherwise 900 or more.
 cis_faillock_unlock_time: 900
+# The same for root, when cis_set_faillock_root is on. 60 or more.
 cis_faillock_root_unlock_time: 60
+# How many characters of a new password must differ from the old one.
 cis_pwquality_difok: 2
+# Shortest password allowed, in characters.
 cis_pwquality_minlen: 14
-# 5.3.3.2.3 is manual in the benchmark. minclass 4 needs all four classes.
+# How many kinds of character a password needs: lower case, upper case, digits
+# and symbols. 4 needs all four. 5.3.3.2.3 is a manual rule in the benchmark.
 cis_pwquality_minclass: 4
+# Most times the same character may repeat in a row, as in aaaa.
 cis_pwquality_maxrepeat: 3
+# Longest run of consecutive characters allowed, as in abcd or 1234.
 cis_pwquality_maxsequence: 3
+# How many previous passwords a user cannot reuse.
 cis_pwhistory_remember: 24
 
 # Password aging and accounts (5.4).
+# Days a password stays valid before it must be changed.
 cis_pass_max_days: 365
+# Days a user must wait before changing a password again.
 cis_pass_min_days: 1
+# Days before a password expires that the user gets a warning.
 cis_pass_warn_age: 7
-# YESCRYPT or SHA512.
+# How passwords are hashed for storage: YESCRYPT or SHA512.
 cis_encrypt_method: YESCRYPT
+# Days after a password expires before the account is locked.
 cis_inactive_days: 45
-# Also apply the aging values to existing users with a password (chage).
-# Off by default: a user whose password is older than the new maximum is
-# expired at once and can be locked out. The report lists them instead.
+# Also apply the password aging values to existing users, using chage (the
+# command that sets password aging). Off by default, because a user whose
+# password is older than the new limit would have to choose a new password at
+# the next login. The report lists those users instead.
 cis_password_aging_existing_users: false
-# Extra accounts left out of chage, on top of the connecting account and root.
+# More accounts to leave out of the chage changes, such as service accounts.
+# Root and the account Ansible connects as are always left out.
 cis_password_aging_exclude_users: []
+# Seconds of idle time before a login shell logs out (TMOUT).
 cis_shell_timeout: 900
+# Default permissions mask for new files. 027: the owner keeps full access, the
+# group cannot write, and everyone else has no access.
 cis_default_umask: "027"
 
-# Logging (6.1). rsyslog is the log system, with journald forwarding to it.
-# For journald only, turn off 6.1.1.1.3 and the 6.1.2 rsyslog rules.
+# Logging (6.1). By default the host logs with rsyslog, and journald (the systemd
+# journal) forwards its messages to it. To use journald only, set
+# cis_set_journald_forward_to_syslog to false and turn off the 6.1.2 rsyslog
+# rule toggles.
 # 6.1.1.1.5: journald rotation values for the journald drop-in, for example
 # {SystemMaxUse: 1G, SystemKeepFree: 500M, MaxFileSec: 1month}. Allowed keys
 # are SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree and
@@ -131,20 +175,26 @@ cis_default_umask: "027"
 # or a percentage. MaxFileSec is a systemd time span such as 1month, 1week
 # or 0. While empty the rule is manual and rotation is not changed.
 cis_journald_rotation: {}
-# 6.1.2.5: remote log host for rsyslog. While empty the rule is manual.
+# 6.1.2.5: the host that rsyslog sends logs to. While empty the rule is manual.
 cis_rsyslog_remote_host: ""
 cis_rsyslog_remote_port: 514
-# 6.1.2.10: CA file for forwarding over TLS. With 6.1.2.9 on, set the port
-# the log host uses for TLS, usually 6514.
+# 6.1.2.10: the certificate authority (CA) file used to check the log host when
+# logs are sent over TLS. With 6.1.2.9 on, set the port the log host uses for
+# TLS, usually 6514.
 cis_rsyslog_ca_file: /etc/ssl/certs/ca-certificates.crt
 
 # auditd (6.2). Kernel parameters need a reboot to take effect.
+# How many audit events can wait in the kernel queue.
 cis_audit_backlog_limit: 8192
-# Size in MB.
+# Size in MB at which auditd starts a new log file.
 cis_auditd_max_log_file: 8
-# Least disruptive values CIS accepts. single drops the host to single-user
-# mode, email needs an MTA or it only logs, halt is also valid. Override or
-# turn the rules off; see the README.
+# What auditd does when the disk for audit logs runs low or fills up. The
+# defaults are the least disruptive values the benchmark accepts.
+# single: single-user mode, a minimal maintenance mode with no network login.
+# email: send mail to root. This needs a working mail transfer agent on the host,
+#        otherwise it only writes to the log.
+# halt: shut the host down.
+# See "auditd (section 6.2)" in the role README before you keep or change these.
 cis_auditd_disk_full_action: single
 cis_auditd_disk_error_action: syslog
 cis_auditd_space_left_action: email
@@ -154,8 +204,10 @@ cis_auditd_admin_space_left_action: single
 # few minutes.
 cis_aide_init: true
 
-# ufw (4.1). The SSH ports from sshd -T are allowed before ufw is enabled.
-# Turn this off only if cis_ufw_allow_in already lets you in.
+# ufw is the Ubuntu firewall (section 4.1). Before the role turns it on, it adds
+# rules that allow the SSH ports that sshd is using. It reads them from
+# "sshd -T", which prints sshd's active settings. Set cis_ufw_allow_ssh to false
+# only if cis_ufw_allow_in already allows your SSH connection.
 cis_ufw_allow_ssh: true
 # Extra incoming rules, as community.general.ufw options: port, proto,
 # from_ip, comment. Example: {port: "443", proto: tcp}
@@ -167,14 +219,16 @@ cis_ufw_allow_out:
   - {port: "80", proto: tcp, comment: HTTP}
   - {port: "123", proto: udp, comment: NTP}
   - {port: "443", proto: tcp, comment: HTTPS}
-# Default policies: deny or reject.
+# The default policy for traffic that no rule matches. "deny" drops it silently.
+# "reject" drops it and sends an error back to the sender.
 cis_ufw_default_incoming: deny
 cis_ufw_default_outgoing: deny
 
-# Time daemon: systemd-timesyncd or chrony. The other one is removed.
+# Time daemon: systemd-timesyncd or chrony. The role removes the other one.
 cis_ntp_daemon: systemd-timesyncd
 
-# Time sources. options are only used by chrony.
+# Time servers. The options value is a chrony server option and is used only
+# when cis_ntp_daemon is chrony.
 cis_ntp_pools:
   - name: ntp.ubuntu.com
     options: iburst maxsources 4
@@ -191,11 +245,11 @@ cis_ntp_servers:
   - name: time.google.com
     options: iburst
 
-# Rule toggles. One per rule, named after what the rule does.
-#   unset (~)  follows cis_level and cis_profile
-#   true       always applied
-#   false      never applied
-# The comment above each toggle is the CIS v2.0.0 ID and title.
+# Rule toggles. There is one per rule, and the name says what the rule does.
+#   not set (or ~, which is YAML for "no value"): cis_level and cis_profile decide
+#   true:  always run the rule
+#   false: never run the rule
+# The comment above each toggle gives the rule's CIS v2.0.0 ID and title.
 
 # 1.1.1 Filesystem kernel modules
 # 1.1.1.1 - Ensure cramfs kernel module is not available
