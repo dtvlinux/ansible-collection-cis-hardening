@@ -1,0 +1,25 @@
+---
+- name: Create the Ubuntu 24.04 QEMU/KVM test VM
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vm_script: "{{ playbook_dir }}/../scripts/run-molecule-vm.sh"
+  tasks:
+    - name: Start the test VM and wait for SSH plus cloud-init
+      ansible.builtin.command:
+        argv:
+          - "{{ vm_script }}"
+          - start
+          - --name
+          - "{{ item.vm_name | default(item.name) }}"
+          - --port
+          - "{{ item.port | default(2230) | string }}"
+          - --memory
+          - "{{ item.memory | default(2048) | string }}"
+          - --cpus
+          - "{{ item.cpus | default(2) | string }}"
+          - --timeout
+          - "360"
+      loop: "{{ molecule_yml.platforms }}"
+      register: vm_start
+      changed_when: true
