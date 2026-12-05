@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - 4.1.4 applies the outgoing default after ufw is enabled. At Level 2, enabling ufw after setting the outgoing default to deny could drop the SSH session.
