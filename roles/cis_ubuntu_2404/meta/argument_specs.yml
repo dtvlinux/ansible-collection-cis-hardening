@@ -387,8 +387,9 @@ argument_specs:
         type: dict
         default: {}
         description:
-          - 6.1.1.1.5 journald rotation values, written to the journald drop-in.
-          - While empty the rule is manual, the report shows the current values and rotation is not changed.
+          - When journald starts new log files and how much space it uses, for rule 6.1.1.1.5. The role writes the values to its own
+            journald settings file, C(/etc/systemd/journald.conf.d/60-cis_hardening.conf).
+          - While empty, the rule shows as manual, the report shows the current values and rotation is not changed.
           - Size values (SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree) are a
             number with an optional K, M, G or T suffix, or a percentage, as in journald.conf.
           - MaxFileSec is a systemd time span, for example C(1month), C(1week) or C(0).
@@ -518,7 +519,7 @@ argument_specs:
         type: str
         choices: [systemd-timesyncd, chrony]
         default: systemd-timesyncd
-        description: Time daemon. The other one is removed.
+        description: The time service to use, C(systemd-timesyncd) or C(chrony). The role removes the other one.
       cis_ntp_pools:
         type: list
         elements: dict
@@ -533,14 +534,18 @@ argument_specs:
             options: iburst maxsources 2
           - name: 3.ubuntu.pool.ntp.org
             options: iburst maxsources 2
-        description: Time pools, each with name and options.
+        description:
+          - Time server pools. Each item has C(name) and C(options).
+          - C(options) is a chrony setting and is used only when O(cis_ntp_daemon) is C(chrony).
       cis_ntp_servers:
         type: list
         elements: dict
         default:
           - name: time.google.com
             options: iburst
-        description: Time servers, each with name and options.
+        description:
+          - Time servers. Each item has C(name) and C(options).
+          - C(options) is a chrony setting and is used only when O(cis_ntp_daemon) is C(chrony).
       cis_disable_cramfs:
         type: bool
         description:
@@ -1385,8 +1390,9 @@ argument_specs:
         type: bool
         description:
           - "5.2.5 Ensure re-authentication for privilege escalation is not disabled globally."
-          - Removes !authenticate from Defaults lines in the same files, except for
-            cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups.
+          - Removes C(!authenticate) from C(Defaults) lines in the same files, except for O(cis_sudo_passwordless_exempt_users) and
+            O(cis_sudo_passwordless_exempt_groups).
+          - This is a Level 1 rule, so the default level runs it.
       cis_set_sudo_timestamp_timeout:
         type: bool
         description:
