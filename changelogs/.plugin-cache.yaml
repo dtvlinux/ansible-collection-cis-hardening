@@ -1,7 +1,8 @@
 objects:
   role:
     cis_ubuntu_2404:
-      description: Apply or audit the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0
+      description: Check or harden Ubuntu 24.04 LTS against the CIS Ubuntu Linux 24.04
+        LTS Benchmark v2.0.0
       name: cis_ubuntu_2404
       version_added: null
 plugins:
@@ -32,4 +33,4 @@ plugins:
   strategy: {}
   test: {}
   vars: {}
-version: 0.17.0
+version: 0.17.1
