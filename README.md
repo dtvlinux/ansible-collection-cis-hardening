@@ -40,63 +40,69 @@ Some rules change how you log in to the host, for example SSH, sudo, the firewal
 
 This example audits one host first and then applies the rules. You need an Ubuntu 24.04 LTS host that you can log in to over SSH with an account that can use sudo. Use a test host the first time.
 
-1. Install the collection on your control node:
+### 1. Install the collection on your control node
 
-   ```shell
-   ansible-galaxy collection install dtvlinux.cis_hardening
-   ```
+```shell
+ansible-galaxy collection install dtvlinux.cis_hardening
+```
 
-2. Create `inventory.ini`. It lists the hosts to harden. Replace the address and user name with your own:
+### 2. Create `inventory.ini`
 
-   ```ini
-   [ubuntu]
-   192.0.2.10 ansible_user=admin
-   ```
+It lists the hosts to harden. Replace the address and user name with your own:
 
-3. Create `harden.yml`:
+```ini
+[ubuntu]
+192.0.2.10 ansible_user=admin
+```
 
-   ```yaml
-   - name: Harden Ubuntu 24.04 hosts
-     hosts: ubuntu
-     become: true
-     tasks:
-       - name: Apply CIS Ubuntu 24.04
-         ansible.builtin.include_role:
-           name: dtvlinux.cis_hardening.cis_ubuntu_2404
-         vars:
-           cis_level: 1
-           cis_report_dir: reports
-   ```
+### 3. Create `harden.yml`
 
-   `cis_level: 1` selects the Level 1 rules. `cis_report_dir: reports` writes the report files to a `reports` folder next to `harden.yml`.
+```yaml
+- name: Harden Ubuntu 24.04 hosts
+  hosts: ubuntu
+  become: true
+  tasks:
+    - name: Apply CIS Ubuntu 24.04
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_level: 1
+        cis_report_dir: reports
+```
 
-4. Check that Ansible can reach the host:
+`cis_level: 1` selects the Level 1 rules. `cis_report_dir: reports` writes the report files to a `reports` folder next to `harden.yml`.
 
-   ```shell
-   ansible -i inventory.ini ubuntu -m ansible.builtin.ping
-   ```
+### 4. Check that Ansible can reach the host
 
-   Add `--ask-become-pass` to the `ansible-playbook` commands below if sudo on the host asks for a password.
+```shell
+ansible -i inventory.ini ubuntu -m ansible.builtin.ping
+```
 
-5. Run an audit. Nothing on the host changes:
+Add `--ask-become-pass` to the `ansible-playbook` commands below if sudo on the host asks for a password.
 
-   ```shell
-   ansible-playbook -i inventory.ini harden.yml -e cis_audit_only=true
-   ```
+### 5. Run an audit. Nothing on the host changes
 
-   In audit mode the Ansible recap at the end can show `changed` above 0. Ansible counts a task that would change something as changed, even though nothing on the host changed. Read the CIS report line instead, for example `passed 106, changed 0, failed 135, manual 11, skipped 94`.
+```shell
+ansible-playbook -i inventory.ini harden.yml -e cis_audit_only=true
+```
 
-   Read the report at the end of the output. See "Reading the report".
+In audit mode the Ansible recap at the end can show `changed` above 0. Ansible counts a task that would change something as changed, even though nothing on the host changed. Read the CIS report line instead, for example `passed 106, changed 0, failed 135, manual 11, skipped 94`.
 
-6. Read "Before you run it". Fix anything that applies to your host, for example by listing the users who must keep passwordless sudo.
+Read the report at the end of the output. See "Reading the report".
 
-7. Apply the rules:
+### 6. Read "Before you run it"
 
-   ```shell
-   ansible-playbook -i inventory.ini harden.yml
-   ```
+Fix anything that applies to your host, for example by listing the users who must keep passwordless sudo.
 
-8. Run step 7 again. The Ansible recap line at the end should now show `changed=0`. That confirms the host matches the rules you applied.
+### 7. Apply the rules
+
+```shell
+ansible-playbook -i inventory.ini harden.yml
+```
+
+### 8. Run step 7 again
+
+The Ansible recap line at the end should now show `changed=0`. That confirms the host matches the rules you applied.
 
 `192.0.2.10` is an address reserved for documentation examples. Use the address of your own host.
 
