@@ -455,7 +455,17 @@ __cis_ubuntu_2404_rules:
     title: "Ensure GDM login banner is configured"
     type: automated
     levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_banner
+    id: "1.7.1"
+    title: "Ensure GDM login banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
   - toggle: cis_disable_gdm_user_list
+    id: "1.7.2"
+    title: "Ensure GDM disable-user-list is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_user_list
     id: "1.7.2"
     title: "Ensure GDM disable-user-list is configured"
     type: automated
@@ -2184,7 +2194,9 @@ __cis_ubuntu_2404_banner_diverts:
 
 __cis_ubuntu_2404_gdm_toggles:
   - cis_configure_gdm_banner
+  - cis_lock_gdm_banner
   - cis_disable_gdm_user_list
+  - cis_lock_gdm_user_list
   - cis_configure_gdm_screen_lock
   - cis_lock_gdm_screen_lock
   - cis_disable_gdm_automount
@@ -2195,8 +2207,86 @@ __cis_ubuntu_2404_gdm_toggles:
   - cis_disable_xwayland
 
 # dconf lines for the GDM rules. A line is written when any of its toggles
-# is on.
+# is on. An item has insertafter or insertbefore. The benchmark puts 1.7.1 to
+# 1.7.5 in the local database and its locks (profile "user",
+# /etc/dconf/db/local.d). The gdm database is kept for the GDM login screen,
+# whose profile does not read the local database.
 __cis_ubuntu_2404_gdm_lines:
+  - path: /etc/dconf/profile/user
+    regexp: ^user-db:user
+    line: user-db:user
+    insertbefore: BOF
+    toggles:
+      - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
+      - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
+      - cis_configure_gdm_screen_lock
+      - cis_lock_gdm_screen_lock
+      - cis_disable_gdm_automount
+      - cis_lock_gdm_automount
+      - cis_enable_gdm_autorun_never
+      - cis_lock_gdm_autorun_never
+  - path: /etc/dconf/profile/user
+    regexp: ^system-db:local
+    line: system-db:local
+    insertafter: user-db:user
+    toggles:
+      - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
+      - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
+      - cis_configure_gdm_screen_lock
+      - cis_lock_gdm_screen_lock
+      - cis_disable_gdm_automount
+      - cis_lock_gdm_automount
+      - cis_enable_gdm_autorun_never
+      - cis_lock_gdm_autorun_never
+
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^banner-message-enable
+    line: banner-message-enable=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^banner-message-text
+    line: banner-message-text={{ cis_gdm_banner_text | to_json }}
+    insertafter: banner-message-enable=true
+    toggles: [cis_configure_gdm_banner]
+
+  - path: /etc/dconf/db/local.d/locks/60-banner-message
+    regexp: ^/org/gnome/login-screen/banner-message-enable
+    line: /org/gnome/login-screen/banner-message-enable
+    insertafter: EOF
+    toggles: [cis_lock_gdm_banner]
+  - path: /etc/dconf/db/local.d/locks/60-banner-message
+    regexp: ^/org/gnome/login-screen/banner-message-text
+    line: /org/gnome/login-screen/banner-message-text
+    insertafter: /org/gnome/login-screen/banner-message-enable
+    toggles: [cis_lock_gdm_banner]
+
+  - path: /etc/dconf/db/local.d/60-login-screen
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_disable_gdm_user_list]
+  - path: /etc/dconf/db/local.d/60-login-screen
+    regexp: ^disable-user-list=
+    line: disable-user-list=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_disable_gdm_user_list]
+
+  - path: /etc/dconf/db/local.d/locks/60-login-screen
+    regexp: ^/org/gnome/login-screen/disable-user-list
+    line: /org/gnome/login-screen/disable-user-list
+    insertafter: EOF
+    toggles: [cis_lock_gdm_user_list]
+
   - path: /etc/dconf/profile/gdm
     regexp: ^user-db:user
     line: user-db:user
@@ -2239,17 +2329,6 @@ __cis_ubuntu_2404_gdm_lines:
     line: disable-user-list=true
     insertafter: '\[org\/gnome\/login-screen\]'
     toggles: [cis_disable_gdm_user_list]
-
-  - path: /etc/dconf/profile/local
-    regexp: ^user-db:user
-    line: user-db:user
-    insertafter: EOF
-    toggles: [cis_configure_gdm_screen_lock, cis_disable_gdm_automount, cis_enable_gdm_autorun_never]
-  - path: /etc/dconf/profile/local
-    regexp: ^system-db:local
-    line: system-db:local
-    insertafter: user-db:user
-    toggles: [cis_configure_gdm_screen_lock, cis_disable_gdm_automount, cis_enable_gdm_autorun_never]
 
   - path: /etc/dconf/db/local.d/00-screensaver
     regexp: ^\[org\/gnome\/desktop\/session\]

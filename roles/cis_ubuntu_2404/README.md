@@ -524,7 +524,9 @@ Sections: [1.1](#11-filesystem-kernel-modules-and-partitions), [1.2](#12-package
 | Toggle | CIS ID (v2.0.0) | Title | Server | Workstation |
 |---|---|---|---|---|
 | `cis_configure_gdm_banner` | 1.7.1 | Ensure GDM login banner is configured | 1 | 1 |
+| `cis_lock_gdm_banner` | 1.7.1 | Ensure GDM login banner is configured | 1 | 1 |
 | `cis_disable_gdm_user_list` | 1.7.2 | Ensure GDM disable-user-list is configured | 1 | 1 |
+| `cis_lock_gdm_user_list` | 1.7.2 | Ensure GDM disable-user-list is configured | 1 | 1 |
 | `cis_configure_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
 | `cis_lock_gdm_screen_lock` | 1.7.3 | Ensure GDM screen lock is configured | 1 | 1 |
 | `cis_disable_gdm_automount` | 1.7.4 | Ensure GDM automount is configured | 1 | 2 |
@@ -885,6 +887,8 @@ The safety points are in "Before you run it". This section lists what the other 
 - `cis_check_apt_signed_by` (1.2.1.1) checks every package source in `/etc/apt/sources.list` and in the `.list` and `.sources` files in `/etc/apt/sources.list.d`. Sources without the `Signed-By` option are listed with their file (the first 20, then a count) and the rule shows as manual. When every source has `Signed-By`, the detail gives the number of sources and files checked.
 - `cis_check_pam_motd` (1.6.4) writes `cis_pam_motd_text` to `cis_pam_motd_file` and points the `motd=` setting of the PAM `pam_motd` module at that file. pam_motd is the part of PAM that shows a message at login. The default text is the same warning as `cis_banner_text` and has no operating system or version details.
 - `cis_configure_sshd_banner` (1.6.5) sets the SSH login banner in the role's SSH drop-in file (see "SSH (rules 5.1)").
+- `cis_configure_gdm_banner` (1.7.1) and `cis_disable_gdm_user_list` (1.7.2) write their settings to `/etc/dconf/db/local.d/`, as the benchmark says, and to `/etc/dconf/db/gdm.d/`, which the GDM login screen reads. `cis_lock_gdm_banner` and `cis_lock_gdm_user_list` lock the same keys in `/etc/dconf/db/local.d/locks/`, so users cannot change them.
+- The GDM rules 1.7.1 to 1.7.5 add `system-db:local` to `/etc/dconf/profile/user`, as the benchmark says, so user sessions read `/etc/dconf/db/local.d/`. Earlier versions wrote `/etc/dconf/profile/local` for 1.7.3 to 1.7.5, which nothing reads. The role leaves that old file in place. You can delete it.
 - `cis_disable_xwayland` (1.7.7, Level 2) turns off Wayland in GDM with `WaylandEnable=false` in `/etc/gdm3/custom.conf`, which is the Ubuntu path. The benchmark text gives `/etc/gdm/custom.conf`. Desktops then use Xorg.
 
 ### Services and job schedulers (sections 2.1 to 2.4)

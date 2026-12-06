@@ -891,7 +891,15 @@ argument_specs:
         type: bool
         description:
           - "1.7.1 Ensure GDM login banner is configured."
+      cis_lock_gdm_banner:
+        type: bool
+        description:
+          - "1.7.1 Ensure GDM login banner is configured."
       cis_disable_gdm_user_list:
+        type: bool
+        description:
+          - "1.7.2 Ensure GDM disable-user-list is configured."
+      cis_lock_gdm_user_list:
         type: bool
         description:
           - "1.7.2 Ensure GDM disable-user-list is configured."

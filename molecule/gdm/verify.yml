@@ -11,7 +11,9 @@
     report_name: "cis_report_{{ inventory_hostname }}.json"
     gdm_toggles:
       - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
       - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
       - cis_configure_gdm_screen_lock
       - cis_lock_gdm_screen_lock
       - cis_disable_gdm_automount
@@ -24,12 +26,20 @@
     dconf_files:
       - path: /etc/dconf/profile/gdm
         lines: ['user-db:user', 'system-db:gdm', 'file-db:/usr/share/gdm/greeter-dconf-defaults']
+      - path: /etc/dconf/profile/user
+        lines: ['user-db:user', 'system-db:local']
+      - path: /etc/dconf/db/local.d/60-banner-message
+        lines: ['[org/gnome/login-screen]', 'banner-message-enable=true']
+      - path: /etc/dconf/db/local.d/locks/60-banner-message
+        lines: ['/org/gnome/login-screen/banner-message-enable', '/org/gnome/login-screen/banner-message-text']
+      - path: /etc/dconf/db/local.d/60-login-screen
+        lines: ['[org/gnome/login-screen]', 'disable-user-list=true']
+      - path: /etc/dconf/db/local.d/locks/60-login-screen
+        lines: ['/org/gnome/login-screen/disable-user-list']
       - path: /etc/dconf/db/gdm.d/01-banner-message
         lines: ['[org/gnome/login-screen]', 'banner-message-enable=true']
       - path: /etc/dconf/db/gdm.d/00-login-screen
         lines: ['[org/gnome/login-screen]', 'disable-user-list=true']
-      - path: /etc/dconf/profile/local
-        lines: ['user-db:user', 'system-db:local']
       - path: /etc/dconf/db/local.d/00-screensaver
         lines: ['[org/gnome/desktop/session]', 'idle-delay=uint32 180', '[org/gnome/desktop/screensaver]', 'lock-delay=uint32 0']
       - path: /etc/dconf/db/local.d/locks/00-screensaver
@@ -61,7 +71,7 @@
           - converge_report.mode == 'enforce'
           - converge_report.summary.changed == 0
           - converge_report.summary.failed == 0
-          - gdm_rows | length == 10
+          - gdm_rows | length == 12
           - ids == ['1.7.1', '1.7.2', '1.7.3', '1.7.4', '1.7.5', '1.7.6', '1.7.7']
           - not_passed | length == 0
           - not_installed | length == 0
@@ -101,15 +111,29 @@
         label: "{{ item.item.path }}"
         extended: true
 
+    - name: Check user-db:user is the first line of /etc/dconf/profile/user
+      vars:
+        profile_user: "{{ dconf_read.results | selectattr('item.path', 'equalto', '/etc/dconf/profile/user') | first }}"
+      ansible.builtin.assert:
+        that:
+          - (profile_user.content | b64decode).splitlines() | first == 'user-db:user'
+        fail_msg: "/etc/dconf/profile/user starts with: {{ (profile_user.content | b64decode).splitlines() | first }}"
+
     - name: Read the GDM login banner file
       ansible.builtin.slurp:
         src: /etc/dconf/db/gdm.d/01-banner-message
       register: banner_file
 
-    - name: Check the banner text is set
+    - name: Read the local banner file
+      ansible.builtin.slurp:
+        src: /etc/dconf/db/local.d/60-banner-message
+      register: local_banner_file
+
+    - name: Check the banner text is set in the gdm and local databases
       ansible.builtin.assert:
         that:
           - (banner_file.content | b64decode) is search('(?m)^banner-message-text="WARNING - AUTHORIZED ACCESS ONLY')
+          - (local_banner_file.content | b64decode) is search('(?m)^banner-message-text="WARNING - AUTHORIZED ACCESS ONLY')
 
     - name: Read /etc/gdm3/custom.conf
       ansible.builtin.slurp:
@@ -135,11 +159,30 @@
           read_key() { DCONF_PROFILE=$1 dconf read "$2"; }
           echo "banner_enable=$(read_key gdm /org/gnome/login-screen/banner-message-enable)"
           echo "user_list=$(read_key gdm /org/gnome/login-screen/disable-user-list)"
-          echo "idle_delay=$(read_key local /org/gnome/desktop/session/idle-delay)"
-          echo "lock_delay=$(read_key local /org/gnome/desktop/screensaver/lock-delay)"
-          echo "automount=$(read_key local /org/gnome/desktop/media-handling/automount)"
-          echo "automount_open=$(read_key local /org/gnome/desktop/media-handling/automount-open)"
-          echo "autorun_never=$(read_key local /org/gnome/desktop/media-handling/autorun-never)"
+          echo "idle_delay=$(read_key user /org/gnome/desktop/session/idle-delay)"
+          echo "lock_delay=$(read_key user /org/gnome/desktop/screensaver/lock-delay)"
+          echo "automount=$(read_key user /org/gnome/desktop/media-handling/automount)"
+          echo "automount_open=$(read_key user /org/gnome/desktop/media-handling/automount-open)"
+          echo "autorun_never=$(read_key user /org/gnome/desktop/media-handling/autorun-never)"
+          # The benchmark's audit for 1.7.1 and 1.7.2, run as root with the default profile.
+          echo "banner_enable_writable=$(gsettings writable org.gnome.login-screen banner-message-enable)"
+          echo "banner_text_writable=$(gsettings writable org.gnome.login-screen banner-message-text)"
+          echo "user_list_writable=$(gsettings writable org.gnome.login-screen disable-user-list)"
+          echo "banner_enable_set=$(gsettings get org.gnome.login-screen banner-message-enable)"
+          echo "banner_text_set=$(gsettings get org.gnome.login-screen banner-message-text)"
+          echo "user_list_set=$(gsettings get org.gnome.login-screen disable-user-list)"
+          # The same checks for 1.7.3 to 1.7.5.
+          echo "idle_delay_writable=$(gsettings writable org.gnome.desktop.session idle-delay)"
+          echo "lock_delay_writable=$(gsettings writable org.gnome.desktop.screensaver lock-delay)"
+          echo "automount_writable=$(gsettings writable org.gnome.desktop.media-handling automount)"
+          echo "automount_open_writable=$(gsettings writable org.gnome.desktop.media-handling automount-open)"
+          echo "autorun_never_writable=$(gsettings writable org.gnome.desktop.media-handling autorun-never)"
+          echo "idle_delay_set=$(gsettings get org.gnome.desktop.session idle-delay)"
+          echo "lock_delay_set=$(gsettings get org.gnome.desktop.screensaver lock-delay)"
+          echo "automount_set=$(gsettings get org.gnome.desktop.media-handling automount)"
+          echo "automount_open_set=$(gsettings get org.gnome.desktop.media-handling automount-open)"
+          echo "autorun_never_set=$(gsettings get org.gnome.desktop.media-handling autorun-never)"
+          test ! -e /etc/dconf/profile/local
         executable: /bin/bash
       register: dconf_values
       changed_when: false
@@ -156,6 +199,22 @@
           - values.automount == 'false'
           - values.automount_open == 'false'
           - values.autorun_never == 'true'
+          - values.banner_enable_writable == 'false'
+          - values.banner_text_writable == 'false'
+          - values.user_list_writable == 'false'
+          - values.banner_enable_set == 'true'
+          - values.banner_text_set is search("^'WARNING - AUTHORIZED ACCESS ONLY")
+          - values.user_list_set == 'true'
+          - values.idle_delay_writable == 'false'
+          - values.lock_delay_writable == 'false'
+          - values.automount_writable == 'false'
+          - values.automount_open_writable == 'false'
+          - values.autorun_never_writable == 'false'
+          - values.idle_delay_set == 'uint32 180'
+          - values.lock_delay_set == 'uint32 0'
+          - values.automount_set == 'false'
+          - values.automount_open_set == 'false'
+          - values.autorun_never_set == 'true'
         fail_msg: "dconf values: {{ values | to_json }}"
         success_msg: "dconf values: {{ values }}"
 
