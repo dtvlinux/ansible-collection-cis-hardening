@@ -1,6 +1,6 @@
 ---
 # Molecule scenario for cis_ubuntu_2404 on Ubuntu 24.04 (BIOS).
-# Platform name is ubuntu-2404. BIOS boot. UEFI is not a separate scenario.
+# Platform name is ubuntu-2404. BIOS boot. The uefi scenario covers UEFI.
 role_name_check: 0
 dependency:
   name: galaxy
