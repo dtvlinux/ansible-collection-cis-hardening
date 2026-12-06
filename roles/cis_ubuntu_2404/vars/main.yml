@@ -2747,7 +2747,8 @@ __cis_ubuntu_2404_audit_access: >-
   {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
-  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'mode': 'g-w,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] }}
+  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'group': ['adm', 'root'],
+        'mode': 'g-w,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] }}
 
 # AIDE (6.3).
 __cis_ubuntu_2404_aide_conf: /etc/aide/aide.conf
