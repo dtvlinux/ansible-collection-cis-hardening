@@ -22,7 +22,8 @@
     path: "{{ item.path }}"
     regexp: "{{ item.regexp }}"
     line: "{{ item.line }}"
-    insertafter: "{{ item.insertafter }}"
+    insertafter: "{{ item.insertafter | default(omit) }}"
+    insertbefore: "{{ item.insertbefore | default(omit) }}"
     create: true
     owner: root
     group: root

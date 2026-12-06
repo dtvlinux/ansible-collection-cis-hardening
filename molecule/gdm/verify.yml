@@ -111,6 +111,14 @@
         label: "{{ item.item.path }}"
         extended: true
 
+    - name: Check user-db:user is the first line of /etc/dconf/profile/user
+      vars:
+        profile_user: "{{ dconf_read.results | selectattr('item.path', 'equalto', '/etc/dconf/profile/user') | first }}"
+      ansible.builtin.assert:
+        that:
+          - (profile_user.content | b64decode).splitlines() | first == 'user-db:user'
+        fail_msg: "/etc/dconf/profile/user starts with: {{ (profile_user.content | b64decode).splitlines() | first }}"
+
     - name: Read the GDM login banner file
       ansible.builtin.slurp:
         src: /etc/dconf/db/gdm.d/01-banner-message

@@ -2207,14 +2207,15 @@ __cis_ubuntu_2404_gdm_toggles:
   - cis_disable_xwayland
 
 # dconf lines for the GDM rules. A line is written when any of its toggles
-# is on. The benchmark puts 1.7.1 to 1.7.5 in the local database and its locks
-# (profile "user", /etc/dconf/db/local.d). The gdm database is kept for the GDM
-# login screen, whose profile does not read the local database.
+# is on. An item has insertafter or insertbefore. The benchmark puts 1.7.1 to
+# 1.7.5 in the local database and its locks (profile "user",
+# /etc/dconf/db/local.d). The gdm database is kept for the GDM login screen,
+# whose profile does not read the local database.
 __cis_ubuntu_2404_gdm_lines:
   - path: /etc/dconf/profile/user
     regexp: ^user-db:user
     line: user-db:user
-    insertafter: EOF
+    insertbefore: BOF
     toggles:
       - cis_configure_gdm_banner
       - cis_lock_gdm_banner
