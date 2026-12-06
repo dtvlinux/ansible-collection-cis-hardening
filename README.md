@@ -153,10 +153,10 @@ A collection installed from Galaxy is not upgraded when you upgrade Ansible. To 
 ansible-galaxy collection install dtvlinux.cis_hardening --upgrade
 ```
 
-To install a specific version, for example 0.17.2:
+To install a specific version, for example 1.0.0:
 
 ```shell
-ansible-galaxy collection install dtvlinux.cis_hardening:==0.17.2
+ansible-galaxy collection install dtvlinux.cis_hardening:==1.0.0
 ```
 
 See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_guide/collections_using.html) for more details.
@@ -179,10 +179,6 @@ The role documentation has the full list. These five are the ones most people se
 - `cis_skip_rules_in_use` (default `false`): some rules block a kernel module (a driver or filesystem type). Blocking a module that the host still uses can break software or stop the host booting. For example, snapd uses squashfs. When `true`, the role skips those rules. When `false`, the role applies them and the report shows a warning. The role always skips the `fat` module when the host uses it for its boot partition, because blocking it can stop the host booting.
 
 Every rule has a toggle: a variable that turns that rule on or off. The name says what the rule does, for example `cis_disable_cramfs` or `cis_remove_telnet_client`. If you do not set a toggle, `cis_level` and `cis_profile` decide whether the rule runs. Set it to `true` to always run the rule, or to `false` to never run it. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) lists every toggle with its CIS ID and level.
-
-## Upgrading from 0.12.x or earlier
-
-Version 0.13.0 renamed every variable. For example `cis_ubuntu_2404_level` became `cis_level`. The role ignores the old names and shows a warning that lists them. A playbook that still sets an old name runs with the default value for that setting. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) has a table of old and new names.
 
 ## Glossary
 

@@ -59,7 +59,6 @@
          else 'server') }}
     __cis_rows: []
     __cis_warnings: {}
-    __cis_legacy_vars: "{{ query('ansible.builtin.varnames', '^' ~ __cis_os.legacy_prefix) }}"
 
 # A toggle set to true or false wins. Unset (null) follows cis_level and the
 # profile. A rule can also say it does not apply, for example the chrony rules
@@ -91,11 +90,3 @@
       {%- set ns.out = ns.out | combine({rule.toggle: {'enabled': on, 'reason': why}}) -%}
       {%- endfor -%}
       {{ ns.out }}
-
-- name: Warn about old variable names
-  ansible.builtin.debug:
-    msg: >-
-      These variables are from an older release and are ignored:
-      {{ __cis_legacy_vars | join(', ') }}.
-      See the variable migration table in the role README.
-  when: __cis_legacy_vars | length > 0
