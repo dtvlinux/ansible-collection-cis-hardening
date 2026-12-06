@@ -1,3 +1,0 @@
----
-bugfixes:
-  - cis_common - package report details now say "install" for state present, "install latest" for state latest, and "remove" for state absent. Before, any state other than present was reported as "remove", so rules such as 5.3.1.3 (libpam-pwquality) said they would remove the package when they upgraded it.

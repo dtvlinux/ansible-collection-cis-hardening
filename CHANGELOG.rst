@@ -12,10 +12,17 @@ Release Summary
 
 The collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text.
 
+Minor Changes
+-------------
+
+- cis_ubuntu_2404 - a file owner, group or mode rule that is not compliant now names the fields that are wrong, for example "would set group", instead of "would set owner, group and mode".
+
 Bugfixes
 --------
 
 - Documentation - the collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text.
+- cis_common - package report details now say "install" for state present, "install latest" for state latest, and "remove" for state absent. Before, any state other than present was reported as "remove", so rules such as 5.3.1.3 (libpam-pwquality) said they would remove the package when they upgraded it.
+- cis_ubuntu_2404 - the audit log folder /var/log/audit now gets the adm group, which auditd applies at start, so 6.2.4.1 stays compliant after a reboot. Before, the role set the group to root and the audit failed after the next boot.
 
 v0.17.1
 =======
