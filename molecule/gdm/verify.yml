@@ -156,7 +156,7 @@
           - values.automount == 'false'
           - values.automount_open == 'false'
           - values.autorun_never == 'true'
-        fail_msg: "{{ values }}"
+        fail_msg: "dconf values: {{ values | to_json }}"
         success_msg: "dconf values: {{ values }}"
 
     - name: Audit the converged host
