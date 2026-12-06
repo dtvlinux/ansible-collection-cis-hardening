@@ -1,3 +1,0 @@
----
-bugfixes:
-  - Documentation - the collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text.

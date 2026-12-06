@@ -379,6 +379,21 @@ releases:
     - 0.17.1-summary.yml
     - 0.17.1-ufw-enable-order.yml
     release_date: '2026-12-05'
+  0.17.2:
+    changes:
+      bugfixes:
+      - Documentation - the collection and role README Quick start examples now start
+        their fenced code blocks at column 0, so Ansible Galaxy renders them as code
+        blocks instead of inline text.
+      release_summary: 'The collection and role README Quick start examples now start
+        their fenced code blocks at column 0, so Ansible Galaxy renders them as code
+        blocks instead of inline text.
+
+        '
+    fragments:
+    - 0.17.2-galaxy-readme-code-blocks.yml
+    - 0.17.2-summary.yml
+    release_date: '2026-12-06'
   0.2.0:
     changes:
       major_changes:

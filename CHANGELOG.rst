@@ -4,6 +4,19 @@ dtvlinux.cis\_hardening Release Notes
 
 .. contents:: Topics
 
+v0.17.2
+=======
+
+Release Summary
+---------------
+
+The collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text.
+
+Bugfixes
+--------
+
+- Documentation - the collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text.
+
 v0.17.1
 =======
 
