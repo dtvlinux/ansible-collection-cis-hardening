@@ -2329,15 +2329,15 @@ __cis_ubuntu_2404_gdm_lines:
 
 # Owner, group and mode rules. See cis_common file_access.yml.
 __cis_ubuntu_2404_apt_access:
-  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/trusted.gpg.d, contents: true, mode: "u-x,go-wx"}
-  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/keyrings, contents: true, mode: "u-x,go-wx"}
-  - {toggle: cis_set_apt_key_permissions, path: /usr/share/keyrings, contents: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/trusted.gpg.d, files_inside: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/keyrings, files_inside: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_key_permissions, path: /usr/share/keyrings, files_inside: true, mode: "u-x,go-wx"}
   - {toggle: cis_set_apt_trusted_gpg_dir_permissions, path: /etc/apt/trusted.gpg.d, mode: "go-w"}
   - {toggle: cis_set_apt_auth_conf_dir_permissions, path: /etc/apt/auth.conf.d, mode: "go-w"}
-  - {toggle: cis_set_apt_auth_conf_permissions, path: /etc/apt/auth.conf.d, contents: true, mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_apt_auth_conf_permissions, path: /etc/apt/auth.conf.d, files_inside: true, mode: "u-x,g-wx,o-rwx"}
   - {toggle: cis_set_keyrings_dir_permissions, path: /usr/share/keyrings, mode: "go-w"}
   - {toggle: cis_set_apt_sources_dir_permissions, path: /etc/apt/sources.list.d, mode: "go-w"}
-  - {toggle: cis_set_apt_sources_permissions, path: /etc/apt/sources.list.d, contents: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_sources_permissions, path: /etc/apt/sources.list.d, files_inside: true, mode: "u-x,go-wx"}
 
 __cis_ubuntu_2404_cron_access:
   - {toggle: cis_set_crontab_permissions, path: /etc/crontab, mode: "og-rwx", package: cron}
@@ -2422,10 +2422,10 @@ __cis_ubuntu_2404_sshd_options:
 
 __cis_ubuntu_2404_ssh_access:
   - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config, mode: "u-x,og-rwx", package: openssh-server}
-  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config.d, contents: true, mode: "u-x,og-rwx", package: openssh-server}
-  - {toggle: cis_set_ssh_private_key_permissions, path: /etc/ssh, contents: true, patterns: ["ssh_host_*_key"],
+  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config.d, files_inside: true, mode: "u-x,og-rwx", package: openssh-server}
+  - {toggle: cis_set_ssh_private_key_permissions, path: /etc/ssh, files_inside: true, patterns: ["ssh_host_*_key"],
      mode: "u-x,go-rwx", package: openssh-server}
-  - {toggle: cis_set_ssh_public_key_permissions, path: /etc/ssh, contents: true, patterns: ["ssh_host_*_key.pub"],
+  - {toggle: cis_set_ssh_public_key_permissions, path: /etc/ssh, files_inside: true, patterns: ["ssh_host_*_key.pub"],
      mode: "u-x,go-wx", package: openssh-server}
 
 # sudo defaults (5.2) in /etc/sudoers.d/cis_hardening. No dot in the name, or
@@ -2732,13 +2732,13 @@ __cis_ubuntu_2404_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, a
 __cis_ubuntu_2404_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'contents': true, 'group': ['adm', 'root'],
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'files_inside': true, 'group': ['adm', 'root'],
         'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd',
         'package_missing': 'skipped' if t == 'cis_set_audit_log_group' else 'failed'}] -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
   {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'contents': true, 'patterns': ['*.conf', '*.rules'],
+  {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'files_inside': true, 'patterns': ['*.conf', '*.rules'],
         'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}

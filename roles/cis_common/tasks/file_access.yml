@@ -6,8 +6,8 @@
 #   owner:    owner, default root
 #   group:    group, or a list of groups where the first that exists is used
 #   mode:     mode, symbolic is fine, for example "u-x,go-wx"
-#   contents: true to set the files in the directory instead of the directory
-#   patterns: with contents, only files matching these names, for example ssh_host_*_key
+#   files_inside: true to set the files in the directory instead of the directory
+#   patterns: with files_inside, only files matching these names, for example ssh_host_*_key
 #   create:   true to create an empty file when it does not exist
 #   package:  only check when this package is installed
 #   package_missing: status when the package is not installed, default passed
@@ -35,13 +35,19 @@
     file_type: file
     hidden: true
     patterns: "{{ item.item.patterns | default(omit) }}"
-  loop: "{{ __cis_fa_stat.results }}"
+  vars:
+    __cis_fa_dirs: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for res in __cis_fa_stat.results if res.item.files_inside | default(false) -%}
+      {%- set ns.out = ns.out + [res] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  loop: "{{ __cis_fa_dirs }}"
   loop_control:
     label: "{{ item.item.path }}"
   register: __cis_fa_find
   when:
     - not item.skipped | default(false)
-    - item.item.contents | default(false)
     - item.stat.isdir | default(false)
   check_mode: false
 
@@ -55,7 +61,7 @@
       {%- set groups = [it.group | default('root')] | flatten -%}
       {%- set grp = (groups | select('in', ansible_facts.getent_group) | first) | default('root', true) -%}
       {%- set base = {'toggle': it.toggle, 'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode} -%}
-      {%- if it.contents | default(false) -%}
+      {%- if it.files_inside | default(false) -%}
       {%- for f in (__cis_fa_find.results | selectattr('files', 'defined') | selectattr('item.item.path', 'equalto', it.path)
             | map(attribute='files') | first | default([], true)) -%}
       {%- set ns.out = ns.out + [base | combine({'path': f.path, 'state': 'file'})] -%}
