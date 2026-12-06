@@ -10,7 +10,7 @@ v0.17.2
 Release Summary
 ---------------
 
-The collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text. For 6.2.4.1 Ensure the audit log file directory mode is configured, Ubuntu 24.04 now accepts the adm group on /var/log/audit. Package report details for state latest now say "install latest" instead of "remove". File access reports now name the fields that would change.
+The collection and role README Quick start examples now start their fenced code blocks at column 0, so Ansible Galaxy renders them as code blocks instead of inline text. For 6.2.4.1 Ensure the audit log file directory mode is configured, the role now sets the adm group on /var/log/audit when that group exists. Package report details for state latest now say "install latest" instead of "remove". File access reports now name the fields that would change.
 
 Minor Changes
 -------------
