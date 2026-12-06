@@ -8,6 +8,9 @@
 #            toggle comes from the loop item (item.toggle or item.toggles).
 #            When the item is a list, as from product, the first dict in it
 #            is used.
+#   diff_fields: optional. When true and the task ran with diff on, the
+#            text names the owner, group and mode fields that differ, for
+#            example "set group", and falls back to what otherwise.
 #
 # Status per row: skipped task = skipped, failed task = failed, changed task =
 # changed (failed in audit mode, as the host is not compliant), else passed.
@@ -33,7 +36,10 @@
       {%- set toggles = [] -%}
       {%- endif -%}
       {%- set label = r._ansible_item_label | default('') | string -%}
-      {%- set what = entry.what ~ ((' (' ~ label ~ ')') if label | length > 0 else '') -%}
+      {%- set fields = (['owner', 'group', 'mode'] | select('in', r.diff.before) | list)
+            if entry.diff_fields | default(false) and r.diff.before is defined and r.diff.before is mapping else [] -%}
+      {%- set base = ('set ' ~ (fields[:-1] | join(', ') ~ (' and ' if fields | length > 1 else '') ~ fields[-1])) if fields | length > 0 else entry.what -%}
+      {%- set what = base ~ ((' (' ~ label ~ ')') if label | length > 0 else '') -%}
       {%- if r.skipped | default(false) -%}
       {%- set status = 'skipped' -%}
       {%- set detail = '' -%}

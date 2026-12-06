@@ -98,6 +98,7 @@
     label: "{{ item.path }}"
   register: __cis_fa_results
   check_mode: "{{ __cis_audit }}"
+  diff: true
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 - name: Record file access results
@@ -106,3 +107,4 @@
     __cis_results:
       - result: "{{ __cis_fa_results }}"
         what: set owner, group and mode
+        diff_fields: true
