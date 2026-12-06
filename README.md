@@ -221,6 +221,10 @@ Version 0.13.0 renamed every variable. For example `cis_ubuntu_2404_level` becam
 
 The [changelog](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/CHANGELOG.rst) lists what changed in each release.
 
+## Trademarks
+
+CIS® and CIS Benchmarks™ are registered trademarks of the Center for Internet Security, Inc. This project is an independent, community-maintained implementation and is not affiliated with, endorsed by, or certified by the Center for Internet Security.
+
 ## License
 
 GNU General Public License v3.0 or later. The [full license text](https://www.gnu.org/licenses/gpl-3.0.txt) is on gnu.org.
@@ -228,3 +232,5 @@ GNU General Public License v3.0 or later. The [full license text](https://www.gn
 ## Support the project
 
 If this collection is useful to you, you can [donate](https://donate.dtvlinux.com).
+
+Voluntary donations help cover general hobby maintenance costs and do not constitute commercial licensing, paid features, or commercial support.
