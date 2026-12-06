@@ -9,7 +9,6 @@ __cis_ubuntu_2404_os:
   release: noble
   benchmark: CIS Ubuntu Linux 24.04 LTS Benchmark
   benchmark_version: v2.0.0
-  legacy_prefix: cis_ubuntu_2404_
   desktop_packages:
     - ubuntu-desktop
     - gdm3

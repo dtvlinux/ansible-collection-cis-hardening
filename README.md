@@ -180,10 +180,6 @@ The role documentation has the full list. These five are the ones most people se
 
 Every rule has a toggle: a variable that turns that rule on or off. The name says what the rule does, for example `cis_disable_cramfs` or `cis_remove_telnet_client`. If you do not set a toggle, `cis_level` and `cis_profile` decide whether the rule runs. Set it to `true` to always run the rule, or to `false` to never run it. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) lists every toggle with its CIS ID and level.
 
-## Upgrading from 0.12.x or earlier
-
-Version 0.13.0 renamed every variable. For example `cis_ubuntu_2404_level` became `cis_level`. The role ignores the old names and shows a warning that lists them. A playbook that still sets an old name runs with the default value for that setting. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) has a table of old and new names.
-
 ## Glossary
 
 | Term | Meaning |

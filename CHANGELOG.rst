@@ -12,6 +12,11 @@ Release Summary
 
 1.0.0 is the first stable release of the collection. The cis_ubuntu_2404 role checks and hardens Ubuntu 24.04 LTS hosts against the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. It replaces the earlier 0.x pre-releases, which you should no longer use. There is no migration guide from 0.x.
 
+Removed Features (previously deprecated)
+----------------------------------------
+
+- cis_ubuntu_2404 - removed the warnings for variable names used before 0.13.0. Those old names are ignored, so use the current names, for example cis_level. The report no longer has a legacy_vars field.
+
 Bugfixes
 --------
 

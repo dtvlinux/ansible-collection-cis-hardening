@@ -39,7 +39,6 @@
               'profile': __cis_profile,
               'date': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ'),
               'summary': ns.counts,
-              'legacy_vars': __cis_legacy_vars,
               'rules': ns.rules} }}
 
     - name: Show the CIS report
