@@ -1,0 +1,35 @@
+---
+# Install gdm3 without its recommended packages, as a minimal desktop host
+# would, so the role's GDM path (1.7) runs. Checks the install brought the
+# files and tools the role needs.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Install gdm3
+      ansible.builtin.apt:
+        name: gdm3
+        state: present
+        update_cache: true
+        install_recommends: false
+
+    - name: Read the installed packages
+      ansible.builtin.package_facts:
+
+    - name: Look for the GDM and dconf files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/gdm3/custom.conf
+        - /usr/share/gdm/greeter-dconf-defaults
+        - /usr/bin/dconf
+      register: gdm_files
+
+    - name: Check gdm3 and its files are in place
+      ansible.builtin.assert:
+        that:
+          - "'gdm3' in ansible_facts.packages"
+          - gdm_files.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: "Missing: {{ gdm_files.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+        success_msg: gdm3 {{ ansible_facts.packages['gdm3'][0].version }} installed with /etc/gdm3 and dconf
