@@ -4,6 +4,22 @@ dtvlinux.cis\_hardening Release Notes
 
 .. contents:: Topics
 
+v1.0.0
+======
+
+Release Summary
+---------------
+
+1.0.0 is the first stable release of the collection. The cis_ubuntu_2404 role checks and hardens Ubuntu 24.04 LTS hosts against the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. It replaces the earlier 0.x pre-releases, which you should no longer use. There is no migration guide from 0.x.
+
+Bugfixes
+--------
+
+- cis_common - when checking file permissions, lists of single files such as /etc/passwd and /etc/shadow for 7.1.1 to 7.1.10 no longer print a skipped line for each file.
+- cis_ubuntu_2404 - the 5.2.2, 5.2.3, 5.2.6 and 5.2.7 sudo tasks are no longer printed as skipped near the end of a run, and a host without gdm3 no longer prints the GNOME Display Manager (1.7) apply tasks as skipped. The rules were already applied and reported correctly, only the task output was misleading.
+- cis_ubuntu_2404 - the GDM login banner (1.7.1) and user list (1.7.2) settings are now locked so users cannot override them, as the benchmark requires. The settings are also written to the local dconf database, where the benchmark puts them. The new toggles are cis_lock_gdm_banner and cis_lock_gdm_user_list.
+- cis_ubuntu_2404 - the screen lock and media automount and autorun settings (1.7.3 to 1.7.5) now use the dconf user profile the benchmark specifies, so they take effect for user sessions. Before, they were written to a profile named local that nothing reads. The old /etc/dconf/profile/local file is no longer written and can be deleted.
+
 v0.17.2
 =======
 

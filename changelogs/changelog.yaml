@@ -400,10 +400,10 @@ releases:
       release_summary: 'The collection and role README Quick start examples now start
         their fenced code blocks at column 0, so Ansible Galaxy renders them as code
         blocks instead of inline text. For 6.2.4.1 Ensure the audit log file directory
-        mode is configured, the role now sets the adm group on /var/log/audit
-        when that group exists.
-        Package report details for state latest now say "install latest" instead of
-        "remove". File access reports now name the fields that would change.
+        mode is configured, the role now sets the adm group on /var/log/audit when
+        that group exists. Package report details for state latest now say "install
+        latest" instead of "remove". File access reports now name the fields that
+        would change.
 
         '
     fragments:
@@ -540,3 +540,33 @@ releases:
     fragments:
     - 0.9.0.yml
     release_date: '2026-03-19'
+  1.0.0:
+    changes:
+      bugfixes:
+      - cis_common - when checking file permissions, lists of single files such as
+        /etc/passwd and /etc/shadow for 7.1.1 to 7.1.10 no longer print a skipped
+        line for each file.
+      - cis_ubuntu_2404 - the 5.2.2, 5.2.3, 5.2.6 and 5.2.7 sudo tasks are no longer
+        printed as skipped near the end of a run, and a host without gdm3 no longer
+        prints the GNOME Display Manager (1.7) apply tasks as skipped. The rules were
+        already applied and reported correctly, only the task output was misleading.
+      - cis_ubuntu_2404 - the GDM login banner (1.7.1) and user list (1.7.2) settings
+        are now locked so users cannot override them, as the benchmark requires. The
+        settings are also written to the local dconf database, where the benchmark
+        puts them. The new toggles are cis_lock_gdm_banner and cis_lock_gdm_user_list.
+      - cis_ubuntu_2404 - the screen lock and media automount and autorun settings
+        (1.7.3 to 1.7.5) now use the dconf user profile the benchmark specifies, so
+        they take effect for user sessions. Before, they were written to a profile
+        named local that nothing reads. The old /etc/dconf/profile/local file is no
+        longer written and can be deleted.
+      release_summary: '1.0.0 is the first stable release of the collection. The cis_ubuntu_2404
+        role checks and hardens Ubuntu 24.04 LTS hosts against the CIS Ubuntu Linux
+        24.04 LTS Benchmark v2.0.0. It replaces the earlier 0.x pre-releases, which
+        you should no longer use. There is no migration guide from 0.x.
+
+        '
+    fragments:
+    - gdm-banner-user-list-locks.yml
+    - release-1.0.0.yml
+    - sudo-passwordless-split.yml
+    release_date: '2026-12-06'
