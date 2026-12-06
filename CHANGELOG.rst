@@ -15,7 +15,7 @@ Release Summary
 Removed Features (previously deprecated)
 ----------------------------------------
 
-- cis_ubuntu_2404 - removed the warnings for variable names used before 0.13.0. Those old names are ignored, so use the current names, for example cis_level. The report no longer has a legacy_vars field.
+- cis_ubuntu_2404 - removed the warning for the variable names from 0.12.x and earlier, which were renamed in 0.15.0. The role has ignored those names since then, so a playbook that still sets one now runs with the default for that setting and shows no warning. Use the current names, for example cis_level. The report no longer has a legacy_vars field.
 
 Bugfixes
 --------
