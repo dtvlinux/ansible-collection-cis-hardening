@@ -1,5 +1,0 @@
----
-bugfixes:
-  - cis_ubuntu_2404 - the audit log folder /var/log/audit now gets the adm group, which auditd applies at start, so 6.2.4.1 stays compliant after a reboot. Before, the role set the group to root and the audit failed after the next boot.
-minor_changes:
-  - cis_ubuntu_2404 - a file owner, group or mode rule that is not compliant now names the fields that are wrong, for example "would set group", instead of "would set owner, group and mode".
