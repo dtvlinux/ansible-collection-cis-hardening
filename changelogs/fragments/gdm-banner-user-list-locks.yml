@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - the GDM login banner (1.7.1) and user list (1.7.2) settings are now locked so users cannot override them, as the benchmark requires. The settings are also written to the local dconf database, where the benchmark puts them. The new toggles are cis_lock_gdm_banner and cis_lock_gdm_user_list.
