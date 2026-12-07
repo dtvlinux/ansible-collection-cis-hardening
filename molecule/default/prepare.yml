@@ -8,6 +8,18 @@
   vars:
     report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
   tasks:
+    # 7.1.11 must not add the sticky bit to this home, so 7.2.9 can set 0750.
+    - name: Create an interactive test user with a world writable home
+      ansible.builtin.user:
+        name: cishome
+        shell: /bin/bash
+        create_home: true
+
+    - name: Set the test user's home to 0777
+      ansible.builtin.file:
+        path: /home/cishome
+        mode: "0777"
+
     - name: Record the APT lists before the audit
       ansible.builtin.command:
         cmd: find /var/lib/apt/lists -type f -printf '%p %s %T@\n'

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Home directories and dot files of local users who can log in.
 # Usage: cis_user_homes.sh homes|dotfiles check|fix   (7.2.9, 7.2.10)
+#        cis_user_homes.sh list                        (print the home directories)
 # FIX lines are fixed with fix. REVIEW lines need a person to look.
 set -u
 what="${1:-}" action="${2:-check}"
@@ -32,6 +33,9 @@ getent passwd | while IFS=: read -r user _ _ gid _ home shell; do
       fi
       tighten "$home" 027
       ;;
+    list)
+      echo "$home"
+      ;;
     dotfiles)
       group="$(getent group "$gid" | cut -d: -f1)"
       while IFS= read -r -d '' f; do
@@ -55,7 +59,7 @@ getent passwd | while IFS=: read -r user _ _ gid _ home shell; do
       done < <(find "$home" -xdev -type f -name '.*' -print0 2>/dev/null)
       ;;
     *)
-      echo "usage: $0 homes|dotfiles [check|fix]" >&2
+      echo "usage: $0 homes|dotfiles [check|fix] or $0 list" >&2
       exit 2
       ;;
   esac
