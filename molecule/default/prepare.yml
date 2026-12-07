@@ -6,19 +6,29 @@
   become: true
   gather_facts: true
   vars:
+    home_tests:
+      - {name: cishome, mode: "0777"}
+      - {name: cishome2, mode: "1777"}
     report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
   tasks:
-    # 7.1.11 must not add the sticky bit to this home, so 7.2.9 can set 0750.
-    - name: Create an interactive test user with a world writable home
+    # 7.1.11 must not add the sticky bit to the first home, so 7.2.9 can set
+    # 0750. The second home already has the sticky bit, and 7.2.9 clears it.
+    - name: Create interactive test users with world writable homes
       ansible.builtin.user:
-        name: cishome
+        name: "{{ item.name }}"
         shell: /bin/bash
         create_home: true
+      loop: "{{ home_tests }}"
+      loop_control:
+        label: "{{ item.name }}"
 
-    - name: Set the test user's home to 0777
+    - name: Set the test users' homes to 0777 and 1777
       ansible.builtin.file:
-        path: /home/cishome
-        mode: "0777"
+        path: "/home/{{ item.name }}"
+        mode: "{{ item.mode }}"
+      loop: "{{ home_tests }}"
+      loop_control:
+        label: "{{ item.name }}"
 
     - name: Record the APT lists before the audit
       ansible.builtin.command:

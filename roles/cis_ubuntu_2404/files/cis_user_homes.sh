@@ -31,10 +31,13 @@ getent passwd | while IFS=: read -r user _ _ gid _ home shell; do
         echo "FIX $home: owned by $owner, not $user"
         [ "$action" = fix ] && chown "$user" "$home"
       fi
-      tighten "$home" 027
+      # 1027: group write, all access for others and the sticky bit.
+      tighten "$home" 1027
       ;;
     list)
-      echo "$home"
+      # Without a trailing slash, so the path matches what find prints.
+      home="${home%/}"
+      echo "${home:-/}"
       ;;
     dotfiles)
       group="$(getent group "$gid" | cut -d: -f1)"
