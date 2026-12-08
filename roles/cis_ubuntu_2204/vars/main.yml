@@ -2683,7 +2683,8 @@ __cis_ubuntu_2204_audit_access: >-
   {%- endfor -%}
   {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
   {%- for f in __cis_ubuntu_2204_audit_tools -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/usr/sbin/' ~ f, 'mode': 'go-w',
+        'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'group': ['adm', 'root'],
