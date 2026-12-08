@@ -53,7 +53,7 @@ provisioner:
           -o ServerAliveCountMax=4
         # Level 2 rules turned on for this scenario.
         cis_logging_daemon: journald
-        cis_journal_upload_url: https://journal-upload.test:19532
+        cis_journal_upload_url: https://localhost:19532
         cis_journal_upload_server_key_file: /etc/cis_test_journal/client.key
         cis_journal_upload_server_certificate_file: /etc/cis_test_journal/client.crt
         cis_journal_upload_trusted_certificate_file: /etc/cis_test_journal/ca.crt

@@ -12,7 +12,7 @@
 
     # For the test log: the state of systemd-journal-upload after the role ran.
     - name: Show the systemd-journal-upload state
-      ansible.builtin.shell:
+      ansible.builtin.shell:  # noqa: command-instead-of-module
         cmd: |
           systemctl show systemd-journal-upload.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
           journalctl -u systemd-journal-upload.service -b --no-pager -n 15 -o cat

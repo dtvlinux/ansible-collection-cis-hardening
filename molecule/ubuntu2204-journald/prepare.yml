@@ -119,8 +119,9 @@
         passno: 2
         state: present
 
-    # Dummy journal upload settings (6.1.1.2.2). The test CA signs a client
-    # certificate. No log server listens at the URL.
+    # Journal upload settings (6.1.1.2.2). The test CA signs a client
+    # certificate and the certificate of a small test receiver that listens on
+    # localhost, so systemd-journal-upload has a log server to send to.
     - name: Create the test directory for the journal upload files
       ansible.builtin.file:
         path: /etc/cis_test_journal
@@ -164,3 +165,70 @@
         group: root
         mode: "{{ '0600' if item == 'ca.key' else '0644' }}"
       loop: [ca.key, ca.crt, client.key, client.csr, client.crt]
+
+    - name: Create a test receiver key and signing request
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -newkey rsa:2048 -nodes -subj /CN=localhost
+          -keyout /etc/cis_test_journal/server.key -out /etc/cis_test_journal/server.csr
+      args:
+        creates: /etc/cis_test_journal/server.csr
+
+    - name: Write the extensions file for the test receiver certificate
+      ansible.builtin.copy:
+        dest: /etc/cis_test_journal/server.ext
+        content: "subjectAltName=DNS:localhost\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Sign the test receiver certificate with the test CA
+      ansible.builtin.command:
+        cmd: >-
+          openssl x509 -req -days 2 -in /etc/cis_test_journal/server.csr
+          -CA /etc/cis_test_journal/ca.crt -CAkey /etc/cis_test_journal/ca.key -CAcreateserial
+          -extfile /etc/cis_test_journal/server.ext -out /etc/cis_test_journal/server.crt
+      args:
+        creates: /etc/cis_test_journal/server.crt
+
+    - name: Set access to the test receiver key
+      ansible.builtin.file:
+        path: /etc/cis_test_journal/server.key
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Install the test receiver
+      ansible.builtin.copy:
+        src: cis_test_journal_receiver.py
+        dest: /usr/local/sbin/cis_test_journal_receiver.py
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create the test receiver service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cis-test-journal-receiver.service
+        content: |
+          [Unit]
+          Description=Test receiver for systemd-journal-upload (Molecule)
+          After=network.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 /usr/local/sbin/cis_test_journal_receiver.py \
+            /etc/cis_test_journal/server.key /etc/cis_test_journal/server.crt \
+            /var/tmp/cis_test_journal_received
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Start the test receiver and start it at boot
+      ansible.builtin.systemd_service:
+        name: cis-test-journal-receiver.service
+        state: started
+        enabled: true
+        daemon_reload: true

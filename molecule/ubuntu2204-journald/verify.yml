@@ -1170,9 +1170,8 @@
             executable: /bin/bash
           changed_when: true
 
-    # Journald mode (6.1.1.1.4, 6.1.1.2.1 - 6.1.1.2.4). No log server listens
-    # at the dummy URL, so systemd-journal-upload may run without being able to
-    # send. The rule checks that the service is started and enabled.
+    # Journald mode (6.1.1.1.4, 6.1.1.2.1 - 6.1.1.2.4). A test receiver listens
+    # at the URL (see prepare.yml), so systemd-journal-upload can send.
     - name: Read the journal upload settings and units
       ansible.builtin.shell:
         cmd: |
@@ -1199,7 +1198,7 @@
       ansible.builtin.assert:
         that:
           - juv.pkg == '1'
-          - juv.conf is search('URL=https://journal-upload.test:19532')
+          - juv.conf is search('URL=https://localhost:19532')
           - juv.conf is search('ServerKeyFile=/etc/cis_test_journal/client.key')
           - juv.conf is search('ServerCertificateFile=/etc/cis_test_journal/client.crt')
           - juv.conf is search('TrustedCertificateFile=/etc/cis_test_journal/ca.crt')
@@ -1218,6 +1217,19 @@
           - row.cis_enable_rsyslog.status == 'skipped'
           - row.cis_set_journald_forward_to_syslog.status == 'skipped'
         fail_msg: "journal upload state: {{ ju.stdout_lines }}"
+
+    - name: Wait until the test receiver has received journal data
+      ansible.builtin.command:
+        cmd: cat /var/tmp/cis_test_journal_received
+      register: ju_received
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: ju_received.rc == 0 and ju_received.stdout_lines | length > 0
+
+    - name: Show how much journal data the test receiver got
+      ansible.builtin.debug:
+        msg: "{{ ju_received.stdout_lines | length }} chunk(s), {{ ju_received.stdout_lines | map('int') | sum }} bytes"
 
     - name: Show the systemd-journal-upload log
       ansible.builtin.debug:
