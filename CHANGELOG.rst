@@ -4,6 +4,20 @@ dtvlinux.cis\_hardening Release Notes
 
 .. contents:: Topics
 
+v1.0.1
+======
+
+Release Summary
+---------------
+
+1.0.1 fixes the home directory rules 7.1.11 and 7.2.9, which could leave a home directory with the sticky bit set (drwxr-x--T). It also points the collection homepage and documentation links to dtvlinux.com.
+
+Bugfixes
+--------
+
+- cis_ubuntu_2404 - 7.1.11 (cis_secure_world_writable) no longer adds the sticky bit to the home directory of a user who can log in while 7.2.9 (cis_set_home_directories) is on. Before, a home at 0777 ended at 0750 with the sticky bit set (drwxr-x--T). Files and directories inside a home are still checked, and nothing changes when cis_set_home_directories is off.
+- cis_ubuntu_2404 - 7.2.9 (cis_set_home_directories) now also clears the sticky bit on a home directory, so a home at 1777 or 1750 ends at 0750. An audit run reports a home with the sticky bit as not compliant.
+
 v1.0.0
 ======
 
