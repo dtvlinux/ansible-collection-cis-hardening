@@ -11,68 +11,107 @@
 #   create:   true to create an empty file when it does not exist
 #   package:  only check when this package is installed
 #   package_missing: status when the package is not installed, default passed
+#   attribute: owner, group or mode, for a rule that is about one of them. The
+#             rule then reports a change only to that one. Default: all three.
+#             Rules that list the same path the same way share one file call.
 # A path that does not exist is compliant, unless create is set.
+
+# The groups are read once and reused by later includes. They are read again
+# when a group named here is not known yet, as a package may have added it.
 - name: Read the groups
   ansible.builtin.getent:
     database: group
   check_mode: false
+  when: >-
+    ansible_facts.getent_group is not defined
+    or __cis_file_access | map(attribute='group', default='root') | flatten
+    | reject('in', ansible_facts.getent_group) | list | length > 0
 
+# The entries to check: rule on, and its package (if any) installed.
+- name: Work out the access entries to check
+  ansible.builtin.set_fact:
+    __cis_fa_entries: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for it in __cis_file_access if __cis_rule_state[it.toggle].enabled -%}
+      {%- if it.package is not defined or it.package in ansible_facts.packages -%}
+      {%- set ns.out = ns.out + [it] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+# A path listed by several rules (for example the audit log mode, owner and
+# group rules) is checked once.
 - name: Check the access paths
   ansible.builtin.stat:
-    path: "{{ item.path }}"
-  loop: "{{ __cis_file_access }}"
-  loop_control:
-    label: "{{ item.path }}"
+    path: "{{ item }}"
+  loop: "{{ __cis_fa_entries | map(attribute='path') | unique | list }}"
   register: __cis_fa_stat
-  when:
-    - __cis_rule_state[item.toggle].enabled
-    - item.package is not defined or item.package in ansible_facts.packages
   check_mode: false
+
+# The stat result of each path, by path.
+- name: Keep the stat result of each path
+  ansible.builtin.set_fact:
+    __cis_fa_stats: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for res in __cis_fa_stat.results -%}
+      {%- set ns.out = ns.out | combine({res.item: res.stat}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+# One entry per directory and file name patterns, for files_inside.
+- name: Work out the directories to look in
+  ansible.builtin.set_fact:
+    __cis_fa_dirs: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for it in __cis_fa_entries if it.files_inside | default(false) -%}
+      {%- set dir = {'path': it.path, 'patterns': it.patterns | default([])} -%}
+      {%- if __cis_fa_stats[it.path].isdir | default(false) and dir not in ns.out -%}
+      {%- set ns.out = ns.out + [dir] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
 
 - name: Find the files in the access directories
   ansible.builtin.find:
-    paths: "{{ item.item.path }}"
+    paths: "{{ item.path }}"
     file_type: file
     hidden: true
-    patterns: "{{ item.item.patterns | default(omit) }}"
-  vars:
-    __cis_fa_dirs: >-
-      {%- set ns = namespace(out=[]) -%}
-      {%- for res in __cis_fa_stat.results if res.item.files_inside | default(false) -%}
-      {%- set ns.out = ns.out + [res] -%}
-      {%- endfor -%}
-      {{ ns.out }}
+    patterns: "{{ item.patterns if item.patterns else omit }}"
   loop: "{{ __cis_fa_dirs }}"
   loop_control:
-    label: "{{ item.item.path }}"
+    label: "{{ item.path }} {{ item.patterns | join(' ') }}"
   register: __cis_fa_find
-  when:
-    - not item.skipped | default(false)
-    - item.stat.isdir | default(false)
   check_mode: false
 
-# One flat list of paths to set, with the group worked out.
+# One flat list of paths to set, one per rule, with the group worked out.
+# key names the path and how it is set, so the next task can join rules that
+# set a path the same way.
 - name: Work out the file access targets
   ansible.builtin.set_fact:
-    __cis_fa_targets: >-
-      {%- set ns = namespace(out=[]) -%}
-      {%- for res in __cis_fa_stat.results if not res.skipped | default(false) -%}
-      {%- set it = res.item -%}
+    __cis_fa_flat: >-
+      {%- set ns = namespace(out=[], pairs=[]) -%}
+      {%- for it in __cis_fa_entries -%}
+      {%- set st = __cis_fa_stats[it.path] -%}
       {%- set groups = [it.group | default('root')] | flatten -%}
       {%- set grp = (groups | select('in', ansible_facts.getent_group) | first) | default('root', true) -%}
-      {%- set base = {'toggle': it.toggle, 'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode} -%}
+      {%- set attrs = [it.attribute] if it.attribute is defined else ['owner', 'group', 'mode'] -%}
+      {%- set base = {'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode,
+                      'rule': {'toggle': it.toggle, 'attrs': attrs}} -%}
+      {#- ns.pairs: the paths to set for this entry, as [path, state] -#}
+      {%- set ns.pairs = [] -%}
       {%- if it.files_inside | default(false) -%}
-      {#- Take the find result of this same list entry (path and patterns),
-          not the first one for the directory: /etc/ssh is listed twice. -#}
-      {%- for f in (__cis_fa_find.results | selectattr('files', 'defined') | selectattr('item.item', 'equalto', it)
-            | map(attribute='files') | first | default([], true)) -%}
-      {%- set ns.out = ns.out + [base | combine({'path': f.path, 'state': 'file'})] -%}
+      {%- set dir = {'path': it.path, 'patterns': it.patterns | default([])} -%}
+      {%- for f in (__cis_fa_find.results | selectattr('item', 'equalto', dir) | map(attribute='files') | first | default([], true)) -%}
+      {%- set ns.pairs = ns.pairs + [[f.path, 'file']] -%}
       {%- endfor -%}
-      {%- elif res.stat.exists -%}
-      {%- set ns.out = ns.out + [base | combine({'path': it.path, 'state': 'directory' if res.stat.isdir else 'file'})] -%}
+      {%- elif st.exists -%}
+      {%- set ns.pairs = [[it.path, 'directory' if st.isdir else 'file']] -%}
       {%- elif it.create | default(false) -%}
-      {%- set ns.out = ns.out + [base | combine({'path': it.path, 'state': 'touch'})] -%}
+      {%- set ns.pairs = [[it.path, 'touch']] -%}
       {%- endif -%}
+      {%- for p in ns.pairs -%}
+      {%- set ns.out = ns.out + [base | combine({'path': p[0], 'state': p[1], 'key': [p[0], p[1], base.owner, grp, it.mode] | join(' ')})] -%}
+      {%- endfor -%}
       {%- endfor -%}
       {{ ns.out }}
     __cis_rows: >-
@@ -82,12 +121,28 @@
       {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': it.package_missing | default('passed'), 'detail': it.package ~ ' is not installed'}] -%}
       {%- endif -%}
       {%- endfor -%}
-      {%- for res in __cis_fa_stat.results if not res.skipped | default(false) and not res.stat.exists
-            and not res.item.create | default(false) -%}
-      {%- set ns.out = ns.out + [{'toggle': res.item.toggle, 'status': 'passed', 'detail': res.item.path ~ ' does not exist'}] -%}
+      {%- for it in __cis_fa_entries if not __cis_fa_stats[it.path].exists and not it.create | default(false) -%}
+      {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': 'passed', 'detail': it.path ~ ' does not exist'}] -%}
       {%- endfor -%}
-      {%- for res in __cis_fa_find.results | selectattr('files', 'defined') if res.files | length == 0 -%}
-      {%- set ns.out = ns.out + [{'toggle': res.item.item.toggle, 'status': 'passed', 'detail': 'no files in ' ~ res.item.item.path}] -%}
+      {%- for it in __cis_fa_entries if it.files_inside | default(false) and __cis_fa_stats[it.path].isdir | default(false) -%}
+      {%- set dir = {'path': it.path, 'patterns': it.patterns | default([])} -%}
+      {%- if (__cis_fa_find.results | selectattr('item', 'equalto', dir) | first).files | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': it.toggle, 'status': 'passed', 'detail': 'no files in ' ~ it.path}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+# A path that several rules set the same way (same key) is set once. rules
+# lists those rules and what each one is about. attrs is what the one call
+# sets: everything the rules are about, so a rule that is off sets nothing.
+- name: Join file access targets that are set the same way
+  ansible.builtin.set_fact:
+    __cis_fa_targets: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for key in __cis_fa_flat | map(attribute='key') | unique -%}
+      {%- set same = __cis_fa_flat | selectattr('key', 'equalto', key) | list -%}
+      {%- set rules = same | map(attribute='rule') | unique | list -%}
+      {%- set ns.out = ns.out + [same[0] | combine({'rules': rules, 'attrs': rules | map(attribute='attrs') | flatten | unique | list})] -%}
       {%- endfor -%}
       {{ ns.out }}
 
@@ -96,9 +151,9 @@
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: "{{ item.state }}"
-    owner: "{{ item.owner }}"
-    group: "{{ item.group }}"
-    mode: "{{ item.mode }}"
+    owner: "{{ item.owner if 'owner' in item.attrs else omit }}"
+    group: "{{ item.group if 'group' in item.attrs else omit }}"
+    mode: "{{ item.mode if 'mode' in item.attrs else omit }}"
     modification_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
     access_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
   loop: "{{ __cis_fa_targets }}"
@@ -109,10 +164,34 @@
   diff: true
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# One report row per rule. The file module lists in diff.before only what it
+# changed (owner, group, mode), so each rule reports a change only when the
+# change is one of its own attributes, for example the mode rule does not
+# report a changed owner. Status as in record.yml: failed task = failed,
+# changed = changed (failed in audit mode, as the host is not compliant).
 - name: Record file access results
-  ansible.builtin.import_tasks: record.yml
-  vars:
-    __cis_results:
-      - result: "{{ __cis_fa_results }}"
-        what: set owner, group and mode
-        diff_fields: true
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(rows=__cis_rows) -%}
+      {%- for r in __cis_fa_results.results | default([]) -%}
+      {%- set done = (['owner', 'group', 'mode'] | select('in', r.diff.before) | list)
+            if r.diff.before is defined and r.diff.before is mapping else [] -%}
+      {%- for rule in r.item.rules if __cis_rule_state[rule.toggle].enabled -%}
+      {%- set own = done | select('in', rule.attrs) | list -%}
+      {%- set what = ('set ' ~ (own[:-1] | join(', ') ~ (' and ' if own | length > 1 else '') ~ own[-1])
+            if own | length > 0 else 'set owner, group and mode') -%}
+      {%- if r.skipped | default(false) -%}
+      {%- set row = {'status': 'skipped', 'detail': ''} -%}
+      {%- elif r.failed | default(false) -%}
+      {%- set row = {'status': 'failed', 'detail': what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300))} -%}
+      {%- elif r.changed | default(false) and (own | length > 0 or done | length == 0) and __cis_audit -%}
+      {%- set row = {'status': 'failed', 'detail': 'not compliant, would ' ~ what} -%}
+      {%- elif r.changed | default(false) and (own | length > 0 or done | length == 0) -%}
+      {%- set row = {'status': 'changed', 'detail': what} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed', 'detail': ''} -%}
+      {%- endif -%}
+      {%- set ns.rows = ns.rows + [{'toggle': rule.toggle} | combine(row)] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.rows }}

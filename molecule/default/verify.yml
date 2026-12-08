@@ -328,6 +328,74 @@
           - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
         fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
 
+    # The audit tools mode, owner and group rules share one file call in
+    # the role. Make one audit tool mode 0757 only. The audit must show the
+    # mode rule as not compliant and the owner and group rules as passed, and
+    # the run must change the mode and report only the mode rule as changed.
+    - name: Find an audit tool
+      ansible.builtin.stat:
+        path: /usr/sbin/auditctl
+      register: audit_tool_file
+
+    - name: Make the audit tool writable by others
+      ansible.builtin.file:
+        path: /usr/sbin/auditctl
+        mode: "0757"
+      when: audit_tool_file.stat.exists
+
+    - name: Audit with one audit tool at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/audit-tool-mode-audit"
+
+    - name: Apply the role with one audit tool at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_report_dir: "{{ report_root }}/audit-tool-mode-enforce"
+
+    - name: Read the audit tool mode reports
+      ansible.builtin.set_fact:
+        audit_tool_mode_audit: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-tool-mode-audit/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
+        audit_tool_mode_enforce: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-tool-mode-enforce/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
+
+    - name: Read the audit tool after the run
+      ansible.builtin.stat:
+        path: /usr/sbin/auditctl
+      register: audit_tool_after
+
+    - name: Check each audit tools rule reports only its own attribute
+      vars:
+        a_mode: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first }}"
+        a_owner: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_owner') | first }}"
+        a_group: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_group') | first }}"
+        e_mode: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first }}"
+        e_owner: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_owner') | first }}"
+        e_group: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_group') | first }}"
+      ansible.builtin.assert:
+        that:
+          - audit_tool_file.stat.exists
+          - a_mode.status == 'failed'
+          - a_mode.detail == 'not compliant, would set mode'
+          - a_owner.status == 'passed'
+          - a_group.status == 'passed'
+          - e_mode.status == 'changed'
+          - e_mode.detail == 'set mode'
+          - e_owner.status == 'passed'
+          - e_group.status == 'passed'
+          - audit_tool_after.stat.mode == '0755'
+        fail_msg: >-
+          audit {{ [a_mode.status, a_owner.status, a_group.status] }},
+          enforce {{ [e_mode.status, e_owner.status, e_group.status] }},
+          mode {{ audit_tool_after.stat.mode }}
+        success_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}"
+
     # 5.1.2 and 5.1.3: private host keys 0600 root:root, public host keys
     # 0644 root:root. prepare.yml made ssh_host_ed25519_key.pub 0666.
     - name: Read the SSH host key files

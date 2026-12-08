@@ -111,6 +111,53 @@
       {%- endfor -%}
       {{ ns.out }}
 
+# The modprobe file is read once, so lines that are already right are not
+# written again. A line is right when the last line for that module is the
+# line the rule wants (that is the line lineinfile changes) and the file is
+# root:root 0644.
+- name: Check the modprobe file
+  ansible.builtin.stat:
+    path: "{{ __cis_modprobe_file }}"
+  register: __cis_modprobe_stat
+  check_mode: false
+
+- name: Read the modprobe file
+  ansible.builtin.slurp:
+    src: "{{ __cis_modprobe_file }}"
+  register: __cis_modprobe_content
+  when: __cis_modprobe_stat.stat.exists
+  check_mode: false
+
+# __cis_km_todo: the [module, install or blacklist] pairs to write.
+- name: Work out which modprobe lines to write
+  ansible.builtin.set_fact:
+    __cis_km_todo: >-
+      {%- set text = (__cis_modprobe_content.content | b64decode) if __cis_modprobe_stat.stat.exists else '' -%}
+      {%- set lines = text.split('\n') -%}
+      {%- set st = __cis_modprobe_stat.stat -%}
+      {%- set file_ok = st.exists and st.pw_name == 'root' and st.gr_name == 'root' and st.mode == '0644' and text.endswith('\n') -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for pair in __cis_kernel_modules | product(['install', 'blacklist']) -%}
+      {%- set want = pair[1] ~ ' ' ~ pair[0].module ~ (' /bin/false' if pair[1] == 'install' else '') -%}
+      {%- set last = lines | select('match', pair[1] ~ ' ' ~ pair[0].module ~ '(\\s|$)') | list | last | default('') -%}
+      {%- if not file_ok or last != want -%}
+      {%- set ns.out = ns.out + [pair] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+# A rule whose lines are all right already is recorded as passed.
+- name: Record kernel modules whose modprobe lines are right
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for pair in __cis_kernel_modules | product(['install', 'blacklist']) if pair not in __cis_km_todo -%}
+      {%- if __cis_rule_state[pair[0].toggle].enabled and pair[0].toggle not in __cis_module_skip -%}
+      {%- set ns.out = ns.out + [{'toggle': pair[0].toggle, 'status': 'passed', 'detail': ''}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Block kernel modules in modprobe configuration
   ansible.builtin.lineinfile:
     path: "{{ __cis_modprobe_file }}"
@@ -120,7 +167,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ __cis_kernel_modules | product(['install', 'blacklist']) | list }}"
+  loop: "{{ __cis_km_todo }}"
   loop_control:
     label: "{{ item.1 }} {{ item.0.module }}"
   when:

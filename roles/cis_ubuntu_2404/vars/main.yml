@@ -2809,20 +2809,23 @@ __cis_ubuntu_2404_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, a
 # when auditd.conf is missing. 6.2.4.4 to 6.2.4.10 are skipped.
 __cis_ubuntu_2404_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
+  {#- attribute: the one thing the rule sets (the last word of its toggle: mode, owner or group) -#}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/var/log/audit', 'files_inside': true, 'group': ['adm', 'root'],
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/var/log/audit', 'files_inside': true,
+        'group': ['adm', 'root'],
         'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd',
         'package_missing': 'skipped' if t == 'cis_set_audit_log_group' else 'failed'}] -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
   {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': d, 'files_inside': true, 'patterns': ['*.conf', '*.rules'],
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': d, 'files_inside': true, 'patterns': ['*.conf', '*.rules'],
         'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
   {%- for f in __cis_ubuntu_2404_audit_tools -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'path': '/usr/sbin/' ~ f, 'mode': 'go-w', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/usr/sbin/' ~ f, 'mode': 'go-w',
+        'package': 'auditd', 'package_missing': 'skipped'}] -%}
   {%- endfor -%}
   {%- endfor -%}
   {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'group': ['adm', 'root'],
