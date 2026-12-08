@@ -8,6 +8,8 @@ CIS is the Center for Internet Security, a non-profit that publishes security se
 
 This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0.
 
+A beginner's guide to this collection is on [dtvlinux.com](https://dtvlinux.com/automation/ansible/cis-hardening/).
+
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this collection at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
 ## Supported platforms
