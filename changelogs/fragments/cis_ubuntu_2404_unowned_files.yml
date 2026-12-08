@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - cis_ubuntu_2404 - the check for files without an owner or group (7.1.12) now leaves out ``/var/lib/private`` by default, where systemd keeps the files of DynamicUser services. Set ``cis_unowned_files_exclude_paths`` to change the list.

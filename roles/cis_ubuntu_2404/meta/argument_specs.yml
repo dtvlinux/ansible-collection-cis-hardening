@@ -462,6 +462,16 @@ argument_specs:
         description:
           - 'What auditd does when space is very low (6.2.2.4).'
           - 'C(single) puts the host into single-user mode. C(halt) shuts the host down.'
+      cis_unowned_files_exclude_paths:
+        type: list
+        elements: str
+        default:
+          - /var/lib/private
+        description:
+          - 'Paths that the check for files without an owner or group (7.1.12) leaves out, with everything under them.'
+          - 'The default, C(/var/lib/private), holds the files of services that systemd runs as a temporary user (DynamicUser).
+            The owner of those files exists only while the service runs, so they always look unowned.'
+          - 'Set an empty list to check every path.'
       cis_aide_init:
         type: bool
         default: true

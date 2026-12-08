@@ -343,6 +343,7 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shadow_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_secure_world_writable') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_suid_sgid_files') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_empty_passwords') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_duplicate_uids') | first).status == 'passed'
