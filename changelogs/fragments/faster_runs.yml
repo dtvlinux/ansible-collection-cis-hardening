@@ -5,3 +5,7 @@ minor_changes:
     and group rules) is checked and set once, apt only runs for package rules that are not compliant yet
     or that ask for the latest version, modprobe lines that are already right are not written again,
     and the group list is read once. Each rule keeps its own report row.
+  - >-
+    cis_ubuntu_2204, cis_ubuntu_2404 - the audit log, audit configuration and audit tools mode, owner
+    and group rules now each set only their own setting, so turning one of them off leaves that setting
+    unchanged. Before, each of these rules set the mode, owner and group together.
