@@ -62,7 +62,9 @@
       {%- set grp = (groups | select('in', ansible_facts.getent_group) | first) | default('root', true) -%}
       {%- set base = {'toggle': it.toggle, 'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode} -%}
       {%- if it.files_inside | default(false) -%}
-      {%- for f in (__cis_fa_find.results | selectattr('files', 'defined') | selectattr('item.item.path', 'equalto', it.path)
+      {#- Take the find result of this same list entry (path and patterns),
+          not the first one for the directory: /etc/ssh is listed twice. -#}
+      {%- for f in (__cis_fa_find.results | selectattr('files', 'defined') | selectattr('item.item', 'equalto', it)
             | map(attribute='files') | first | default([], true)) -%}
       {%- set ns.out = ns.out + [base | combine({'path': f.path, 'state': 'file'})] -%}
       {%- endfor -%}

@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - >-
+    cis_ubuntu_2204, cis_ubuntu_2404 - CIS 5.1.3 (``cis_set_ssh_public_key_permissions``) now sets the
+    SSH public host key files. It acted on the private host key files instead, because both rules use
+    /etc/ssh and the file list was matched by directory only.

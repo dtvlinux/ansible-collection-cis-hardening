@@ -328,6 +328,30 @@
           - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
         fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
 
+    # 5.1.2 and 5.1.3: private host keys 0600 root:root, public host keys
+    # 0644 root:root. prepare.yml made ssh_host_ed25519_key.pub 0666.
+    - name: Read the SSH host key files
+      ansible.builtin.find:
+        paths: /etc/ssh
+        patterns: ["ssh_host_*_key", "ssh_host_*_key.pub"]
+      register: ssh_host_keys
+
+    - name: Check the SSH host key access (5.1.2, 5.1.3)
+      vars:
+        private_keys: "{{ ssh_host_keys.files | rejectattr('path', 'search', '[.]pub$') | list }}"
+        public_keys: "{{ ssh_host_keys.files | selectattr('path', 'search', '[.]pub$') | list }}"
+        key_modes: "{{ ssh_host_keys.files | map(attribute='path') | zip(ssh_host_keys.files | map(attribute='mode')) | list }}"
+      ansible.builtin.assert:
+        that:
+          - private_keys | length > 0
+          - public_keys | length > 0
+          - private_keys | map(attribute='mode') | unique | list == ['0600']
+          - public_keys | map(attribute='mode') | unique | list == ['0644']
+          - ssh_host_keys.files | map(attribute='pw_name') | unique | list == ['root']
+          - ssh_host_keys.files | map(attribute='gr_name') | unique | list == ['root']
+        fail_msg: "SSH host keys: {{ key_modes }}"
+        success_msg: "SSH host keys: {{ key_modes }}"
+
     - name: Read the converge report
       ansible.builtin.set_fact:
         converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
@@ -364,6 +388,7 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_routed') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_config_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ssh_private_key_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ssh_public_key_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_ciphers') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sshd_pq_kex') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first).status == 'manual'

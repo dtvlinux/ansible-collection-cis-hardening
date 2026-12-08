@@ -118,3 +118,10 @@
         dump: 1
         passno: 2
         state: present
+
+    # 5.1.2 and 5.1.3: loosen one public host key, so verify can show that the
+    # role sets the public keys (and not only the private keys).
+    - name: Make one SSH public host key writable by everyone
+      ansible.builtin.file:
+        path: /etc/ssh/ssh_host_ed25519_key.pub
+        mode: "0666"
