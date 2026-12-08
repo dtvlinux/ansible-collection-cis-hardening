@@ -198,13 +198,34 @@
         group: root
         mode: "0600"
 
-    - name: Install the test receiver
-      ansible.builtin.copy:
-        src: cis_test_journal_receiver.py
-        dest: /usr/local/sbin/cis_test_journal_receiver.py
-        owner: root
-        group: root
-        mode: "0644"
+    # The test receiver is Ubuntu's own systemd-journal-remote, the program
+    # that receives logs from systemd-journal-upload. It runs under its own
+    # unit, cis-test-journal-receiver.service, because the role masks
+    # systemd-journal-remote.service and systemd-journal-remote.socket
+    # (6.1.1.2.4). The role installs the package (6.1.1.2.1) and does not
+    # manage this unit.
+    # The unit runs systemd-journal-remote as the systemd-journal-remote user,
+    # so that user must be able to read the server key and write the output
+    # directory. These are throwaway test keys.
+    - name: Install systemd-journal-remote for the test receiver
+      ansible.builtin.apt:
+        name: systemd-journal-remote
+        state: present
+
+    - name: Create the test output directory for received logs
+      ansible.builtin.file:
+        path: /var/log/journal/remote
+        state: directory
+        owner: systemd-journal-remote
+        group: systemd-journal-remote
+        mode: "0755"
+
+    - name: Let the receiver read the test server key
+      ansible.builtin.file:
+        path: /etc/cis_test_journal/server.key
+        owner: systemd-journal-remote
+        group: systemd-journal-remote
+        mode: "0600"
 
     - name: Create the test receiver service
       ansible.builtin.copy:
@@ -215,9 +236,13 @@
           After=network.target
 
           [Service]
-          ExecStart=/usr/bin/python3 /usr/local/sbin/cis_test_journal_receiver.py \
-            /etc/cis_test_journal/server.key /etc/cis_test_journal/server.crt \
-            /var/tmp/cis_test_journal_received
+          User=systemd-journal-remote
+          Group=systemd-journal-remote
+          ExecStart=/lib/systemd/systemd-journal-remote --listen-https=19532 \
+            --key=/etc/cis_test_journal/server.key \
+            --cert=/etc/cis_test_journal/server.crt \
+            --trust=/etc/cis_test_journal/ca.crt \
+            --output=/var/log/journal/remote/
           Restart=on-failure
 
           [Install]

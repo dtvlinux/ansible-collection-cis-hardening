@@ -341,7 +341,6 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shadow_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_secure_world_writable') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_suid_sgid_files') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_empty_passwords') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_duplicate_uids') | first).status == 'passed'
@@ -1219,17 +1218,86 @@
         fail_msg: "journal upload state: {{ ju.stdout_lines }}"
 
     - name: Wait until the test receiver has received journal data
-      ansible.builtin.command:
-        cmd: cat /var/tmp/cis_test_journal_received
+      ansible.builtin.find:
+        paths: /var/log/journal/remote
+        file_type: file
+        recurse: true
       register: ju_received
-      changed_when: false
       retries: 12
       delay: 5
-      until: ju_received.rc == 0 and ju_received.stdout_lines | length > 0
+      until: ju_received.files | selectattr('size', 'gt', 0) | list | length > 0
 
-    - name: Show how much journal data the test receiver got
+    - name: Show the journal files the test receiver wrote
       ansible.builtin.debug:
-        msg: "{{ ju_received.stdout_lines | length }} chunk(s), {{ ju_received.stdout_lines | map('int') | sum }} bytes"
+        msg: "{{ ju_received.files | map(attribute='path') | zip(ju_received.files | map(attribute='size')) | list }}"
+
+    # Soft-13: the default exclusion (/var/lib/private) of the unowned files
+    # check (7.1.12) must leave out only that directory. Two audit-only passes
+    # prove it. The first creates an unowned file in /opt, which is not in the
+    # list, and must report it with the default list. The second uses an empty
+    # list and must also report the files in /var/lib/private. The test file is
+    # removed afterwards.
+    - name: Create an unowned test file in /opt
+      ansible.builtin.file:
+        path: /opt/cis_test_unowned
+        state: touch
+        owner: "61234"
+        group: "61234"
+        mode: "0644"
+      changed_when: true
+
+    - name: Read the owner of the unowned test file
+      ansible.builtin.stat:
+        path: /opt/cis_test_unowned
+      register: unowned_test_file
+
+    - name: Audit with the default unowned files exclusion
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/verify-unowned-default"
+
+    - name: Audit with an empty unowned files exclusion list
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_audit_only: true
+        cis_unowned_files_exclude_paths: []
+        cis_report_dir: "{{ report_root }}/verify-unowned-none"
+
+    - name: Read the two unowned files audit reports
+      ansible.builtin.set_fact:
+        unowned_default_row: >-
+          {{ (lookup('ansible.builtin.file', report_root ~ '/verify-unowned-default/cis_report_' ~ inventory_hostname ~ '.json')
+              | from_json).rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first }}
+        unowned_none_row: >-
+          {{ (lookup('ansible.builtin.file', report_root ~ '/verify-unowned-none/cis_report_' ~ inventory_hostname ~ '.json')
+              | from_json).rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first }}
+
+    - name: Remove the unowned test file
+      ansible.builtin.file:
+        path: /opt/cis_test_unowned
+        state: absent
+
+    - name: Check the default exclusion leaves out only /var/lib/private (7.1.12)
+      ansible.builtin.assert:
+        that:
+          - unowned_test_file.stat.uid == 61234
+          - unowned_test_file.stat.gid == 61234
+          - unowned_default_row.status == 'failed'
+          - unowned_default_row.detail is search('/opt/cis_test_unowned')
+          - unowned_default_row.detail is not search('/var/lib/private')
+          - unowned_none_row.status == 'failed'
+          - unowned_none_row.detail is search('/opt/cis_test_unowned')
+          - unowned_none_row.detail is search('/var/lib/private')
+        fail_msg: >-
+          test file owner: {{ unowned_test_file.stat.uid }}:{{ unowned_test_file.stat.gid }}.
+          default list: {{ unowned_default_row }}.
+          empty list: {{ unowned_none_row }}.
+        success_msg: >-
+          default list: {{ unowned_default_row }}.
+          empty list: {{ unowned_none_row }}.
 
     - name: Show the systemd-journal-upload log
       ansible.builtin.debug:
