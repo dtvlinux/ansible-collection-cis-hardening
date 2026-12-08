@@ -1,0 +1,75 @@
+---
+- name: Stop package updates replacing the banners (1.6.2, 1.6.3)
+  community.general.dpkg_divert:
+    path: "{{ item.path }}"
+  loop: "{{ __cis_ubuntu_2204_banner_diverts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_banner_diverts
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the banner text (1.6.1 - 1.6.3)
+  ansible.builtin.template:
+    src: "etc/{{ item.file }}.j2"
+    dest: "/etc/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_ubuntu_2204_banner_files }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+  register: __cis_banner_text
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check which banner files exist
+  ansible.builtin.stat:
+    path: "/etc/{{ item.file }}"
+  loop: "{{ __cis_ubuntu_2204_banner_access }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+  register: __cis_banner_stat
+  when: __cis_rule_state[item.toggle].enabled
+
+# A banner file that does not exist is compliant.
+- name: Report banner files that do not exist
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for res in __cis_banner_stat.results if not res.skipped | default(false) and not res.stat.exists -%}
+      {%- set ns.out = ns.out + [{'toggle': res.item.toggle, 'status': 'passed', 'detail': '/etc/' ~ res.item.file ~ ' does not exist'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Set access to the banner files (1.6.4 - 1.6.6)
+  ansible.builtin.file:
+    path: "/etc/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_ubuntu_2204_banner_access }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+    index_var: __cis_idx
+  register: __cis_banner_access
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - __cis_banner_stat.results[__cis_idx].stat.exists | default(false)
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record banner results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_banner_diverts }}"
+        what: divert the file
+      - result: "{{ __cis_banner_text }}"
+        what: update the banner
+      - result: "{{ __cis_banner_access }}"
+        what: set root:root 0644

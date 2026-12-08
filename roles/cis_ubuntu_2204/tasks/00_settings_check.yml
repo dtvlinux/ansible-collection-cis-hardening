@@ -1,0 +1,24 @@
+---
+# Runs before any change. Stops the run when a rule that is on needs a
+# setting that only the user can give.
+# 6.1.1.2.2 and 6.1.1.2.3: systemd-journal-upload needs the log server and the
+# key and certificate files to log in to it.
+- name: Check the journal upload settings (6.1.1.2.2, 6.1.1.2.3)
+  ansible.builtin.assert:
+    that: __cis_missing | length == 0
+    fail_msg: >-
+      Rule 6.1.1.2.2 or 6.1.1.2.3 is on (cis_logging_daemon is journald), but
+      {{ __cis_missing | join(', ') }} {{ 'is' if __cis_missing | length == 1 else 'are' }} empty.
+      Set {{ 'it' if __cis_missing | length == 1 else 'them' }} to your log server details, or turn the rules off with
+      cis_configure_journal_upload: false and cis_enable_journal_upload: false.
+    quiet: true
+  vars:
+    __cis_settings:
+      cis_journal_upload_url: "{{ cis_journal_upload_url }}"
+      cis_journal_upload_server_key_file: "{{ cis_journal_upload_server_key_file }}"
+      cis_journal_upload_server_certificate_file: "{{ cis_journal_upload_server_certificate_file }}"
+      cis_journal_upload_trusted_certificate_file: "{{ cis_journal_upload_trusted_certificate_file }}"
+    __cis_missing: "{{ __cis_settings | dict2items | selectattr('value', 'equalto', '') | map(attribute='key') | list }}"
+  when: >-
+    __cis_rule_state['cis_configure_journal_upload'].enabled
+    or __cis_rule_state['cis_enable_journal_upload'].enabled

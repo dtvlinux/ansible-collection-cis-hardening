@@ -1,0 +1,141 @@
+---
+# systemd-journal-upload (6.1.1.2.2) is set up before the services, so 6.1.1.2.3
+# can start it. 00_settings_check.yml has made sure the values are set.
+- name: Configure systemd-journal-upload (6.1.1.2.2)
+  ansible.builtin.copy:
+    dest: "{{ __cis_ubuntu_2204_journal_upload_file }}"
+    content: |
+      # Managed by dtvlinux.cis_hardening.
+      [Upload]
+      {% for item in __cis_ubuntu_2204_journal_upload %}
+      {{ item.key }}={{ item.value }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_journal_upload
+  when:
+    - __cis_rule_state['cis_configure_journal_upload'].enabled
+    - "'systemd-journal-remote' in ansible_facts.packages"
+  notify: Restart systemd-journal-upload
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that systemd-journal-remote is not installed (6.1.1.2.2)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_configure_journal_upload', 'status': 'failed',
+         'detail': 'systemd-journal-remote is not installed, turn on cis_install_journal_remote'}] }}
+  when:
+    - __cis_rule_state['cis_configure_journal_upload'].enabled
+    - "'systemd-journal-remote' not in ansible_facts.packages"
+
+- name: Record systemd-journal-upload results (6.1.1.2.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_journal_upload }}"
+        what: update {{ __cis_ubuntu_2204_journal_upload_file }}
+        toggles: [cis_configure_journal_upload]
+
+# 6.3.2: the daily AIDE check, as the aidecheck service and timer the
+# benchmark gives. The timer is started with the other services below.
+- name: Write the AIDE check units (6.3.2)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item.name }}
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - name: aidecheck.service
+      content: |
+        # Managed by dtvlinux.cis_hardening.
+        [Unit]
+        Description=Aide Check
+
+        [Service]
+        Type=simple
+        ExecStart=/usr/bin/aide.wrapper --config {{ __cis_ubuntu_2204_aide_conf }} --update
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: aidecheck.timer
+      content: |
+        # Managed by dtvlinux.cis_hardening.
+        [Unit]
+        Description=Aide check every day at 5AM
+
+        [Timer]
+        OnCalendar=*-*-* 05:00:00
+        Unit=aidecheck.service
+
+        [Install]
+        WantedBy=multi-user.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: __cis_aide_units
+  when:
+    - __cis_rule_state['cis_enable_aide_check'].enabled
+    - "'aide' in ansible_facts.packages"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Reload systemd after writing the AIDE check units (6.3.2)
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: __cis_aide_units is changed and not __cis_audit
+
+- name: Enable the AIDE check service (6.3.2)
+  ansible.builtin.systemd_service:
+    name: aidecheck.service
+    enabled: true
+  register: __cis_aide_service
+  when:
+    - __cis_rule_state['cis_enable_aide_check'].enabled
+    - "'aide' in ansible_facts.packages"
+    - not (__cis_audit and __cis_aide_units is changed)
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record the AIDE check unit results (6.3.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_aide_units }}"
+        what: write the AIDE check unit
+        toggles: [cis_enable_aide_check]
+      - result: "{{ __cis_aide_service }}"
+        what: enable aidecheck.service
+        toggles: [cis_enable_aide_check]
+
+- name: Server services (2.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: services.yml
+  vars:
+    __cis_services: "{{ __cis_ubuntu_2204_services }}"
+
+# 2.1.22 needs a person to check it. The report lists what is listening.
+- name: List listening ports (2.1.22)
+  community.general.listen_ports_facts:
+  register: __cis_listen_ports
+  check_mode: false
+  when: __cis_rule_state['cis_check_listening_services'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record listening ports (2.1.22)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ports = (ansible_facts.tcp_listen | default([]) + ansible_facts.udp_listen | default([])) -%}
+      {%- set listening = ports | map(attribute='name') | zip(ports | map(attribute='protocol'), ports | map(attribute='port'))
+            | map('join', '/') | unique | sort -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_listening_services',
+                        'status': 'failed' if __cis_listen_ports is failed else 'manual',
+                        'detail': (__cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
+                                  else 'review the listening services: ' ~ (listening | join(', ') if listening else 'none')}] }}
+  when: __cis_rule_state['cis_check_listening_services'].enabled

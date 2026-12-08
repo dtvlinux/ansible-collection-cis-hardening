@@ -1,0 +1,108 @@
+---
+# System file permissions (7.1).
+- name: System file access (7.1.1 - 7.1.10)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_ubuntu_2204_system_access }}"
+
+# The scripts walk the local file systems. In audit mode they only list.
+
+# 7.2.9 sets the mode of these home directories, so 7.1.11 leaves them alone.
+# Otherwise it adds the sticky bit to a home at 0777 and 7.2.9 then leaves
+# 0750 with the sticky bit (drwxr-x--T). The report shows them under 7.2.9.
+- name: List the home directories that 7.2.9 manages (7.1.11)
+  ansible.builtin.script:
+    cmd: cis_user_homes.sh list
+  register: __cis_home_dirs
+  changed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_secure_world_writable'].enabled
+    - __cis_rule_state['cis_set_home_directories'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Find world writable files and directories without the sticky bit (7.1.11)
+  ansible.builtin.script:
+    cmd: cis_local_files.sh world-writable {{ 'check' if __cis_audit else 'fix' }}
+  environment:
+    CIS_SKIP_DIRS: "{{ __cis_home_dirs.stdout_lines | default([]) | join('\n') }}"
+  register: __cis_world_writable
+  changed_when: __cis_world_writable.stdout_lines | length > 0
+  check_mode: false
+  when: __cis_rule_state['cis_secure_world_writable'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# The report keeps the first 20 paths. The full list goes to a file on the
+# host, so a change can be undone.
+- name: Write the full list of world writable changes (7.1.11)
+  ansible.builtin.copy:
+    dest: /var/log/cis_hardening_world_writable_{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}.log
+    content: "{{ __cis_world_writable.stdout_lines | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_ww_list
+  when:
+    - __cis_rule_state['cis_secure_world_writable'].enabled
+    - not __cis_audit
+    - __cis_world_writable.stdout_lines | default([]) | length > 0
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Find files without an owner or group (7.1.12)
+  ansible.builtin.script:
+    cmd: cis_local_files.sh unowned
+  register: __cis_unowned
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_check_unowned_files'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: List setuid and setgid files (7.1.13)
+  ansible.builtin.script:
+    cmd: cis_local_files.sh setid
+  register: __cis_setid
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_check_suid_sgid_files'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record system file checks (7.1.11 - 7.1.13)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- set fix = 'failed' if __cis_audit else 'changed' -%}
+      {%- set ww = __cis_world_writable.stdout_lines | default([]) | map('regex_replace', '^FIX ', '') | list -%}
+      {%- set uo = __cis_unowned.stdout_lines | default([]) | map('regex_replace', '^REVIEW ', '') | list -%}
+      {%- set si = __cis_setid.stdout_lines | default([]) -%}
+      {%- if __cis_world_writable.stdout_lines is defined -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_secure_world_writable', 'status': fix if ww else 'passed',
+            'detail': (('not compliant: ' if __cis_audit else 'fixed ' ~ ww | length ~ ', first 20: ') ~ ww[:20] | join('; ')
+                       ~ ((', full list in ' ~ __cis_ww_list.dest) if __cis_ww_list.dest is defined else '')) if ww else 'none found'}] -%}
+      {%- endif -%}
+      {%- if __cis_unowned.stdout_lines is defined -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_unowned_files', 'status': 'failed' if uo else 'passed',
+            'detail': ('give these an owner and group: ' ~ uo[:20] | join('; ')) if uo else 'none found'}] -%}
+      {%- endif -%}
+      {%- if __cis_setid.stdout_lines is defined -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_suid_sgid_files', 'status': 'manual',
+            'detail': 'review ' ~ si | length ~ ' setuid and setgid files: ' ~ si[:40] | join(', ')}] -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Record system file script errors (7.1.11 - 7.1.13)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_world_writable if __cis_world_writable is failed else {} }}"
+        what: find world writable files
+        toggles: [cis_secure_world_writable]
+      - result: "{{ __cis_unowned if __cis_unowned is failed else {} }}"
+        what: find files without an owner
+        toggles: [cis_check_unowned_files]
+      - result: "{{ __cis_setid if __cis_setid is failed else {} }}"
+        what: list setuid and setgid files
+        toggles: [cis_check_suid_sgid_files]
