@@ -18,7 +18,7 @@ description:
   - This module sets every profile in C(/etc/apparmor.d/) to enforce mode (rules are applied) or complain mode (rule breaks are
     only logged), with C(aa-enforce) or C(aa-complain).
   - It fails if a program that has a profile is running without it (unconfined).
-  - The Ubuntu 24.04 role uses this module for CIS rule 1.3.1.3.
+  - The Ubuntu 24.04 and 22.04 roles use this module for CIS rule 1.3.1.3.
 options:
   mode:
     description:

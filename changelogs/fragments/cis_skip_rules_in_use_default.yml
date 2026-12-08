@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - cis_ubuntu_2204, cis_ubuntu_2404 - ``cis_skip_rules_in_use`` now defaults to ``true``. A kernel module rule is skipped when the host still uses the module (for example squashfs with snapd, or ext4 on ``/``), and the report shows it as skipped with the reason. Set ``cis_skip_rules_in_use`` to ``false`` to block those modules anyway.

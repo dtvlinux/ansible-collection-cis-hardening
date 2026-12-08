@@ -1,0 +1,32 @@
+---
+- name: Kernel parameters (1.5)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: sysctl.yml
+  vars:
+    __cis_sysctl: "{{ __cis_ubuntu_2204_sysctl }}"
+    __cis_sysctl_file: "{{ __cis_ubuntu_2204_sysctl_file }}"
+
+- name: Set the core file hard limit (1.5.4)
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-cis_hardening-hard_core.conf
+    content: |
+      # CIS 1.5.4 - Restrict core dumps
+      * hard core 0
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_core_limit
+  when: __cis_rule_state['cis_set_core_hard_limit'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record core dump results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_core_limit }}"
+        what: update /etc/security/limits.d/99-cis_hardening-hard_core.conf
+        toggles: [cis_set_core_hard_limit]

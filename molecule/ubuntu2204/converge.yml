@@ -1,0 +1,11 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Apply the CIS Ubuntu 22.04 hardening role
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/converge"

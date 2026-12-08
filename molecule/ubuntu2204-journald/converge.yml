@@ -1,0 +1,31 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Apply the CIS Ubuntu 22.04 hardening role
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/converge"
+
+    # For the test log: the state of systemd-journal-upload after the role ran.
+    - name: Show the systemd-journal-upload state
+      ansible.builtin.shell:  # noqa: command-instead-of-module
+        cmd: |
+          systemctl show systemd-journal-upload.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
+          journalctl -u systemd-journal-upload.service -b --no-pager -n 15 -o cat
+          echo "--- test receiver"
+          systemctl show cis-test-journal-receiver.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
+          journalctl -u cis-test-journal-receiver.service -b --no-pager -n 25 -o cat
+          ls -ld /var/lib/cis-test-journal-remote
+          ls -l /var/lib/cis-test-journal-remote
+          ls -l /etc/cis_test_journal
+        executable: /bin/bash
+      register: ju_state
+      changed_when: false
+
+    - name: Print the systemd-journal-upload state
+      ansible.builtin.debug:
+        msg: "{{ ju_state.stdout_lines }}"

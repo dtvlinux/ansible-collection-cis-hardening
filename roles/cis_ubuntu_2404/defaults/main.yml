@@ -200,6 +200,13 @@ cis_auditd_disk_error_action: syslog
 cis_auditd_space_left_action: email
 cis_auditd_admin_space_left_action: single
 
+# 7.1.12: paths that the unowned files check leaves out, with everything under
+# them. /var/lib/private holds the files of services that systemd runs as a
+# temporary user (DynamicUser). The owner of those files exists only while the
+# service runs, so they always look unowned.
+cis_unowned_files_exclude_paths:
+  - /var/lib/private
+
 # AIDE (6.3). Build the AIDE database when there is none. This can take a
 # few minutes.
 cis_aide_init: true

@@ -53,6 +53,8 @@
 - name: Find files without an owner or group (7.1.12)
   ansible.builtin.script:
     cmd: cis_local_files.sh unowned
+  environment:
+    CIS_EXCLUDE_PATHS: "{{ cis_unowned_files_exclude_paths | join('\n') }}"
   register: __cis_unowned
   changed_when: false
   check_mode: false

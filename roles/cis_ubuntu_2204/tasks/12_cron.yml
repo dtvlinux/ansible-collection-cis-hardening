@@ -1,0 +1,7 @@
+---
+- name: Cron and at file access (2.4.1.2 - 2.4.2.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_ubuntu_2204_cron_access }}"

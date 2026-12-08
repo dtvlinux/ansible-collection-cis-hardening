@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: dtvlinux
+  description: Apply or audit the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0
+  license: GNU General Public License v3.0 or later
+  min_ansible_version: "2.17.0"
+  platforms:
+    - name: Ubuntu
+      versions:
+        # 22.04
+        - jammy
+dependencies: []

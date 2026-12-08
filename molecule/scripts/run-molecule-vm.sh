@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
+# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04 or 22.04).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-#                               [--firmware bios|uefi]
+#                               [--firmware bios|uefi] [--release 24.04|22.04]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
 # Work directory (MOLECULE_VMS_DIR, default /workspace/molecule-vms):
-#   images/     Ubuntu 24.04 cloud image and SHA256SUMS
+#   images/     Ubuntu cloud images and their SHA256SUMS-<release> files
 #   keys/       SSH keypair
 #   runs/NAME/  overlay, seed, pid, socket, logs
+#
+# Release: the Ubuntu release of the cloud image, 24.04 (default) or 22.04.
+# --release or MOLECULE_VM_RELEASE sets it.
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
@@ -34,8 +37,10 @@
 set -euo pipefail
 
 WORKDIR="${MOLECULE_VMS_DIR:-/workspace/molecule-vms}"
-IMAGE_NAME="ubuntu-24.04-server-cloudimg-amd64.img"
-IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/24.04/release"
+DEFAULT_RELEASE="${MOLECULE_VM_RELEASE:-24.04}"
+# IMAGE_NAME and IMAGE_BASE_URL are set from the release in parse_args.
+IMAGE_NAME=""
+IMAGE_BASE_URL=""
 # Ubuntu cloud image signing key (SHA256SUMS.gpg).
 IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
 DEFAULT_PORT=2230
@@ -53,11 +58,11 @@ read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
-Start or stop a QEMU/KVM VM for Molecule (cis_ubuntu_2404).
+Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04 or 22.04).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-                              [--firmware bios|uefi]
+                              [--firmware bios|uefi] [--release 24.04|22.04]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 USAGE
@@ -99,6 +104,7 @@ parse_args() {
   CPUS="$DEFAULT_CPUS"
   TIMEOUT="$DEFAULT_TIMEOUT"
   FIRMWARE="$DEFAULT_FIRMWARE"
+  RELEASE="$DEFAULT_RELEASE"
   while [ $# -gt 0 ]; do
     case "$1" in
       --name)
@@ -113,6 +119,7 @@ parse_args() {
       --cpus) CPUS="${2:-}"; shift 2 ;;
       --timeout) TIMEOUT="${2:-}"; shift 2 ;;
       --firmware) FIRMWARE="${2:-}"; shift 2 ;;
+      --release) RELEASE="${2:-}"; shift 2 ;;
       -h|--help) usage ;;
       *) die "unknown argument: $1" ;;
     esac
@@ -146,6 +153,12 @@ parse_args() {
     bios|uefi) ;;
     *) die "--firmware must be bios or uefi (got: $FIRMWARE)" ;;
   esac
+  case "$RELEASE" in
+    24.04|22.04) ;;
+    *) die "--release must be 24.04 or 22.04 (got: $RELEASE)" ;;
+  esac
+  IMAGE_NAME="ubuntu-${RELEASE}-server-cloudimg-amd64.img"
+  IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/${RELEASE}/release"
 }
 
 run_dir() { printf '%s/runs/%s' "$WORKDIR" "$NAME"; }
@@ -174,15 +187,22 @@ ensure_ssh_key() {
   fi
 }
 
-# Download and verify the Ubuntu 24.04 cloud image if it is not already cached.
+# Download and verify the cloud image for RELEASE if it is not already cached.
+# Each release keeps its own SHA256SUMS-<release> and .gpg files.
 ensure_image() {
   local imgdir="$WORKDIR/images"
   local img="$imgdir/$IMAGE_NAME"
   mkdir -p "$imgdir"
-  if [ ! -f "$imgdir/SHA256SUMS" ] || [ ! -f "$imgdir/SHA256SUMS.gpg" ]; then
-    log "downloading SHA256SUMS and SHA256SUMS.gpg"
-    curl -fsSL -o "$imgdir/SHA256SUMS" "$IMAGE_BASE_URL/SHA256SUMS"
-    curl -fsSL -o "$imgdir/SHA256SUMS.gpg" "$IMAGE_BASE_URL/SHA256SUMS.gpg"
+  local sums="$imgdir/SHA256SUMS-${RELEASE}"
+  # A 24.04 cache made before per-release files keeps its plain SHA256SUMS, so
+  # the cached image is checked against the sums it was downloaded with.
+  if [ "$RELEASE" = 24.04 ] && [ ! -f "$sums" ] && [ -f "$imgdir/SHA256SUMS" ] && [ -f "$imgdir/SHA256SUMS.gpg" ]; then
+    sums="$imgdir/SHA256SUMS"
+  fi
+  if [ ! -f "$sums" ] || [ ! -f "$sums.gpg" ]; then
+    log "downloading SHA256SUMS and SHA256SUMS.gpg for $RELEASE"
+    curl -fsSL -o "$sums" "$IMAGE_BASE_URL/SHA256SUMS"
+    curl -fsSL -o "$sums.gpg" "$IMAGE_BASE_URL/SHA256SUMS.gpg"
   fi
   if [ ! -f "$img" ]; then
     log "downloading $IMAGE_NAME"
@@ -192,7 +212,7 @@ ensure_image() {
   fi
 
   log "verifying SHA256 for $IMAGE_NAME"
-  (cd "$imgdir" && sha256sum -c --ignore-missing SHA256SUMS)
+  (cd "$imgdir" && sha256sum -c --ignore-missing "$(basename "$sums")")
 
   # SHA256 is required. GPG verification is skipped if the signing key cannot be fetched.
   local gpghome="$WORKDIR/gnupg"
@@ -201,7 +221,7 @@ ensure_image() {
   if GNUPGHOME="$gpghome" gpg --batch --keyserver hkps://keyserver.ubuntu.com \
        --recv-keys "$IMAGE_SIGNING_KEY" >/dev/null 2>&1 \
      && GNUPGHOME="$gpghome" gpg --batch --verify \
-       "$imgdir/SHA256SUMS.gpg" "$imgdir/SHA256SUMS" >/dev/null 2>&1; then
+       "$sums.gpg" "$sums" >/dev/null 2>&1; then
     log "GPG signature on SHA256SUMS is good ($IMAGE_SIGNING_KEY)"
   else
     log "WARNING: could not verify SHA256SUMS.gpg (SHA256 check still passed)"

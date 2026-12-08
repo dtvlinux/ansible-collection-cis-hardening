@@ -1,6 +1,7 @@
 ---
 # Reboots the VM, then checks that what the role set up is still in place.
-# Included at the end of verify.yml in the default and uefi scenarios. It is a
+# Included at the end of verify.yml in the default, uefi and ubuntu2204
+# scenarios. pr_role names the role under test (default cis_ubuntu_2404). It is a
 # task file, not a scenario: Molecule only runs directories that hold a
 # molecule.yml.
 #
@@ -19,7 +20,8 @@
 #   5. auditd runs, and the audit rules are immutable when the role set them so.
 - name: Read the converge report and the role's rule data
   vars:
-    __pr_role_vars: "{{ playbook_dir }}/../../roles/cis_ubuntu_2404/vars/main.yml"
+    __pr_role: "{{ pr_role | default('cis_ubuntu_2404') }}"
+    __pr_role_vars: "{{ playbook_dir }}/../../roles/{{ __pr_role }}/vars/main.yml"
     __pr_data: "{{ lookup('ansible.builtin.file', __pr_role_vars) | from_yaml }}"
   ansible.builtin.set_fact:
     pr_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
@@ -27,13 +29,13 @@
     # The values in the file can hold templates that mean nothing here.
     pr_module_defs: >-
       {%- set ns = namespace(out=[]) -%}
-      {%- for m in __pr_data['__cis_ubuntu_2404_kernel_modules'] + __pr_data['__cis_ubuntu_2404_network_kernel_modules'] -%}
+      {%- for m in __pr_data['__' ~ __pr_role ~ '_kernel_modules'] + __pr_data['__' ~ __pr_role ~ '_network_kernel_modules'] -%}
       {%- set ns.out = ns.out + [{'toggle': m.toggle, 'module': m.module}] -%}
       {%- endfor -%}
       {{ ns.out }}
     pr_grub_defs: >-
       {%- set ns = namespace(out=[]) -%}
-      {%- for p in __pr_data['__cis_ubuntu_2404_grub_params'] -%}
+      {%- for p in __pr_data['__' ~ __pr_role ~ '_grub_params'] -%}
       {%- set ns.out = ns.out + [{'toggle': p.toggle, 'key': p.key}] -%}
       {%- endfor -%}
       {{ ns.out }}

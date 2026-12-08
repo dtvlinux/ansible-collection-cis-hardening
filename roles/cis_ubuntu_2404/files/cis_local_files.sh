@@ -5,9 +5,18 @@
 #        cis_local_files.sh setid                      (7.1.13)
 # CIS_SKIP_DIRS: directories (one per line) that world-writable leaves alone.
 # Only the directory itself is skipped, not what is inside it.
+# CIS_EXCLUDE_PATHS: paths (one per line) that unowned leaves out, with
+# everything under them.
 set -u
 what="${1:-}" action="${2:-check}"
 skip_dirs="${CIS_SKIP_DIRS:-}"
+exclude_paths="${CIS_EXCLUDE_PATHS:-}"
+
+# find arguments that leave the excluded paths and what is inside them out.
+exclude=()
+while IFS= read -r p; do
+  [ -n "$p" ] && exclude+=( \( -path "${p%/}" -o -path "${p%/}/*" \) -prune -o )
+done <<< "$exclude_paths"
 
 # File systems that are not on a local disk, or that the kernel makes up.
 skip_types="$(awk '$1 == "nodev" {print $2}' /proc/filesystems | paste -sd'|')"
@@ -42,7 +51,7 @@ while IFS= read -r m; do
       done < <(find "$m" -xdev "${prune[@]}" \( -type f -o -type d \) -perm -0002 -print0 2>/dev/null)
       ;;
     unowned)
-      find "$m" -xdev "${prune[@]}" \( -nouser -o -nogroup \) -printf 'REVIEW %p: no owner or group\n' 2>/dev/null
+      find "$m" -xdev "${prune[@]}" "${exclude[@]}" \( -nouser -o -nogroup \) -printf 'REVIEW %p: no owner or group\n' 2>/dev/null
       ;;
     setid)
       find "$m" -xdev "${prune[@]}" -type f -perm /6000 -printf '%p\n' 2>/dev/null
