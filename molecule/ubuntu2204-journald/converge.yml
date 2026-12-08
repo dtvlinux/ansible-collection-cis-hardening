@@ -16,6 +16,12 @@
         cmd: |
           systemctl show systemd-journal-upload.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
           journalctl -u systemd-journal-upload.service -b --no-pager -n 15 -o cat
+          echo "--- test receiver"
+          systemctl show cis-test-journal-receiver.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
+          journalctl -u cis-test-journal-receiver.service -b --no-pager -n 25 -o cat
+          ls -ld /var/log/journal /var/log/journal/remote
+          ls -l /var/log/journal/remote
+          ls -l /etc/cis_test_journal
         executable: /bin/bash
       register: ju_state
       changed_when: false
