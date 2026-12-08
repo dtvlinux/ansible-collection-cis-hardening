@@ -1,0 +1,7 @@
+---
+minor_changes:
+  - >-
+    cis_common - shorter runs. A path that several rules check (for example the audit log mode, owner
+    and group rules) is checked and set once, apt only runs for package rules that are not compliant yet
+    or that ask for the latest version, modprobe lines that are already right are not written again,
+    and the group list is read once. Each rule keeps its own report row.

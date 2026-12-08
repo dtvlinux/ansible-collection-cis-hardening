@@ -3,6 +3,44 @@
 #   toggle or toggles (list), packages (list), state (present/latest/absent),
 #   purge, autoremove
 # An entry with toggles runs when any of them is on.
+#
+# apt only runs for an entry that dpkg shows is not compliant yet, or that
+# asks for the latest version. An entry that is compliant is recorded as
+# passed, as apt would make no change.
+
+# One line per package dpkg knows, for example "rsyslog ii". The second
+# letter is the state: i installed, c only its config files are left.
+# A package that is not listed is not installed and has no files left.
+- name: Read the package states
+  ansible.builtin.command:
+    argv: [dpkg-query, --show, "--showformat=${Package} ${db:Status-Abbrev}\\n"]
+  register: __cis_dpkg
+  changed_when: false
+  check_mode: false
+
+# One true or false per entry, in the same order as __cis_packages.
+# regex_replace(' .*$', '') keeps the package name from each line.
+- name: Work out which package entries need apt
+  ansible.builtin.set_fact:
+    __cis_pkg_todo: >-
+      {%- set listed = __cis_dpkg.stdout_lines | map('regex_replace', ' .*$', '') | list -%}
+      {%- set installed = __cis_dpkg.stdout_lines | select('match', '^\\S+ .i') | map('regex_replace', ' .*$', '') | list -%}
+      {%- set config_only = __cis_dpkg.stdout_lines | select('match', '^\\S+ .c') | map('regex_replace', ' .*$', '') | list -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for it in __cis_packages -%}
+      {%- if it.state == 'latest' -%}
+      {%- set todo = true -%}
+      {%- elif it.state == 'present' -%}
+      {%- set todo = it.packages | reject('in', installed) | list | length > 0 -%}
+      {%- elif it.purge | default(false) | bool -%}
+      {%- set todo = it.packages | select('in', listed) | list | length > 0 -%}
+      {%- else -%}
+      {%- set todo = it.packages | select('in', listed) | reject('in', config_only) | list | length > 0 -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out + [todo] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Install or remove packages
   ansible.builtin.apt:
     name: "{{ item.packages }}"
@@ -12,7 +50,10 @@
   loop: "{{ __cis_packages }}"
   loop_control:
     label: "{{ item.state }} {{ item.packages | join(', ') }}"
-  when: (item.toggles | default([item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+    index_var: __cis_pkg_index
+  when:
+    - (item.toggles | default([item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+    - __cis_pkg_todo[__cis_pkg_index]
   register: __cis_pkg_results
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
@@ -25,7 +66,9 @@
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(rows=__cis_rows) -%}
-      {%- for r in __cis_pkg_results.results | default([]) if not r.skipped | default(false) -%}
+      {%- for r in __cis_pkg_results.results | default([]) -%}
+      {%- set on = (r.item.toggles | default([r.item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0 -%}
+      {%- if on and (not r.skipped | default(false) or not __cis_pkg_todo[loop.index0]) -%}
       {%- set verbs = {'present': 'install', 'latest': 'install latest', 'absent': 'remove'} -%}
       {%- set what = verbs.get(r.item.state, r.item.state) ~ ' ' ~ r.item.packages | join(', ') -%}
       {%- set missing = r.item.packages | reject('in', ansible_facts.packages | default({})) | list -%}
@@ -42,6 +85,7 @@
       {%- for t in r.item.toggles | default([r.item.toggle]) if __cis_rule_state[t].enabled -%}
       {%- set ns.rows = ns.rows + [{'toggle': t} | combine(row)] -%}
       {%- endfor -%}
+      {%- endif -%}
       {%- endfor -%}
       {{ ns.rows }}
 
