@@ -3,8 +3,11 @@
 # Usage: cis_local_files.sh world-writable check|fix   (7.1.11)
 #        cis_local_files.sh unowned                    (7.1.12)
 #        cis_local_files.sh setid                      (7.1.13)
+# CIS_SKIP_DIRS: directories (one per line) that world-writable leaves alone.
+# Only the directory itself is skipped, not what is inside it.
 set -u
 what="${1:-}" action="${2:-check}"
+skip_dirs="${CIS_SKIP_DIRS:-}"
 
 # File systems that are not on a local disk, or that the kernel makes up.
 skip_types="$(awk '$1 == "nodev" {print $2}' /proc/filesystems | paste -sd'|')"
@@ -32,6 +35,7 @@ while IFS= read -r m; do
           echo "FIX $p: file is writable by everyone"
           [ "$action" = fix ] && chmod o-w "$p"
         elif [ -d "$p" ] && [ ! -k "$p" ]; then
+          [ -n "$skip_dirs" ] && grep -qxF -- "$p" <<< "$skip_dirs" && continue
           echo "FIX $p: directory is writable by everyone without the sticky bit"
           [ "$action" = fix ] && chmod +t "$p"
         fi

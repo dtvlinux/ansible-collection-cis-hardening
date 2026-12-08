@@ -526,6 +526,21 @@
           - "'shadow members:' in s7.stdout_lines"
         fail_msg: "{{ s7.stdout_lines }}"
 
+    - name: Read the mode of the test users' homes (7.1.11, 7.2.9)
+      ansible.builtin.stat:
+        path: "/home/{{ item }}"
+      loop: [cishome, cishome2]
+      register: cishomes
+
+    - name: Check the test users' homes are 0750 or stricter with no sticky bit (7.1.11, 7.2.9)
+      ansible.builtin.assert:
+        that:
+          - item.stat.mode is match('^0[0-7][0145]0$')
+        fail_msg: "Mode of {{ item.stat.path }} is {{ item.stat.mode }}"
+      loop: "{{ cishomes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
     # One audit-only pass covers the udf/squashfs in-use skip and the
     # AllowUsers lockout warning. The account Ansible connects as is
     # molecule, in group sudo. An AllowUsers list without it is a lockout.

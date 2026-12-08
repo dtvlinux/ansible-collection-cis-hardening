@@ -8,9 +8,26 @@
     __cis_file_access: "{{ __cis_ubuntu_2404_system_access }}"
 
 # The scripts walk the local file systems. In audit mode they only list.
+
+# 7.2.9 sets the mode of these home directories, so 7.1.11 leaves them alone.
+# Otherwise it adds the sticky bit to a home at 0777 and 7.2.9 then leaves
+# 0750 with the sticky bit (drwxr-x--T). The report shows them under 7.2.9.
+- name: List the home directories that 7.2.9 manages (7.1.11)
+  ansible.builtin.script:
+    cmd: cis_user_homes.sh list
+  register: __cis_home_dirs
+  changed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_secure_world_writable'].enabled
+    - __cis_rule_state['cis_set_home_directories'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
 - name: Find world writable files and directories without the sticky bit (7.1.11)
   ansible.builtin.script:
     cmd: cis_local_files.sh world-writable {{ 'check' if __cis_audit else 'fix' }}
+  environment:
+    CIS_SKIP_DIRS: "{{ __cis_home_dirs.stdout_lines | default([]) | join('\n') }}"
   register: __cis_world_writable
   changed_when: __cis_world_writable.stdout_lines | length > 0
   check_mode: false
