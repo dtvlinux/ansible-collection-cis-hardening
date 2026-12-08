@@ -19,8 +19,8 @@
           echo "--- test receiver"
           systemctl show cis-test-journal-receiver.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
           journalctl -u cis-test-journal-receiver.service -b --no-pager -n 25 -o cat
-          ls -ld /var/log/journal /var/log/journal/remote
-          ls -l /var/log/journal/remote
+          ls -ld /var/lib/cis-test-journal-remote
+          ls -l /var/lib/cis-test-journal-remote
           ls -l /etc/cis_test_journal
         executable: /bin/bash
       register: ju_state

@@ -213,9 +213,12 @@
         state: present
         update_cache: true
 
+    # CIS 6.1.3.1 (log file access) gives the *.journal files in /var/log to
+    # root, so the receiver could not write them there. The receiver writes to
+    # its own test directory instead.
     - name: Create the test output directory for received logs
       ansible.builtin.file:
-        path: /var/log/journal/remote
+        path: /var/lib/cis-test-journal-remote
         state: directory
         owner: systemd-journal-remote
         group: systemd-journal-remote
@@ -243,7 +246,7 @@
             --key=/etc/cis_test_journal/server.key \
             --cert=/etc/cis_test_journal/server.crt \
             --trust=/etc/cis_test_journal/ca.crt \
-            --output=/var/log/journal/remote/
+            --output=/var/lib/cis-test-journal-remote/
           Restart=on-failure
 
           [Install]

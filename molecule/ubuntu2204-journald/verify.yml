@@ -1219,7 +1219,7 @@
 
     - name: Wait until the test receiver has received journal data
       ansible.builtin.find:
-        paths: /var/log/journal/remote
+        paths: /var/lib/cis-test-journal-remote
         file_type: file
         recurse: true
       register: ju_received
