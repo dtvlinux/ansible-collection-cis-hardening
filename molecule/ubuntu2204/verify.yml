@@ -384,8 +384,8 @@
       ansible.builtin.assert:
         that:
           - ext4_row.status == 'skipped'
-          - ext4_row.detail is search('in use: ext4 mounted on /')
-          - ext4_row.detail is search('cis_skip_rules_in_use is true')
+          - "ext4_row.detail is search('in use: ext4 mounted on /')"
+          - "ext4_row.detail is search('cis_skip_rules_in_use is true')"
         fail_msg: "ext4 row: {{ ext4_row }}"
         success_msg: "ext4 row: {{ ext4_row }}"
 
@@ -591,7 +591,7 @@
         that:
           - no_skip_report.summary.changed == 0
           - squashfs_row.status != 'skipped'
-          - squashfs_row.warning is search('in use: .*applied anyway')
+          - "squashfs_row.warning is search('in use: .*applied anyway')"
         fail_msg: "squashfs row: {{ squashfs_row }}"
         success_msg: "squashfs row: {{ squashfs_row }}"
 

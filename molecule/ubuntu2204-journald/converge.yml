@@ -9,3 +9,17 @@
         name: dtvlinux.cis_hardening.cis_ubuntu_2204
       vars:
         cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/converge"
+
+    # For the test log: the state of systemd-journal-upload after the role ran.
+    - name: Show the systemd-journal-upload state
+      ansible.builtin.shell:
+        cmd: |
+          systemctl show systemd-journal-upload.service -p ActiveState,SubState,Result,NRestarts,ExecMainStatus
+          journalctl -u systemd-journal-upload.service -b --no-pager -n 15 -o cat
+        executable: /bin/bash
+      register: ju_state
+      changed_when: false
+
+    - name: Print the systemd-journal-upload state
+      ansible.builtin.debug:
+        msg: "{{ ju_state.stdout_lines }}"
