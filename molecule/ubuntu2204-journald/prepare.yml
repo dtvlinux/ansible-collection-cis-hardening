@@ -154,10 +154,13 @@
       args:
         creates: /etc/cis_test_journal/client.crt
 
+    # systemd-journal-upload runs as a temporary user (DynamicUser), so it can
+    # only start when that user can read the client key. This is a throwaway
+    # test key.
     - name: Set access to the test journal upload files
       ansible.builtin.file:
         path: "/etc/cis_test_journal/{{ item }}"
         owner: root
         group: root
-        mode: "{{ '0600' if item.endswith('.key') else '0644' }}"
+        mode: "{{ '0600' if item == 'ca.key' else '0644' }}"
       loop: [ca.key, ca.crt, client.key, client.csr, client.crt]

@@ -39,12 +39,13 @@ cis_allow_connection_lockout: false
 # Some rules block a kernel module (a driver or filesystem type). Blocking one the
 # host still uses can break software or stop the host booting. For example, snapd
 # uses squashfs.
-# true: skip those rules.
+# true (default): skip those rules. The report shows them as skipped and says
+#   which module is in use and where.
 # false: apply them and show a warning in the report.
 # The role always skips the fat module when the host uses it for the EFI system
 # partition (the small boot partition at /boot/efi, /efi or /boot/firmware), or
 # when /etc/fstab lists a vfat filesystem that is not mounted.
-cis_skip_rules_in_use: false
+cis_skip_rules_in_use: true
 
 # A folder on the control node, the computer you run Ansible from, for the
 # report files. The role writes one JSON file and one CSV file per host. Empty

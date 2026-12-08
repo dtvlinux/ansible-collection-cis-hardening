@@ -28,18 +28,16 @@
           {{ cis_modprobe_text }}
         success_msg: "overlay is blacklisted; overlayfs is not referenced"
 
-    - name: Confirm ext4 is blacklisted and blocked (1.1.1.10)
+    # ext4 is mounted on /, so cis_skip_rules_in_use (default true) skips the rule.
+    - name: Confirm ext4 is not blocked because / uses it (1.1.1.10)
       ansible.builtin.assert:
         that:
-          - "'blacklist ext4' in cis_modprobe_text"
-          - "'install ext4 /bin/false' in cis_modprobe_text"
-          - >
-            'install ext /bin/false' not in cis_modprobe_text
-            or 'install ext4 /bin/false' in cis_modprobe_text
+          - "'install ext4 /bin/false' not in cis_modprobe_text"
+          - "'blacklist ext4' not in cis_modprobe_text"
         fail_msg: >-
-          Expected ext4 to be blacklisted in /etc/modprobe.d/cis_hardening.conf.
+          ext4 is mounted on / and must not be blocked by default.
           Got: {{ cis_modprobe_text }}
-        success_msg: "ext4 is blacklisted"
+        success_msg: "ext4 is not blocked"
 
     - name: Confirm a default-enabled module (cramfs) is also blacklisted
       ansible.builtin.assert:
@@ -381,11 +379,16 @@
           - converge_report.rules | selectattr('status', 'equalto', 'skipped') | map(attribute='detail') | select('search', 'no result') | list | length == 0
         fail_msg: A rule has no result, a task result may have been replaced
 
-    - name: Check the ext4 in-use warning
+    - name: Check the ext4 rule is skipped with the reason in the report
+      vars:
+        ext4_row: "{{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
       ansible.builtin.assert:
         that:
-          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first).warning is search('mounted on /')
-        fail_msg: "ext4 row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
+          - ext4_row.status == 'skipped'
+          - ext4_row.detail is search('in use: ext4 mounted on /')
+          - ext4_row.detail is search('cis_skip_rules_in_use is true')
+        fail_msg: "ext4 row: {{ ext4_row }}"
+        success_msg: "ext4 row: {{ ext4_row }}"
 
     - name: Check the fat rule is skipped when /boot/efi is mounted
       ansible.builtin.assert:
@@ -505,7 +508,6 @@
         cis_journald_rotation: {SystemMaxUse: 1G, MaxFileSec: 1month}
         cis_disable_udf: true
         cis_disable_squashfs: true
-        cis_skip_rules_in_use: true
         cis_configure_sshd_access: true
         cis_sshd_allow_users: [nobody]
         cis_sshd_allow_groups: [sudo]
@@ -550,13 +552,48 @@
             (audit_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail
             is search('would set SystemMaxUse=1G, MaxFileSec=1month')
           - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
-          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail is search('snapd|squashfs')
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail
+            is search('in use: .*(snapd is installed|squashfs mounted on)')
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail
+            is search('cis_skip_rules_in_use is true')
           - "'udf' not in (audit_modprobe_file.content | b64decode)"
           - access_row.warning is search('would lock out the account Ansible connects as')
           - access_row.warning is search('AllowUsers')
           - access_row.warning is search('molecule')
         fail_msg: "Unexpected audit report: {{ audit_report.summary }} failed={{ failed_toggles }} access={{ access_row }}"
         success_msg: "Audit report: {{ audit_report.summary }}"
+
+    - name: Show the squashfs row of the audit report
+      ansible.builtin.debug:
+        msg: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first }}"
+
+    # With cis_skip_rules_in_use false the role does not skip an in-use module.
+    # The audit shows the warning and still changes nothing.
+    - name: Audit with cis_skip_rules_in_use false
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_audit_only: true
+        cis_disable_squashfs: true
+        cis_skip_rules_in_use: false
+        cis_report_dir: "{{ report_root }}/verify-audit-no-skip"
+
+    - name: Read the audit report written with cis_skip_rules_in_use false
+      ansible.builtin.set_fact:
+        no_skip_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit-no-skip/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the in-use squashfs rule is not skipped and shows a warning
+      vars:
+        squashfs_row: "{{ no_skip_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first }}"
+      ansible.builtin.assert:
+        that:
+          - no_skip_report.summary.changed == 0
+          - squashfs_row.status != 'skipped'
+          - squashfs_row.warning is search('in use: .*applied anyway')
+        fail_msg: "squashfs row: {{ squashfs_row }}"
+        success_msg: "squashfs row: {{ squashfs_row }}"
 
     # A run that changes the host must stop before any change.
     - name: Run the role with an AllowUsers list that does not include the connecting user

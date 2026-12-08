@@ -67,11 +67,12 @@ argument_specs:
           - 'Use it to make an audit a pass or fail check.'
       cis_skip_rules_in_use:
         type: bool
-        default: false
+        default: true
         description:
           - 'Some rules block a kernel module (a driver or filesystem type). Blocking one the host still uses can break software or
             stop the host booting. For example, snapd uses squashfs.'
-          - 'When C(true), the role skips those rules. When C(false), it applies them and shows a warning in the report.'
+          - 'When C(true), the role skips those rules. The report shows them as skipped and says which module is in use and where.
+            When C(false), it applies them and shows a warning in the report.'
           - 'The role always skips the fat module when the host uses it for the EFI system partition (the small boot partition at
             /boot/efi, /efi or /boot/firmware), or when /etc/fstab lists a vfat filesystem that is not mounted.'
       cis_report_dir:

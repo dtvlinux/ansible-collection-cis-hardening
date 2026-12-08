@@ -5,8 +5,9 @@
 # modprobe file. A loaded module is unloaded only when nothing uses it.
 #
 # In use: a mounted filesystem of that type, or a package that needs it (for
-# example snapd and squashfs). By default the rule is still applied and the
-# report shows a warning. With cis_skip_rules_in_use the rule is skipped.
+# example snapd and squashfs). By default (cis_skip_rules_in_use is true) the
+# rule is skipped and the report says which module is in use and where. With
+# cis_skip_rules_in_use false the rule is applied and the report shows a warning.
 # The fat module is always skipped when a fat filesystem is used for an
 # EFI system partition (/boot/efi, /efi or /boot/firmware), including a
 # vfat fstab entry that is not mounted, so the ESP stays usable after a

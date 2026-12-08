@@ -206,7 +206,7 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 
 ### Other changes that can break a host
 
-- Kernel modules: blocking one that is in use, such as `ext4` on `/`, can stop the host booting. See `cis_skip_rules_in_use`.
+- Kernel modules: blocking one that is in use, such as `ext4` on `/`, can stop the host booting. By default the role skips a kernel module rule when the host uses that module, and the report shows the rule as skipped with the reason. For example, `cis_disable_squashfs` (1.1.1.7, Level 2) is skipped when snapd is installed, because snaps need squashfs. Set `cis_skip_rules_in_use: false` to block those modules anyway. See `cis_skip_rules_in_use`.
 - cron and at: after `cis_restrict_crontab` and `cis_restrict_at` run, only root and the users in `/etc/cron.allow` and `/etc/at.allow` can use `crontab` and `at`. Add the users first.
 - Network rules (3.3): `cis_disable_ip_forward` and the related rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) from passing traffic. The `accept_ra` rules stop the host using IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these rules off where you need them.
 - auditd disk space (6.2): see "auditd (section 6.2)" below. A full audit log disk can put the host into single-user mode.
@@ -277,7 +277,7 @@ These settings apply to every rule. Set them in your playbook or inventory.
 | `cis_fail_on_error` | `true` | In apply mode, the play ends as failed if any rule failed. Set `false` if a failed rule must not mark the play as failed. |
 | `cis_audit_fail_on_noncompliance` | `false` | In audit mode, the play ends as failed if any rule is not compliant. Set `true` to use the audit as a pass or fail check in a pipeline. |
 | `cis_allow_connection_lockout` | `false` | Before it changes anything, the role stops if a rule that is on would lock out the account Ansible connects as. `true` skips that stop and applies the rules anyway, with a warning in the report. See "Before you run it". |
-| `cis_skip_rules_in_use` | `false` | Some rules block a kernel module, which is a driver or filesystem type. Blocking one that the host still uses can break software or stop the host booting. `true` skips those rules. `false` applies them and shows a warning. The role always skips the `fat` module when the host uses it for its boot partition. |
+| `cis_skip_rules_in_use` | `true` | Some rules block a kernel module, which is a driver or filesystem type. Blocking one that the host still uses can break software or stop the host booting. `true` skips those rules, and the report shows them as skipped with the module in use. `false` applies them and shows a warning. The role always skips the `fat` module when the host uses it for its boot partition. |
 | `cis_report_dir` | `""` (empty) | A folder on the control node, the computer you run Ansible from. The role writes `cis_report_<host>.json` and `cis_report_<host>.csv` there. Empty means no files. A relative path starts from the folder that holds the playbook, not from the folder you ran `ansible-playbook` in. An absolute path is used as written. |
 | `cis_report_formats` | `[json, csv]` | The file formats written to `cis_report_dir`. |
 
@@ -878,7 +878,7 @@ Sections: [1.1](#11-filesystem-kernel-modules-and-partitions), [1.2](#12-package
 ### Filesystem and partitions (section 1.1)
 
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.
-- Kernel modules: blocking a module the host uses, for example `ext4` on `/`, can stop the host booting. The report warns about this. Turn the rule off, or set `cis_skip_rules_in_use: true`. The role always skips the `fat` module when the host uses it for the EFI system partition (the small boot partition, mounted at `/boot/efi`, `/efi` or `/boot/firmware`). It also skips it when `/etc/fstab` lists a vfat filesystem that is not mounted.
+- Kernel modules: blocking a module the host uses, for example `ext4` on `/`, can stop the host booting. By default (`cis_skip_rules_in_use: true`) the role skips a rule when its module is in use, and the report shows the rule as skipped with the module and where it is used, for example squashfs when snapd is installed. With `cis_skip_rules_in_use: false` the role blocks the module anyway and the report shows a warning, so turn the rule off if the host needs the module. The role always skips the `fat` module when the host uses it for the EFI system partition (the small boot partition, mounted at `/boot/efi`, `/efi` or `/boot/firmware`). It also skips it when `/etc/fstab` lists a vfat filesystem that is not mounted.
 
 ### Packages, banners and GDM (sections 1.2 to 1.7)
 
