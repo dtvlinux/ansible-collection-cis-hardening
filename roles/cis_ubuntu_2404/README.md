@@ -874,8 +874,6 @@ Sections: [1.1](#11-filesystem-kernel-modules-and-partitions), [1.2](#12-package
 
 ## What each group of rules changes
 
-The safety points are in "Before you run it". This section lists what the other rules do, grouped by benchmark section.
-
 ### Filesystem and partitions (section 1.1)
 
 - The role does not create partitions. A path that is not a separate partition is reported as manual, and its mount option rules are skipped.

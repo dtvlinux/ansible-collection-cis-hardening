@@ -1,0 +1,128 @@
+---
+# Molecule scenario for cis_ubuntu_2204 on Ubuntu 22.04 (BIOS) with
+# cis_logging_daemon: journald. Same as the ubuntu2204 scenario, plus dummy
+# journal upload settings made in prepare.yml.
+# Platform name is ubuntu-2204. BIOS boot. The VM boots the Ubuntu 22.04
+# cloud image (release 22.04 in create.yml).
+role_name_check: 0
+dependency:
+  name: galaxy
+driver:
+  name: default
+platforms:
+  - name: ubuntu-2204
+    # Set MOLECULE_VM_NAME and MOLECULE_SSH_PORT to run a second test at
+    # the same time without a clash. MOLECULE_VM_CPUS and MOLECULE_VM_MEM
+    # raise the VM size; the defaults stay modest.
+    vm_name: ${MOLECULE_VM_NAME:-ubuntu-2204}
+    port: ${MOLECULE_SSH_PORT:-2230}
+    cpus: ${MOLECULE_VM_CPUS:-2}
+    memory: ${MOLECULE_VM_MEM:-2048}
+    release: "22.04"
+provisioner:
+  name: ansible
+  log: true
+  env:
+    # Defaults match the launcher (MOLECULE_VMS_DIR).
+    ANSIBLE_COLLECTIONS_PATH: ${ANSIBLE_COLLECTIONS_PATH:-/workspace/molecule-vms/collections}
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+  config_options:
+    defaults:
+      host_key_checking: false
+      interpreter_python: auto_silent
+      timeout: 60
+      callbacks_enabled: ansible.posix.profile_tasks
+    ssh_connection:
+      pipelining: true
+      ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s -o ServerAliveInterval=30 -o ServerAliveCountMax=4
+  inventory:
+    host_vars:
+      ubuntu-2204:
+        ansible_host: 127.0.0.1
+        ansible_port: ${MOLECULE_SSH_PORT:-2230}
+        ansible_user: molecule
+        ansible_become: true
+        ansible_python_interpreter: /usr/bin/python3
+        ansible_ssh_private_key_file: ${MOLECULE_VMS_DIR:-/workspace/molecule-vms}/keys/molecule_vmkey
+        ansible_ssh_common_args: >-
+          -o StrictHostKeyChecking=no
+          -o UserKnownHostsFile=/dev/null
+          -o IdentitiesOnly=yes
+          -o ConnectTimeout=10
+          -o ServerAliveInterval=30
+          -o ServerAliveCountMax=4
+        # Level 2 rules turned on for this scenario.
+        cis_logging_daemon: journald
+        cis_journal_upload_url: https://journal-upload.test:19532
+        cis_journal_upload_server_key_file: /etc/cis_test_journal/client.key
+        cis_journal_upload_server_certificate_file: /etc/cis_test_journal/client.crt
+        cis_journal_upload_trusted_certificate_file: /etc/cis_test_journal/ca.crt
+        cis_disable_overlay: true
+        cis_disable_ip_forward: true
+        cis_set_sshd_disable_forwarding: true
+        cis_check_sudo_nopasswd: true
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it. Without this the lockout check stops the run.
+        cis_sudo_passwordless_exempt_users: [molecule]
+        # auditd (6.2) and the other level 2 rules in section 6. Immutable mode
+        # (6.2.3.20) stays off so the rules can still be loaded.
+        cis_install_auditd: true
+        cis_enable_auditd: true
+        cis_enable_audit_at_boot: true
+        cis_set_audit_backlog_limit: true
+        cis_set_auditd_max_log_file: true
+        cis_set_auditd_keep_logs: true
+        # The four action values follow the role defaults, which are CIS values.
+        cis_set_auditd_disk_full_action: true
+        cis_set_auditd_space_left_action: true
+        cis_audit_sudoers: true
+        cis_audit_user_emulation: true
+        cis_audit_sudo_log: true
+        cis_audit_time_change: true
+        cis_audit_hostname: true
+        cis_audit_issue: true
+        cis_audit_hosts: true
+        cis_audit_network: true
+        cis_audit_netplan: true
+        cis_audit_privileged: true
+        cis_audit_group: true
+        cis_audit_passwd: true
+        cis_audit_shadow: true
+        cis_audit_opasswd: true
+        cis_audit_nsswitch: true
+        cis_audit_pam: true
+        cis_audit_access: true
+        cis_audit_perm_mod: true
+        cis_audit_mounts: true
+        cis_audit_session: true
+        cis_audit_logins: true
+        cis_audit_delete: true
+        cis_audit_mac_policy: true
+        cis_audit_chcon: true
+        cis_audit_setfacl: true
+        cis_audit_chacl: true
+        cis_audit_usermod: true
+        cis_audit_kernel_modules: true
+        cis_check_audit_rules_loaded: true
+        cis_set_audit_log_dir_mode: true
+        cis_set_audit_log_mode: true
+        cis_set_audit_log_owner: true
+        cis_set_audit_log_group: true
+        cis_set_audit_conf_mode: true
+        cis_set_audit_conf_owner: true
+        cis_set_audit_conf_group: true
+        cis_set_audit_tools_mode: true
+        cis_set_audit_tools_owner: true
+        cis_set_audit_tools_group: true
+        cis_set_aide_audit_tools: true
+verifier:
+  name: ansible
+scenario:
+  name: ubuntu2204-journald
+  test_sequence:
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

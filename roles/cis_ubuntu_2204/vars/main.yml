@@ -2663,8 +2663,9 @@ __cis_ubuntu_2204_audit_rules:
         -F auid>=UID_MIN -F auid!=unset -k kernel_modules
       - -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=UID_MIN -F auid!=unset -k kernel_modules
 __cis_ubuntu_2204_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, augenrules]
-# 6.2.4: without auditd, 6.2.4.4 to 6.2.4.2 fail, as the benchmark audit does
-# when auditd.conf is missing. 6.2.4.3 to 6.2.4.10 are skipped.
+# 6.2.4: without auditd, 6.2.4.1, 6.2.4.2 and 6.2.4.4 fail, as the benchmark
+# audit does when auditd.conf is missing. 6.2.4.3 and 6.2.4.5 to 6.2.4.10 are
+# skipped.
 __cis_ubuntu_2204_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}

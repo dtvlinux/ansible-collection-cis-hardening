@@ -1,6 +1,20 @@
 ---
 # systemd-journal-upload (6.1.1.2.2) is set up before the services, so 6.1.1.2.3
 # can start it. 00_settings_check.yml has made sure the values are set.
+# The drop-in directory may not exist, so it is created first.
+- name: Create the systemd-journal-upload drop-in directory (6.1.1.2.2)
+  ansible.builtin.file:
+    path: "{{ __cis_ubuntu_2204_journal_upload_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - __cis_rule_state['cis_configure_journal_upload'].enabled
+    - "'systemd-journal-remote' in ansible_facts.packages"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}" # noqa ignore-errors
+
 - name: Configure systemd-journal-upload (6.1.1.2.2)
   ansible.builtin.copy:
     dest: "{{ __cis_ubuntu_2204_journal_upload_file }}"

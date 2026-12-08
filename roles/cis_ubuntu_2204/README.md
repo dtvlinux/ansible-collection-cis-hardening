@@ -43,7 +43,7 @@ The [collection README](https://github.com/dtvlinux/ansible-collection-cis-harde
 - A control node: the computer you run Ansible from. It needs ansible-core 2.17 or later.
 - One or more managed hosts running Ubuntu 22.04 LTS. The role stops at the start on any other system.
 - An SSH login on each managed host for an account that can use sudo. The play sets `become: true`, which makes Ansible run its tasks as root through sudo.
-- The `ansible.posix` (1.5.3 or later) and `community.general` (8.0.0 or later) collections. `ansible-galaxy` installs them with this collection.
+- The `ansible.posix` (1.5.4 or later) and `community.general` (8.0.0 or later) collections. `ansible-galaxy` installs them with this collection.
 
 ## Quick start
 
@@ -206,14 +206,14 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 
 ### Other changes that can break a host
 
-- Kernel modules: blocking one that is in use, such as `ext4` on `/`, can stop the host booting. See `cis_skip_rules_in_use`.
+- Kernel modules: blocking one that is in use, such as `ext4` on `/`, can stop the host booting. See `cis_skip_rules_in_use`. At Level 2, `cis_disable_squashfs` (1.1.1.7) blocks squashfs, which snapd needs, so installed snaps stop working after a reboot. `cis_disable_overlay` (1.1.1.6) blocks overlay, which container software such as Docker and Podman can use. Set `cis_skip_rules_in_use: true` or turn the rules off where you need them.
 - cron and at: after `cis_restrict_crontab` and `cis_restrict_at` run, only root and the users in `/etc/cron.allow` and `/etc/at.allow` can use `crontab` and `at`. Add the users first.
 - Network rules (3.3): `cis_disable_ip_forward` and the related rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) from passing traffic. The `accept_ra` rules stop the host using IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these rules off where you need them.
 - auditd disk space (6.2): see "auditd (section 6.2)" below. A full audit log disk can put the host into single-user mode.
 - Services: some rules restart services.
-- GDM: `cis_remove_gdm` (1.7.1, Level 2) removes the `gdm3` package, which is the graphical login screen. A host that uses it then starts to a text console. The rule is in the Level 2 Server profile only, so set it to `false` on Level 2 servers that need a graphical login.
+- GDM: `cis_remove_gdm` (1.7.1, Level 2) removes the `gdm3` package, which is the graphical login screen, and runs `apt autoremove`, which also removes `ubuntu-desktop` and the desktop packages that depend on it. A host that used it then starts to a text console. The rule is in the Level 2 Server profile only. With `cis_profile: auto`, a host with `gdm3`, `ubuntu-desktop` or `ubuntu-session` installed uses the Workstation profile, so the rule is skipped. It runs when `cis_profile: server` is set, or when `cis_remove_gdm: true` is set. Set it to `false` where you need a graphical login.
 - AppArmor: with `cis_apparmor_mode: enforce` (the default), 1.3.1.3 can move complain profiles to enforce mode, and 1.3.1.4 (Level 2) always does. A program that its profile does not fully cover is then blocked. Use audit mode to see the profile counts first.
-- Journal upload: with `cis_logging_daemon: journald`, the run stops at the start until the four `cis_journal_upload_*` variables are set, unless 6.1.1.2.2 and 6.1.1.2.3 are turned off.
+- Journal upload: with `cis_logging_daemon: journald`, the run stops at the start until the four `cis_journal_upload_*` variables are set, unless 6.1.1.2.2 and 6.1.1.2.3 are turned off. This applies to audit runs too.
 
 ## Reading the report
 
@@ -294,7 +294,7 @@ A rule that the report marks "manual" does not change the host. It asks you to c
 |---|---|---|---|
 | `cis_banner_text` | 1.6.1, 1.6.2, 1.6.3 | generic warning | The generic warning is written to `/etc/motd`, `/etc/issue` and `/etc/issue.net`. Replace it with your organisation's wording. |
 | `cis_gdm_banner_text` | 1.7.2 | generic warning | The same generic warning is shown on the GDM login screen. |
-| `cis_apparmor_mode` | 1.3.1.3 | `enforce` | When a loaded AppArmor profile is in neither enforce nor complain mode, every profile is set to enforce mode. This also moves profiles that were in complain mode to enforce mode, and a program that its profile does not fully cover can then be blocked. Set `complain` to have such profiles only log. 1.3.1.4 (Level 2) always uses enforce. |
+| `cis_apparmor_mode` | 1.3.1.3 | `enforce` | When a loaded AppArmor profile is in neither enforce nor complain mode, every profile is set to enforce mode. This also moves profiles that were in complain mode to enforce mode, and a program that its profile does not fully cover can then be blocked. `complain` moves every profile to complain mode, including profiles that were in enforce mode. 1.3.1.4 (Level 2) always uses enforce. |
 | `cis_grub_password_hash` | 1.4.1 | `""` (empty) | GRUB is not changed and 1.4.1 shows as manual. Make a hash with `grub-mkpasswd-pbkdf2` to apply it. |
 | `cis_ntp_daemon`, `cis_ntp_pools`, `cis_ntp_servers` | 2.3.2.1, 2.3.3.1 | `systemd-timesyncd`, Ubuntu pools, time.google.com | These public time sources are used. Set your own if the host must use internal time servers. |
 | `cis_ufw_allow_in` | 4.1.3 | `[]` (empty) | Once ufw is on with a default of deny, only the SSH ports are allowed in. Add every other port the host serves. |
@@ -395,7 +395,7 @@ The role never changes the rules below. It only reports on them, and their repor
 
 Every rule has a toggle: a variable that turns that rule on or off. If you do not set it, `cis_level` and `cis_profile` decide. Set it to `true` to always run the rule, or to `false` to never run it.
 
-In the tables, the Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile. Rules that were in earlier versions of the benchmark and are not in v3.0.0 have been removed.
+In the tables, the Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile.
 Where the role differs from the PDF:
 - 6.2.3.8 audits two kinds of file. The role has three toggles for it: `cis_audit_opasswd`, `cis_audit_nsswitch` and `cis_audit_pam`.
 - 6.1.1 has rules for both journald and rsyslog. Only the set chosen with `cis_logging_daemon` runs. The rows for the other set show as skipped.
@@ -848,8 +848,6 @@ Sections: [1.1](#11-filesystem-kernel-modules-and-partitions), [1.2](#12-package
 | `cis_set_dot_files` | 7.2.10 | Ensure local interactive user dot files access is configured | 1 | 1 |
 
 ## What each group of rules changes
-
-The safety points are in "Before you run it". This section lists what the other rules do, grouped by benchmark section.
 
 ### Filesystem and partitions (section 1.1)
 

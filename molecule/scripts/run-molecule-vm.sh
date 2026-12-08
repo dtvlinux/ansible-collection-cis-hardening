@@ -9,11 +9,11 @@
 #
 # Work directory (MOLECULE_VMS_DIR, default /workspace/molecule-vms):
 #   images/     Ubuntu cloud images and their SHA256SUMS-<release> files
+#   keys/       SSH keypair
+#   runs/NAME/  overlay, seed, pid, socket, logs
 #
 # Release: the Ubuntu release of the cloud image, 24.04 (default) or 22.04.
 # --release or MOLECULE_VM_RELEASE sets it.
-#   keys/       SSH keypair
-#   runs/NAME/  overlay, seed, pid, socket, logs
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
