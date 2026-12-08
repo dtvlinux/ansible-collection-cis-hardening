@@ -1237,18 +1237,28 @@
     # list, and must report it with the default list. The second uses an empty
     # list and must also report the files in /var/lib/private. The test file is
     # removed afterwards.
-    - name: Create an unowned test file in /opt
+    # Two unowned test files: one outside the default exclusion (/opt) and one
+    # inside it (/var/lib/private). The files of DynamicUser services in
+    # /var/lib/private are only unowned while the service is stopped, so the
+    # test file makes the result the same on every run.
+    - name: Create the unowned test files
       ansible.builtin.file:
-        path: /opt/cis_test_unowned
+        path: "{{ item }}"
         state: touch
         owner: "61234"
         group: "61234"
         mode: "0644"
+      loop:
+        - /opt/cis_test_unowned
+        - /var/lib/private/cis_test_unowned
       changed_when: true
 
-    - name: Read the owner of the unowned test file
+    - name: Read the owner of the unowned test files
       ansible.builtin.stat:
-        path: /opt/cis_test_unowned
+        path: "{{ item }}"
+      loop:
+        - /opt/cis_test_unowned
+        - /var/lib/private/cis_test_unowned
       register: unowned_test_file
 
     - name: Audit with the default unowned files exclusion
@@ -1275,24 +1285,27 @@
           {{ (lookup('ansible.builtin.file', report_root ~ '/verify-unowned-none/cis_report_' ~ inventory_hostname ~ '.json')
               | from_json).rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first }}
 
-    - name: Remove the unowned test file
+    - name: Remove the unowned test files
       ansible.builtin.file:
-        path: /opt/cis_test_unowned
+        path: "{{ item }}"
         state: absent
+      loop:
+        - /opt/cis_test_unowned
+        - /var/lib/private/cis_test_unowned
 
     - name: Check the default exclusion leaves out only /var/lib/private (7.1.12)
       ansible.builtin.assert:
         that:
-          - unowned_test_file.stat.uid == 61234
-          - unowned_test_file.stat.gid == 61234
+          - unowned_test_file.results | map(attribute='stat.uid') | list == [61234, 61234]
+          - unowned_test_file.results | map(attribute='stat.gid') | list == [61234, 61234]
           - unowned_default_row.status == 'failed'
           - unowned_default_row.detail is search('/opt/cis_test_unowned')
           - unowned_default_row.detail is not search('/var/lib/private')
           - unowned_none_row.status == 'failed'
           - unowned_none_row.detail is search('/opt/cis_test_unowned')
-          - unowned_none_row.detail is search('/var/lib/private')
+          - unowned_none_row.detail is search('/var/lib/private/cis_test_unowned')
         fail_msg: >-
-          test file owner: {{ unowned_test_file.stat.uid }}:{{ unowned_test_file.stat.gid }}.
+          test file owners: {{ unowned_test_file.results | map(attribute='stat.uid') | list }}.
           default list: {{ unowned_default_row }}.
           empty list: {{ unowned_none_row }}.
         success_msg: >-
