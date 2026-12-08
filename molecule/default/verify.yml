@@ -328,6 +328,67 @@
           - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
         fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
 
+    # The audit log mode, owner and group rules share one file call in
+    # the role. Make one audit log file mode 0666 only. The audit must show the
+    # mode rule as not compliant and the owner and group rules as passed, and
+    # the run must change the mode and report only the mode rule as changed.
+    - name: Find an audit log file
+      ansible.builtin.stat:
+        path: /var/log/audit/audit.log
+      register: audit_log_file
+
+    - name: Make the audit log file writable by everyone
+      ansible.builtin.file:
+        path: /var/log/audit/audit.log
+        mode: "0666"
+      when: audit_log_file.stat.exists
+
+    - name: Audit with one audit log file at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/audit-log-mode-audit"
+
+    - name: Apply the role with one audit log file at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2404
+      vars:
+        cis_report_dir: "{{ report_root }}/audit-log-mode-enforce"
+
+    - name: Read the audit log mode reports
+      ansible.builtin.set_fact:
+        audit_log_mode_audit: "{{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        audit_log_mode_enforce: "{{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-enforce/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Read the audit log file after the run
+      ansible.builtin.stat:
+        path: /var/log/audit/audit.log
+      register: audit_log_after
+
+    - name: Check each audit log rule reports only its own attribute
+      vars:
+        a_mode: "{{ audit_log_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_mode') | first }}"
+        a_owner: "{{ audit_log_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_owner') | first }}"
+        a_group: "{{ audit_log_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_group') | first }}"
+        e_mode: "{{ audit_log_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_mode') | first }}"
+        e_owner: "{{ audit_log_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_owner') | first }}"
+        e_group: "{{ audit_log_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_log_group') | first }}"
+      ansible.builtin.assert:
+        that:
+          - audit_log_file.stat.exists
+          - a_mode.status == 'failed'
+          - a_mode.detail == 'not compliant, would set mode'
+          - a_owner.status == 'passed'
+          - a_group.status == 'passed'
+          - e_mode.status == 'changed'
+          - e_mode.detail == 'set mode'
+          - e_owner.status == 'passed'
+          - e_group.status == 'passed'
+          - audit_log_after.stat.mode == '0640'
+        fail_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}, mode {{ audit_log_after.stat.mode }}"
+        success_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}"
+
     # 5.1.2 and 5.1.3: private host keys 0600 root:root, public host keys
     # 0644 root:root. prepare.yml made ssh_host_ed25519_key.pub 0666.
     - name: Read the SSH host key files

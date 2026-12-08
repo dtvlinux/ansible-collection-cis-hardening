@@ -11,6 +11,9 @@
 #   create:   true to create an empty file when it does not exist
 #   package:  only check when this package is installed
 #   package_missing: status when the package is not installed, default passed
+#   attribute: owner, group or mode, for a rule that is about one of them. The
+#             rule then reports a change only to that one. Default: all three.
+#             Rules that list the same path the same way share one file call.
 # A path that does not exist is compliant, unless create is set.
 
 # The groups are read once and reused by later includes. They are read again
@@ -91,7 +94,9 @@
       {%- set st = __cis_fa_stats[it.path] -%}
       {%- set groups = [it.group | default('root')] | flatten -%}
       {%- set grp = (groups | select('in', ansible_facts.getent_group) | first) | default('root', true) -%}
-      {%- set base = {'toggle': it.toggle, 'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode} -%}
+      {%- set attrs = [it.attribute] if it.attribute is defined else ['owner', 'group', 'mode'] -%}
+      {%- set base = {'owner': it.owner | default('root'), 'group': grp, 'mode': it.mode,
+                      'rule': {'toggle': it.toggle, 'attrs': attrs}} -%}
       {#- ns.pairs: the paths to set for this entry, as [path, state] -#}
       {%- set ns.pairs = [] -%}
       {%- if it.files_inside | default(false) -%}
@@ -127,15 +132,17 @@
       {%- endfor -%}
       {{ ns.out }}
 
-# A path that several rules set the same way (same key) is set once, and the
-# result is recorded for each of those rules.
+# A path that several rules set the same way (same key) is set once. rules
+# lists those rules and what each one is about. attrs is what the one call
+# sets: everything the rules are about, so a rule that is off sets nothing.
 - name: Join file access targets that are set the same way
   ansible.builtin.set_fact:
     __cis_fa_targets: >-
       {%- set ns = namespace(out=[]) -%}
       {%- for key in __cis_fa_flat | map(attribute='key') | unique -%}
       {%- set same = __cis_fa_flat | selectattr('key', 'equalto', key) | list -%}
-      {%- set ns.out = ns.out + [same[0] | combine({'toggles': same | map(attribute='toggle') | unique | list})] -%}
+      {%- set rules = same | map(attribute='rule') | unique | list -%}
+      {%- set ns.out = ns.out + [same[0] | combine({'rules': rules, 'attrs': rules | map(attribute='attrs') | flatten | unique | list})] -%}
       {%- endfor -%}
       {{ ns.out }}
 
@@ -144,9 +151,9 @@
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: "{{ item.state }}"
-    owner: "{{ item.owner }}"
-    group: "{{ item.group }}"
-    mode: "{{ item.mode }}"
+    owner: "{{ item.owner if 'owner' in item.attrs else omit }}"
+    group: "{{ item.group if 'group' in item.attrs else omit }}"
+    mode: "{{ item.mode if 'mode' in item.attrs else omit }}"
     modification_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
     access_time: "{{ 'preserve' if item.state == 'touch' else omit }}"
   loop: "{{ __cis_fa_targets }}"
@@ -157,10 +164,34 @@
   diff: true
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# One report row per rule. The file module lists in diff.before only what it
+# changed (owner, group, mode), so each rule reports a change only when the
+# change is one of its own attributes, for example the mode rule does not
+# report a changed owner. Status as in record.yml: failed task = failed,
+# changed = changed (failed in audit mode, as the host is not compliant).
 - name: Record file access results
-  ansible.builtin.import_tasks: record.yml
-  vars:
-    __cis_results:
-      - result: "{{ __cis_fa_results }}"
-        what: set owner, group and mode
-        diff_fields: true
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(rows=__cis_rows) -%}
+      {%- for r in __cis_fa_results.results | default([]) -%}
+      {%- set done = (['owner', 'group', 'mode'] | select('in', r.diff.before) | list)
+            if r.diff.before is defined and r.diff.before is mapping else [] -%}
+      {%- for rule in r.item.rules if __cis_rule_state[rule.toggle].enabled -%}
+      {%- set own = done | select('in', rule.attrs) | list -%}
+      {%- set what = ('set ' ~ (own[:-1] | join(', ') ~ (' and ' if own | length > 1 else '') ~ own[-1])
+            if own | length > 0 else 'set owner, group and mode') -%}
+      {%- if r.skipped | default(false) -%}
+      {%- set row = {'status': 'skipped', 'detail': ''} -%}
+      {%- elif r.failed | default(false) -%}
+      {%- set row = {'status': 'failed', 'detail': what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300))} -%}
+      {%- elif r.changed | default(false) and (own | length > 0 or done | length == 0) and __cis_audit -%}
+      {%- set row = {'status': 'failed', 'detail': 'not compliant, would ' ~ what} -%}
+      {%- elif r.changed | default(false) and (own | length > 0 or done | length == 0) -%}
+      {%- set row = {'status': 'changed', 'detail': what} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed', 'detail': ''} -%}
+      {%- endif -%}
+      {%- set ns.rows = ns.rows + [{'toggle': rule.toggle} | combine(row)] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.rows }}
