@@ -211,6 +211,7 @@
       ansible.builtin.apt:
         name: systemd-journal-remote
         state: present
+        update_cache: true
 
     - name: Create the test output directory for received logs
       ansible.builtin.file:
