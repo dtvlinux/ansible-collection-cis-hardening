@@ -313,8 +313,12 @@
 
     - name: Read the audit log mode reports
       ansible.builtin.set_fact:
-        audit_log_mode_audit: "{{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
-        audit_log_mode_enforce: "{{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-enforce/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        audit_log_mode_audit: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-audit/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
+        audit_log_mode_enforce: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-log-mode-enforce/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
 
     - name: Read the audit log file after the run
       ansible.builtin.stat:
@@ -341,7 +345,10 @@
           - e_owner.status == 'passed'
           - e_group.status == 'passed'
           - audit_log_after.stat.mode == '0640'
-        fail_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}, mode {{ audit_log_after.stat.mode }}"
+        fail_msg: >-
+          audit {{ [a_mode.status, a_owner.status, a_group.status] }},
+          enforce {{ [e_mode.status, e_owner.status, e_group.status] }},
+          mode {{ audit_log_after.stat.mode }}
         success_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}"
 
     # 5.1.2 and 5.1.3: private host keys 0600 root:root, public host keys

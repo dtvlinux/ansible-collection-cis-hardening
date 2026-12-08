@@ -2811,7 +2811,8 @@ __cis_ubuntu_2404_audit_access: >-
   {%- set ns = namespace(out=[]) -%}
   {#- attribute: the one thing the rule sets (the last word of its toggle: mode, owner or group) -#}
   {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
-  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/var/log/audit', 'files_inside': true, 'group': ['adm', 'root'],
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/var/log/audit', 'files_inside': true,
+        'group': ['adm', 'root'],
         'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd',
         'package_missing': 'skipped' if t == 'cis_set_audit_log_group' else 'failed'}] -%}
   {%- endfor -%}
