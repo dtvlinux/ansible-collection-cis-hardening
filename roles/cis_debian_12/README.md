@@ -219,6 +219,7 @@ The CIS Debian Linux 12 Benchmark v2.0.0 has the same rules as the CIS Ubuntu Li
 - ufw, auditd, AIDE, rsyslog and `libpam-pwquality` are not installed by default. Apply mode installs them when their rules are on, so the first run downloads packages. Audit mode reports them as not installed and installs nothing.
 - cron is not installed by default. Rule 2.4.1.1 applies only when cron is installed, so the report shows it as passed with "cron is not installed". The other cron rules pass for the same reason.
 - AppArmor is installed and on, but `apparmor-utils` is not. Rule 1.3.1.1 installs it.
+- `cis_restrict_unprivileged_unconfined` (1.3.1.4) sets the kernel parameter `kernel.apparmor_restrict_unprivileged_unconfined`. The standard Debian 12 kernel does not have this parameter, because it comes from an AppArmor kernel change that Ubuntu adds. When the running kernel does not have it, the role sets nothing and the report shows the rule as manual. Check with your security team whether that meets your policy.
 - Some rules name Ubuntu files that Debian does not use, for example `/etc/netplan` (6.2.3.9) and Automatic Error Reporting, apport (1.5.7). The role still applies them: the audit rule watches the folder in case it is created later, and apport passes when it is not installed.
 - The default time servers are the Debian pools (`0.debian.pool.ntp.org` to `3.debian.pool.ntp.org`). Set `cis_ntp_pools` and `cis_ntp_servers` if the host must use your own time servers.
 

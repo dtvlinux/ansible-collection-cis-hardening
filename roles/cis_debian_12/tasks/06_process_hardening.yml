@@ -1,10 +1,34 @@
 ---
+# 1.3.1.4: kernel.apparmor_restrict_unprivileged_unconfined comes from an
+# AppArmor kernel patch that the Debian 12 kernel does not have. When the
+# running kernel has no such setting the role cannot set it. Writing it to a
+# sysctl file would only make systemd-sysctl log an error at every boot, so the
+# role leaves it out and reports the rule as manual.
+- name: Check the kernel has apparmor_restrict_unprivileged_unconfined (1.3.1.4)
+  ansible.builtin.stat:
+    path: /proc/sys/kernel/apparmor_restrict_unprivileged_unconfined
+  register: __cis_aa_unconfined_proc
+  when: __cis_rule_state['cis_restrict_unprivileged_unconfined'].enabled
+
+- name: Report that the kernel has no apparmor_restrict_unprivileged_unconfined (1.3.1.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_restrict_unprivileged_unconfined', 'status': 'manual',
+         'detail': 'the running kernel has no kernel.apparmor_restrict_unprivileged_unconfined setting, so it cannot be set; '
+                   ~ 'check this meets site policy'}] }}
+  when:
+    - __cis_rule_state['cis_restrict_unprivileged_unconfined'].enabled
+    - not __cis_aa_unconfined_proc.stat.exists
+
 - name: Kernel parameters (1.5)
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
     tasks_from: sysctl.yml
   vars:
-    __cis_sysctl: "{{ __cis_debian_12_sysctl }}"
+    __cis_sysctl: >-
+      {{ __cis_debian_12_sysctl
+         if (__cis_aa_unconfined_proc.stat.exists | default(true))
+         else __cis_debian_12_sysctl | rejectattr('toggle', 'equalto', 'cis_restrict_unprivileged_unconfined') | list }}
     __cis_sysctl_file: "{{ __cis_debian_12_sysctl_file }}"
 
 - name: Set the core file hard limit (1.5.10)

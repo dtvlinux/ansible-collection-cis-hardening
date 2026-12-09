@@ -146,17 +146,25 @@
           - motd.pam | int >= 1
         fail_msg: "pam_motd state: {{ pam_motd.stdout }}"
 
-    - name: Read kernel.apparmor_restrict_unprivileged_unconfined (1.3.1.4)
-      ansible.builtin.command:
-        cmd: sysctl -n kernel.apparmor_restrict_unprivileged_unconfined
-      register: aa_unconfined
-      changed_when: false
+    # The Debian 12 kernel has no apparmor_restrict_unprivileged_unconfined,
+    # so the role leaves it out of the sysctl file (see the converge report
+    # check for the manual row).
+    - name: Check whether the kernel has apparmor_restrict_unprivileged_unconfined (1.3.1.4)
+      ansible.builtin.stat:
+        path: /proc/sys/kernel/apparmor_restrict_unprivileged_unconfined
+      register: aa_unconfined_proc
 
-    - name: Assert apparmor_restrict_unprivileged_unconfined is 1 (1.3.1.4)
+    - name: Read the CIS sysctl file (1.3.1.4)
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/99-cis_hardening.conf
+      register: cis_sysctl_file
+
+    - name: Assert apparmor_restrict_unprivileged_unconfined is left out when the kernel has none (1.3.1.4)
       ansible.builtin.assert:
         that:
-          - aa_unconfined.stdout == '1'
-        fail_msg: "apparmor_restrict_unprivileged_unconfined is {{ aa_unconfined.stdout }}"
+          - aa_unconfined_proc.stat.exists or
+            'apparmor_restrict_unprivileged_unconfined' not in (cis_sysctl_file.content | b64decode)
+        fail_msg: the sysctl file sets a parameter the kernel does not have
 
     - name: Check the weak dependency file (1.2.1.2)
       ansible.builtin.slurp:
@@ -442,6 +450,9 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_banner') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_apt_sources_permissions') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_cron') | first).status == 'passed'
+          - >-
+            (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_unprivileged_unconfined') | first).status
+            == ('passed' if aa_unconfined_proc.stat.exists else 'manual')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status in ['passed', 'manual']
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_ipv6_status') | first).status == 'manual'
