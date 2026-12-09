@@ -215,6 +215,14 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 - AppArmor: with `cis_apparmor_mode: enforce` (the default), 1.3.1.3 can move complain profiles to enforce mode, and 1.3.1.4 (Level 2) always does. A program that its profile does not fully cover is then blocked. Use audit mode to see the profile counts first.
 - Journal upload: with `cis_logging_daemon: journald`, the run stops at the start until the four `cis_journal_upload_*` variables are set, unless 6.1.1.2.2 and 6.1.1.2.3 are turned off. This applies to audit runs too.
 
+### Containers
+
+This role is for full machines and virtual machines (VMs), because the CIS Ubuntu Linux 22.04 LTS Benchmark is written for them. A container (for example LXC, LXD, Docker or Podman) shares the kernel of the host that runs it. The kernel is the core of the operating system that manages hardware, drivers and network settings. Because of that, rules about kernel modules, kernel parameters (sysctl), mounts, the bootloader, auditd and time synchronization fail inside a container, or change things that belong to the host. The check detects LXC/LXD, Docker, Podman, containerd, systemd-nspawn and OpenVZ containers, but not WSL (Windows Subsystem for Linux).
+
+CIS has LXD benchmarks, but only for Ubuntu 18.04: CIS Ubuntu 18.04 LXD Container Benchmark 1.0.0 and CIS Ubuntu 18.04 LXD Host Benchmark 1.0.0. There is no current CIS LXD benchmark for Ubuntu 22.04.
+
+Before it runs any rule or changes anything, the role looks at Ansible's virtualization facts. When they show that the host is a container, the run stops with a message and nothing is changed. To run the role on a container anyway, set `cis_allow_containers: true` in your group or host variables. The role then shows a warning and carries on.
+
 ## Reading the report
 
 At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. Ansible prints the report as a list in the `msg` of the task "Show the CIS report". The example below shows the lines without the quotes and commas. This is an example from an audit run:
@@ -281,6 +289,7 @@ These settings apply to every rule. Set them in your playbook or inventory.
 | `cis_audit_fail_on_noncompliance` | `false` | In audit mode, the play ends as failed if any rule is not compliant. Set `true` to use the audit as a pass or fail check in a pipeline. |
 | `cis_allow_connection_lockout` | `false` | Before it changes anything, the role stops if a rule that is on would lock out the account Ansible connects as. `true` skips that stop and applies the rules anyway, with a warning in the report. See "Before you run it". |
 | `cis_skip_rules_in_use` | `true` | Some rules block a kernel module, which is a driver or filesystem type. Blocking one that the host still uses can break software or stop the host booting. `true` skips those rules, and the report shows them as skipped with the module in use. `false` applies them and shows a warning. The role always skips the `fat` module when the host uses it for its boot partition. |
+| `cis_allow_containers` | `false` | Before it runs any rule or changes anything, the role stops if the host is a container (for example LXC, LXD, Docker or Podman). `true` runs the role on the container anyway and shows a warning. See "Containers". The check detects LXC/LXD, Docker, Podman, containerd, systemd-nspawn and OpenVZ containers, but not WSL (Windows Subsystem for Linux). |
 | `cis_report_dir` | `""` (empty) | A folder on the control node, the computer you run Ansible from. The role writes `cis_report_<host>.json` and `cis_report_<host>.csv` there. Empty means no files. A relative path starts from the folder that holds the playbook, not from the folder you ran `ansible-playbook` in. An absolute path is used as written. |
 | `cis_report_formats` | `[json, csv]` | The file formats written to `cis_report_dir`. |
 

@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    cis_ubuntu_2204, cis_ubuntu_2404 - the role now stops at the start, before it runs any rule or
+    changes anything, when the host is a container (for example LXC, LXD, Docker or Podman). Set
+    ``cis_allow_containers`` to ``true`` to run it on a container anyway.
