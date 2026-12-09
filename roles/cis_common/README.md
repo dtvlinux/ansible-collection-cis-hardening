@@ -12,7 +12,7 @@ The operating system roles use it to:
 
 These settings apply to every rule. You set them in your playbook or inventory when you use an operating system role. Each one is described, with its default, in the "General settings" table of the [cis_ubuntu_2404 role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/).
 
-`cis_level`, `cis_profile`, `cis_audit_only`, `cis_continue_on_error`, `cis_fail_on_error`, `cis_audit_fail_on_noncompliance`, `cis_allow_connection_lockout`, `cis_skip_rules_in_use`, `cis_report_dir` and `cis_report_formats`.
+`cis_level`, `cis_profile`, `cis_audit_only`, `cis_continue_on_error`, `cis_fail_on_error`, `cis_audit_fail_on_noncompliance`, `cis_allow_connection_lockout`, `cis_skip_rules_in_use`, `cis_allow_containers`, `cis_report_dir` and `cis_report_formats`.
 
 ## Requirements
 

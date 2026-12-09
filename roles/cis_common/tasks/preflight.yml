@@ -5,7 +5,12 @@
     gather_subset:
       - min
       - mounts
-  when: ansible_facts['distribution_release'] is not defined or ansible_facts['mounts'] is not defined
+      - virtual
+  when: >-
+    ansible_facts['distribution_release'] is not defined
+    or ansible_facts['mounts'] is not defined
+    or ansible_facts['virtualization_role'] is not defined
+    or ansible_facts['virtualization_type'] is not defined
 
 - name: Check the operating system
   ansible.builtin.assert:
@@ -24,6 +29,48 @@
       - cis_profile in ['auto', 'server', 'workstation']
     fail_msg: cis_level must be 1 or 2, cis_profile must be auto, server or workstation
     quiet: true
+
+# A container shares the kernel of the host that runs it, so the kernel module,
+# sysctl, mount, bootloader, auditd and time sync rules fail or change things
+# that belong to that host. The check uses ansible_virtualization_tech_guest,
+# the list of guest technologies Ansible found, so a container is also caught
+# when virtualization_type names something else (for example kvm, when a
+# container runs inside a VM). openvz is included: an OpenVZ container also
+# shares the host kernel. cis_allow_containers true runs the role anyway and
+# shows a warning.
+- name: Check whether the host is a container
+  ansible.builtin.set_fact:
+    __cis_container_types: >-
+      {%- set known = ['lxc', 'docker', 'podman', 'container', 'containerd', 'systemd-nspawn', 'openvz'] -%}
+      {%- set found = (ansible_facts['virtualization_tech_guest'] | default([])) | intersect(known) -%}
+      {%- set specific = found | reject('eq', 'container') | list -%}
+      {{ specific | sort if specific | length > 0 else found | sort }}
+
+- name: Stop when the host is a container
+  ansible.builtin.assert:
+    that: __cis_container_types | length == 0
+    fail_msg: >-
+      This host looks like a container ({{ __cis_container_types | join(', ') }}).
+      The {{ __cis_os.benchmark }} is written for full machines and virtual machines.
+      A container shares the kernel of the host that runs it, so rules about
+      kernel modules, kernel parameters (sysctl), mounts, the bootloader, auditd
+      and time synchronization fail, or change things that belong to that host.
+      Nothing was changed. To run this role on this container anyway, set
+      cis_allow_containers: true.
+    quiet: true
+  when: not (cis_allow_containers | bool)
+
+- name: Warn when the host is a container and cis_allow_containers is true
+  ansible.builtin.debug:
+    msg: >-
+      Warning: this host looks like a container ({{ __cis_container_types | join(', ') }}).
+      cis_allow_containers is true, so the run continues. Rules about kernel
+      modules, kernel parameters (sysctl), mounts, the bootloader, auditd and
+      time synchronization can fail, or change things that belong to the host
+      that runs the container.
+  when:
+    - cis_allow_containers | bool
+    - __cis_container_types | length > 0
 
 - name: Gather package facts
   ansible.builtin.package_facts:

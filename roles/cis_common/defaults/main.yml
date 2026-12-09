@@ -47,6 +47,14 @@ cis_allow_connection_lockout: false
 # when /etc/fstab lists a vfat filesystem that is not mounted.
 cis_skip_rules_in_use: true
 
+# Containers (LXC, LXD, Docker, Podman and others) share the kernel of the host
+# that runs them. The CIS operating system benchmarks are written for full
+# machines and virtual machines, so many rules cannot work inside a container.
+# false (default): the role stops at the start when the host is a container,
+#   before it checks or changes anything.
+# true: the role runs on the container anyway and shows a warning.
+cis_allow_containers: false
+
 # A folder on the control node, the computer you run Ansible from, for the
 # report files. The role writes one JSON file and one CSV file per host. Empty
 # means no files: the report appears only in the play output. A relative path
