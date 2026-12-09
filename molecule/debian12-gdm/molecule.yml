@@ -1,0 +1,70 @@
+---
+# Level 2 Workstation on Debian 12 (BIOS) with the GNOME desktop (task-gnome-desktop, gdm3) installed, so the GDM
+# rules (1.7.1 to 1.7.7) are applied. Every rule at the level is on.
+role_name_check: 0
+dependency:
+  name: galaxy
+driver:
+  name: default
+platforms:
+  - name: debian-12
+    # Set MOLECULE_VM_NAME and MOLECULE_SSH_PORT to run a second test at
+    # the same time without a clash. MOLECULE_VM_CPUS and MOLECULE_VM_MEM
+    # raise the VM size; the defaults stay modest.
+    vm_name: ${MOLECULE_VM_NAME:-debian-12}
+    port: ${MOLECULE_SSH_PORT:-2230}
+    cpus: ${MOLECULE_VM_CPUS:-2}
+    release: debian12
+    # The GNOME desktop needs more disk and RAM than a server.
+    disk: ${MOLECULE_VM_DISK:-40}
+    memory: ${MOLECULE_VM_MEM:-4096}
+provisioner:
+  name: ansible
+  log: true
+  env:
+    # Defaults match the launcher (MOLECULE_VMS_DIR).
+    ANSIBLE_COLLECTIONS_PATH: ${ANSIBLE_COLLECTIONS_PATH:-/workspace/molecule-vms/collections}
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+  config_options:
+    defaults:
+      host_key_checking: false
+      interpreter_python: auto_silent
+      timeout: 60
+      callbacks_enabled: ansible.posix.profile_tasks
+    ssh_connection:
+      pipelining: true
+      ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s -o ServerAliveInterval=30 -o ServerAliveCountMax=4
+  inventory:
+    host_vars:
+      debian-12:
+        ansible_host: 127.0.0.1
+        ansible_port: ${MOLECULE_SSH_PORT:-2230}
+        ansible_user: molecule
+        ansible_become: true
+        ansible_python_interpreter: /usr/bin/python3
+        ansible_ssh_private_key_file: ${MOLECULE_VMS_DIR:-/workspace/molecule-vms}/keys/molecule_vmkey
+        ansible_ssh_common_args: >-
+          -o StrictHostKeyChecking=no
+          -o UserKnownHostsFile=/dev/null
+          -o IdentitiesOnly=yes
+          -o ConnectTimeout=10
+          -o ServerAliveInterval=30
+          -o ServerAliveCountMax=4
+        cis_level: 2
+        cis_profile: workstation
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it.
+        cis_sudo_passwordless_exempt_users: [molecule]
+        # chrony, so the 2.3.3 rules run instead of the timesyncd ones.
+        cis_ntp_daemon: chrony
+verifier:
+  name: ansible
+scenario:
+  name: debian12-gdm
+  test_sequence:
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

@@ -1,0 +1,11 @@
+---
+bugfixes:
+  - >-
+    cis_debian_12 - CIS 1.7.7 (``cis_disable_xwayland``) now sets ``WaylandEnable=false`` in
+    ``/etc/gdm3/daemon.conf``, the GDM configuration file that Debian 12's gdm3 package ships and reads.
+    It looked for ``/etc/gdm3/custom.conf``, which Debian 12 does not have, and reported the rule as manual.
+  - >-
+    cis_debian_12 - the GDM login screen profile ``/etc/dconf/profile/gdm`` written for CIS 1.7.1 and 1.7.2
+    now keeps Debian's ``file-db:/var/lib/gdm3/greeter-dconf-defaults`` line. It pointed at
+    ``/usr/share/gdm/greeter-dconf-defaults``, an older compiled copy without Debian's own greeter
+    settings, such as Debian's login screen logo.

@@ -1329,3 +1329,5 @@
     # Last: this reboots the VM, so nothing after it sees the state before.
     - name: Reboot and check the settings after the boot
       ansible.builtin.include_tasks: "{{ playbook_dir }}/../shared/tasks/post_reboot.yml"
+      vars:
+        pr_role: cis_debian_12

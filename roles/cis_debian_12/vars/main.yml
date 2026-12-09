@@ -2301,9 +2301,15 @@ __cis_debian_12_gdm_lines:
     line: system-db:gdm
     insertafter: user-db:user
     toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
+  # Debian 12's own gdm profile (/usr/share/dconf/profile/gdm) reads the
+  # greeter defaults from /var/lib/gdm3/greeter-dconf-defaults. gdm.service
+  # compiles that database at every start from /usr/share/gdm/dconf, which
+  # includes Debian's /etc/gdm3/greeter.dconf-defaults. The shipped
+  # /usr/share/gdm/greeter-dconf-defaults is an older compiled copy without
+  # Debian's settings, so the profile keeps Debian's path.
   - path: /etc/dconf/profile/gdm
-    regexp: ^file-db:/usr/share/gdm/greeter-dconf-defaults
-    line: file-db:/usr/share/gdm/greeter-dconf-defaults
+    regexp: ^file-db:.*greeter-dconf-defaults$
+    line: file-db:/var/lib/gdm3/greeter-dconf-defaults
     insertafter: system-db:gdm
     toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
 
