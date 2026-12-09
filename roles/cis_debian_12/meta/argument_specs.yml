@@ -1,0 +1,1968 @@
+---
+argument_specs:
+  main:
+    short_description: Check or harden Debian 12 against the CIS Debian Linux 12 Benchmark v2.0.0
+    description:
+      - CIS is the Center for Internet Security. The benchmark is its security settings guide for Debian 12 (bookworm).
+      - Each item in the guide is a rule with an ID such as 5.1.20.
+      - By default the role changes the host to match the rules (apply mode). With O(cis_audit_only=true) it only checks and reports
+        (audit mode).
+      - Which rules run depends on O(cis_level) and O(cis_profile). Each rule also has a toggle variable that overrides that choice.
+      - If you do not set a toggle, O(cis_level) and O(cis_profile) decide. Set it to C(true) to always run the rule, or to C(false) to
+        never run it.
+      - Both modes end with a report that lists every rule and its result.
+      - Run audit mode first. Some rules can lock you out of the host. See the role README, "Before you run it".
+    author:
+      - Michael Lucraft (@dtvlinux)
+    options:
+      cis_level:
+        type: int
+        choices: [1, 2]
+        default: 1
+        description:
+          - 'CIS level. Level 1 is the baseline. Level 2 adds stricter rules that can reduce functionality, and includes all of Level 1.'
+          - 'Set C(2) when your security policy asks for it.'
+      cis_profile:
+        type: str
+        choices: [auto, server, workstation]
+        default: auto
+        description:
+          - 'CIS profile. Some rules differ for servers and desktops.'
+          - 'C(auto) picks C(workstation) when the package C(task-desktop), C(gdm3) or C(gnome-session) is installed, otherwise
+            C(server).'
+          - 'Set it yourself if C(auto) picks the wrong one.'
+      cis_audit_only:
+        type: bool
+        default: false
+        description:
+          - 'When C(true) the role checks and reports and changes nothing on the host. C(--check) has the same effect.'
+          - 'Use it before the first apply.'
+      cis_continue_on_error:
+        type: bool
+        default: true
+        description:
+          - 'When C(true), a failed rule is recorded in the report and the role carries on with the other rules.'
+          - 'When C(false) the role stops at the first failed rule.'
+      cis_fail_on_error:
+        type: bool
+        default: true
+        description:
+          - 'When C(true), in apply mode the play ends as failed if any rule failed.'
+      cis_allow_connection_lockout:
+        type: bool
+        default: false
+        description:
+          - 'Before it changes anything, the role checks whether a rule that is turned on would lock out the account Ansible connects
+            as. If one would, the run stops and nothing is changed.'
+          - 'The rules are 5.4.2.7 (sets C(nologin) as the shell of a system account), 5.1.20 (turns off root login over SSH, when
+            Ansible connects as root), 5.1.4 (limits SSH logins to listed users and groups that do not include the account), and 5.2.4
+            and 5.2.5 (remove passwordless sudo from the account).'
+          - 'Set C(true) to apply the rules anyway. The report then shows a warning for each.'
+          - 'Audit runs never stop. They always show the warning.'
+      cis_audit_fail_on_noncompliance:
+        type: bool
+        default: false
+        description:
+          - 'When C(true), in audit mode the play ends as failed if any rule is not compliant.'
+          - 'Use it to make an audit a pass or fail check.'
+      cis_skip_rules_in_use:
+        type: bool
+        default: true
+        description:
+          - 'Some rules block a kernel module (a driver or filesystem type). Blocking one the host still uses can break software or
+            stop the host booting. For example, snapd uses squashfs.'
+          - 'When C(true), the role skips those rules. The report shows them as skipped and says which module is in use and where.
+            When C(false), it applies them and shows a warning in the report.'
+          - 'The role always skips the fat module when the host uses it for the EFI system partition (the small boot partition at
+            /boot/efi, /efi or /boot/firmware), or when /etc/fstab lists a vfat filesystem that is not mounted.'
+      cis_allow_containers:
+        type: bool
+        default: false
+        description:
+          - 'Containers (LXC, LXD, Docker, Podman and others) share the kernel of the host that runs them. The CIS operating
+            system benchmarks are written for full machines and virtual machines, so many rules cannot work inside a container.'
+          - 'When C(false), the role stops at the start when the host is a container, before it runs any rule or changes anything.'
+          - 'Set C(true) to run the role on a container anyway. The role then shows a warning.'
+      cis_report_dir:
+        type: str
+        default: ""
+        description:
+          - 'A folder on the control node, the computer you run Ansible from, for the report files. The role writes
+            C(cis_report_<host>.json) and C(cis_report_<host>.csv) there.'
+          - 'Empty means no files. The report then appears only in the play output.'
+          - 'A relative path starts from the folder that holds the playbook, not from the folder you ran C(ansible-playbook) in.'
+          - 'An absolute path is used as written. A leading C(~) is expanded.'
+      cis_report_formats:
+        type: list
+        elements: str
+        choices: [json, csv]
+        default: [json, csv]
+        description:
+          - 'The file formats written to O(cis_report_dir).'
+      cis_banner_text:
+        type: str
+        default: |
+          #--------------------------------------------------------------#
+          #                                                              #
+          #               WARNING - AUTHORIZED ACCESS ONLY               #
+          #                                                              #
+          #  This system is intended for authorized business use only.   #
+          #  All activity on this system is monitored and recorded.      #
+          #                                                              #
+          #  Unauthorized access or use is prohibited and may be subject #
+          #  to disciplinary action and/or legal prosecution.            #
+          #                                                              #
+          #  By logging in, you consent to this monitoring.              #
+          #                                                              #
+          #--------------------------------------------------------------#
+        description:
+          - 'The warning shown before login and after login, written to /etc/motd, /etc/issue and /etc/issue.net (1.6.1 to 1.6.3).'
+          - 'Replace it with your organisation''s wording.'
+      cis_gdm_banner_text:
+        type: str
+        default: |
+          WARNING - AUTHORIZED ACCESS ONLY
+
+          This system is intended for authorized
+          business use only.
+
+          All activity on this system is
+          monitored and recorded.
+
+          Unauthorized access or use is prohibited
+          and may be subject to disciplinary action
+          and/or legal prosecution.
+
+          By logging in, you consent to this
+          monitoring.
+        description:
+          - 'The warning on the graphical (GDM) login screen (1.7.1). Only used on hosts with GDM installed.'
+      cis_sshd_banner_file:
+        type: path
+        default: /etc/issue.net
+        description:
+          - 'The file whose text sshd shows before SSH login (1.6.5).'
+      cis_pam_motd_text:
+        type: str
+        description:
+          - 'Text for the message that PAM (the Linux login system) shows at login, for rule 1.6.4. It defaults to the value of
+            O(cis_banner_text).'
+          - 'It must not contain C(\\v), C(\\r), C(\\m), C(\\s) or the operating system name, because those reveal system details. The
+            role rejects such a value and the rule fails.'
+      cis_pam_motd_file:
+        type: path
+        default: /etc/cis_pam_motd
+        description:
+          - 'The file that holds the text from O(cis_pam_motd_text), for rule 1.6.4. The role points the PAM C(motd=) setting at it.'
+      cis_grub_password_user:
+        type: str
+        default: root
+        description:
+          - 'The user name for the GRUB bootloader password (1.4.1).'
+      cis_grub_password_hash:
+        type: str
+        default: ""
+        description:
+          - 'The hashed GRUB password. Make one with C(grub-mkpasswd-pbkdf2).'
+          - 'While empty, the role does not change GRUB and 1.4.1 shows as manual.'
+      cis_grub_unrestricted_boot:
+        type: bool
+        default: true
+        description:
+          - 'Lets the normal boot entries start without the GRUB password. Only the GRUB editor and command line ask for it.'
+          - 'Set C(false) to ask for the password at every boot, which stops unattended reboots.'
+      cis_ptrace_scope:
+        type: int
+        choices: [1, 2, 3]
+        default: 1
+        description:
+          - 'Controls which processes may attach a debugger to or inspect another process (1.5.3).'
+          - 'At C(1), a process can inspect only its own child processes. At C(2), only administrators can attach a debugger to a
+            process. At C(3), nobody can.'
+      cis_sshd_ciphers:
+        type: str
+        default: -3des-cbc,aes128-cbc,aes192-cbc,aes256-cbc,chacha20-poly1305@openssh.com
+        description:
+          - 'The encryption methods sshd must not offer (5.1.6).'
+          - 'A leading C(-) means remove these from the OpenSSH default list. Change it only to match your own policy.'
+      cis_sshd_kex_algorithms:
+        type: str
+        default: -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
+        description:
+          - 'The key exchange methods sshd must not offer (5.1.12).'
+          - 'A leading C(-) means remove these from the OpenSSH default list. Change it only to match your own policy.'
+      cis_sshd_macs:
+        type: str
+        default: "-hmac-md5,hmac-md5-96,hmac-ripemd160,hmac-sha1-96,umac-64@openssh.com,\
+          hmac-md5-etm@openssh.com,hmac-md5-96-etm@openssh.com,hmac-ripemd160-etm@openssh.com,\
+          hmac-sha1-96-etm@openssh.com,umac-64-etm@openssh.com,umac-128-etm@openssh.com"
+        description:
+          - 'The message authentication codes (MACs) sshd must not offer (5.1.15).'
+          - 'A leading C(-) means remove these from the OpenSSH default list. Change it only to match your own policy.'
+      cis_sshd_client_alive_interval:
+        type: int
+        default: 15
+        description:
+          - 'Seconds between sshd''s checks that an idle SSH client is still there (5.1.7). Must be above 0.'
+      cis_sshd_client_alive_count_max:
+        type: int
+        default: 3
+        description:
+          - 'How many unanswered checks sshd allows before it ends the session (5.1.7). Must be above 0.'
+          - 'With the defaults, a session whose client stops answering ends after about 45 seconds.'
+      cis_sshd_login_grace_time:
+        type: int
+        default: 60
+        description:
+          - 'Seconds a user has to finish logging in before sshd disconnects (5.1.13). 60 or less.'
+      cis_sshd_log_level:
+        type: str
+        choices: [VERBOSE, INFO]
+        default: VERBOSE
+        description:
+          - 'How much sshd logs (5.1.14). C(VERBOSE) also records the fingerprint of the key used to log in.'
+      cis_sshd_max_auth_tries:
+        type: int
+        default: 4
+        description:
+          - 'Login attempts allowed per SSH connection (5.1.16). 4 or less.'
+          - 'A user with many keys in their SSH agent can run out of tries before the right key is offered.'
+      cis_sshd_max_startups:
+        type: str
+        default: "10:30:60"
+        description:
+          - 'Limits connections that have not logged in yet (5.1.17).'
+          - 'With C(10:30:60), when 10 are waiting sshd refuses 30 percent of new ones, rising to all of them at 60.'
+      cis_sshd_max_sessions:
+        type: int
+        default: 10
+        description:
+          - 'Open sessions allowed per SSH connection (5.1.18). 10 or less.'
+      cis_sshd_allow_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Users allowed to log in over SSH (5.1.4).'
+          - 'While this and O(cis_sshd_allow_groups) are both empty, the role does not restrict SSH logins and the rule shows as manual.'
+          - 'When you set either list, include the account Ansible connects as. Otherwise the run stops before it changes anything.'
+      cis_sshd_allow_groups:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Groups allowed to log in over SSH (5.1.4).'
+      cis_sshd_listen_addresses:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Network addresses sshd listens on (5.1.24). While empty, the rule shows as manual.'
+      cis_sudo_logfile:
+        type: path
+        default: /var/log/sudo.log
+        description:
+          - 'The file where sudo records every command it runs (5.2.3).'
+      cis_sudo_timestamp_timeout:
+        type: int
+        default: 15
+        description:
+          - 'Minutes sudo remembers a password before it asks again (5.2.6). 15 or less.'
+      cis_sudo_passwordless_exempt_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Users who keep passwordless sudo (the C(NOPASSWD) tag and the C(!authenticate) option) when 5.2.4 and 5.2.5 are on.'
+          - 'A sudo line is kept only when every user it names is listed, and a C(Defaults:user) line only when the user is listed.'
+          - 'Add the account Ansible connects as. If it would lose passwordless sudo and is not exempt, the run stops before any change.'
+          - 'List key-only accounts here too, or they lose sudo.'
+      cis_sudo_passwordless_exempt_groups:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Groups, written without the C(%), that keep passwordless sudo when 5.2.4 and 5.2.5 are on.'
+          - 'Use it for a group the account Ansible connects as is in, for example C(ansible).'
+      cis_su_group:
+        type: str
+        default: sugroup
+        description:
+          - 'The group allowed to use C(su), the command that switches user (5.2.7).'
+          - 'The role creates it empty, so only root can use C(su). Use C(sudo) instead afterwards.'
+      cis_faillock_deny:
+        type: int
+        default: 5
+        description:
+          - 'Failed password attempts before the account is locked (5.3.3.1.1). 5 or less.'
+      cis_faillock_unlock_time:
+        type: int
+        default: 900
+        description:
+          - 'Seconds a locked account stays locked, then unlocks by itself (5.3.3.1.2).'
+          - 'C(0) means it stays locked until an administrator unlocks it. Otherwise 900 or more.'
+      cis_faillock_root_unlock_time:
+        type: int
+        default: 60
+        description:
+          - 'The same as O(cis_faillock_unlock_time), for root, when O(cis_set_faillock_root) is on (5.3.3.1.3). 60 or more.'
+      cis_pwquality_difok:
+        type: int
+        default: 2
+        description:
+          - 'How many characters of a new password must differ from the old one (5.3.3.2.1).'
+      cis_pwquality_minlen:
+        type: int
+        default: 14
+        description:
+          - 'Shortest password allowed, in characters (5.3.3.2.2).'
+      cis_pwquality_minclass:
+        type: int
+        default: 4
+        description:
+          - 'How many kinds of character a password needs: lower case, upper case, digits and symbols (5.3.3.2.3).'
+      cis_pwquality_maxrepeat:
+        type: int
+        default: 3
+        description:
+          - 'Most times the same character may repeat in a row, as in C(aaaa) (5.3.3.2.4).'
+      cis_pwquality_maxsequence:
+        type: int
+        default: 3
+        description:
+          - 'Longest run of consecutive characters allowed, as in C(abcd) or C(1234) (5.3.3.2.5).'
+      cis_pwhistory_remember:
+        type: int
+        default: 24
+        description:
+          - 'How many previous passwords a user cannot reuse (5.3.3.3.1).'
+      cis_pass_max_days:
+        type: int
+        default: 365
+        description:
+          - 'Days a password stays valid before it must be changed (5.4.1.1). Written as C(PASS_MAX_DAYS) in /etc/login.defs.'
+      cis_pass_min_days:
+        type: int
+        default: 1
+        description:
+          - 'Days a user must wait before changing a password again (5.4.1.2).'
+      cis_pass_warn_age:
+        type: int
+        default: 7
+        description:
+          - 'Days before a password expires that the user gets a warning (5.4.1.3).'
+      cis_encrypt_method:
+        type: str
+        choices: [YESCRYPT, SHA512]
+        default: YESCRYPT
+        description:
+          - 'How passwords are hashed for storage (5.4.1.4).'
+      cis_inactive_days:
+        type: int
+        default: 45
+        description:
+          - 'Days after a password expires before the account is locked (5.4.1.5).'
+      cis_password_aging_existing_users:
+        type: bool
+        default: false
+        description:
+          - 'By default the aging settings apply only to users created after the run, and the report lists existing users that do not
+            match.'
+          - 'Set C(true) to also change existing users with C(chage), the Linux command that sets password aging.'
+          - 'A user whose password is already older than O(cis_pass_max_days) plus O(cis_inactive_days) would be locked at once. That
+            user is instead told to choose a new password at the next login (C(chage -d 0)).'
+          - 'Root and the account Ansible connects as are never changed, because a forced password change would break their
+            non-interactive logins.'
+      cis_password_aging_exclude_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'More accounts to leave out of the aging changes, such as service accounts.'
+          - 'The report shows each one as a warning, not as a failure.'
+      cis_shell_timeout:
+        type: int
+        default: 900
+        description:
+          - 'Seconds of idle time before a login shell logs out (5.4.3.2). The role sets C(TMOUT), the shell variable for this, as
+            read-only.'
+      cis_default_umask:
+        type: str
+        default: "027"
+        description:
+          - 'The default permissions mask for new files (5.4.3.3).'
+          - 'C(027) means the owner keeps full access, the group cannot write, and everyone else has no access.'
+      cis_journald_rotation:
+        type: dict
+        default: {}
+        description:
+          - When journald starts new log files and how much space it uses, for rule 6.1.1.1.5. The role writes the values to its own
+            journald settings file, C(/etc/systemd/journald.conf.d/60-cis_hardening.conf).
+          - While empty, the rule shows as manual, the report shows the current values and rotation is not changed.
+          - Size values (SystemMaxUse, SystemKeepFree, RuntimeMaxUse, RuntimeKeepFree) are a
+            number with an optional K, M, G or T suffix, or a percentage, as in journald.conf.
+          - MaxFileSec is a systemd time span, for example C(1month), C(1week) or C(0).
+        options:
+          SystemMaxUse:
+            type: str
+            description: Most disk space the persistent journal may use, for example C(1G).
+          SystemKeepFree:
+            type: str
+            description: Disk space the persistent journal leaves free, for example C(500M).
+          RuntimeMaxUse:
+            type: str
+            description: Most space the volatile journal in /run may use, for example C(200M).
+          RuntimeKeepFree:
+            type: str
+            description: Space the volatile journal leaves free in /run, for example C(50M).
+          MaxFileSec:
+            type: str
+            description: Longest time one journal file is kept before rotation, for example C(1month).
+      cis_rsyslog_remote_host:
+        type: str
+        default: ""
+        description:
+          - 'The host that rsyslog sends logs to (6.1.2.5). While empty, the rule shows as manual.'
+      cis_rsyslog_remote_port:
+        type: int
+        default: 514
+        description:
+          - 'The port of that host. When 6.1.2.9 is on, use the port the log host uses for TLS, usually 6514.'
+      cis_rsyslog_ca_file:
+        type: path
+        default: /etc/ssl/certs/ca-certificates.crt
+        description:
+          - 'The certificate authority (CA) file used to check the log host when logs are sent over TLS (6.1.2.10).'
+      cis_audit_backlog_limit:
+        type: int
+        default: 8192
+        description:
+          - 'How many audit events can wait in the kernel queue (6.2.1.4). Needs a reboot to take effect.'
+      cis_auditd_max_log_file:
+        type: int
+        default: 8
+        description:
+          - 'Size in MB at which auditd starts a new log file (6.2.2.1).'
+      cis_auditd_disk_full_action:
+        type: str
+        default: single
+        choices: [syslog, halt, single]
+        description:
+          - 'What auditd does when the audit disk is full (6.2.2.3).'
+          - 'C(single) puts the host into single-user mode, a minimal maintenance mode with no network login. C(halt) shuts the host down.'
+      cis_auditd_disk_error_action:
+        type: str
+        default: syslog
+        choices: [syslog, single, halt]
+        description:
+          - 'What auditd does when the audit disk reports an error (6.2.2.3).'
+          - 'C(syslog) writes a warning to syslog. C(single) and C(halt) are also allowed.'
+      cis_auditd_space_left_action:
+        type: str
+        default: email
+        choices: [syslog, email, exec, single, halt]
+        description:
+          - 'What auditd does when space is getting low (6.2.2.4).'
+          - 'C(email) sends mail to root and writes to syslog. It needs a working mail transfer agent on the host, otherwise it only logs.'
+      cis_auditd_admin_space_left_action:
+        type: str
+        default: single
+        choices: [syslog, single, halt]
+        description:
+          - 'What auditd does when space is very low (6.2.2.4).'
+          - 'C(single) puts the host into single-user mode. C(halt) shuts the host down.'
+      cis_unowned_files_exclude_paths:
+        type: list
+        elements: str
+        default:
+          - /var/lib/private
+        description:
+          - 'Paths that the check for files without an owner or group (7.1.12) leaves out, with everything under them.'
+          - 'The default, C(/var/lib/private), holds the files of services that systemd runs as a temporary user (DynamicUser).
+            The owner of those files exists only while the service runs, so they always look unowned.'
+          - 'Set an empty list to check every path.'
+      cis_aide_init:
+        type: bool
+        default: true
+        description:
+          - 'Build the AIDE database when there is none (6.3.1). This reads the whole file system and can take several minutes.'
+          - 'Set C(false) to build it yourself.'
+      cis_ufw_allow_ssh:
+        type: bool
+        default: true
+        description:
+          - 'Before ufw is turned on, allow the SSH ports that sshd is using, read from C(sshd -T).'
+          - 'Set C(false) only if O(cis_ufw_allow_in) already allows your SSH connection.'
+      cis_ufw_allow_in:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - 'More incoming ufw rules. Each item has C(port), C(proto), C(from_ip) and C(comment).'
+      cis_ufw_allow_out:
+        type: list
+        elements: dict
+        default:
+          - port: '53'
+            proto: any
+            comment: DNS
+          - port: '67'
+            proto: udp
+            comment: DHCP
+          - port: '80'
+            proto: tcp
+            comment: HTTP
+          - port: '123'
+            proto: udp
+            comment: NTP
+          - port: '443'
+            proto: tcp
+            comment: HTTPS
+        description:
+          - 'Outgoing ufw rules. Each item has C(port), C(proto), C(to_ip) and C(comment).'
+          - 'Used only when O(cis_set_ufw_default_outgoing) is on. Any other outgoing traffic is blocked.'
+      cis_ufw_default_incoming:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description:
+          - 'The policy for incoming traffic that no rule matches. C(deny) drops it silently. C(reject) drops it and sends an error
+            back to the sender.'
+      cis_ufw_default_outgoing:
+        type: str
+        choices: [deny, reject]
+        default: deny
+        description:
+          - 'The policy for outgoing traffic that no rule matches, when O(cis_set_ufw_default_outgoing) is on.'
+      cis_ntp_daemon:
+        type: str
+        choices: [systemd-timesyncd, chrony]
+        default: systemd-timesyncd
+        description: The time service to use, C(systemd-timesyncd) or C(chrony). The role removes the other one.
+      cis_ntp_pools:
+        type: list
+        elements: dict
+        default:
+          - name: 0.debian.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 1.debian.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 2.debian.pool.ntp.org
+            options: iburst maxsources 2
+          - name: 3.debian.pool.ntp.org
+            options: iburst maxsources 2
+        description:
+          - Time server pools. Each item has C(name) and C(options).
+          - C(options) is a chrony setting and is used only when O(cis_ntp_daemon) is C(chrony).
+      cis_ntp_servers:
+        type: list
+        elements: dict
+        default:
+          - name: time.google.com
+            options: iburst
+        description:
+          - Time servers. Each item has C(name) and C(options).
+          - C(options) is a chrony setting and is used only when O(cis_ntp_daemon) is C(chrony).
+      cis_disable_cramfs:
+        type: bool
+        description:
+          - "1.1.1.1 Ensure cramfs kernel module is not available."
+      cis_disable_freevxfs:
+        type: bool
+        description:
+          - "1.1.1.2 Ensure freevxfs kernel module is not available."
+      cis_disable_hfs:
+        type: bool
+        description:
+          - "1.1.1.3 Ensure hfs kernel module is not available."
+      cis_disable_hfsplus:
+        type: bool
+        description:
+          - "1.1.1.4 Ensure hfsplus kernel module is not available."
+      cis_disable_jffs2:
+        type: bool
+        description:
+          - "1.1.1.5 Ensure jffs2 kernel module is not available."
+      cis_disable_overlay:
+        type: bool
+        description:
+          - "1.1.1.6 Ensure overlay kernel module is not available."
+      cis_disable_squashfs:
+        type: bool
+        description:
+          - "1.1.1.7 Ensure squashfs kernel module is not available."
+      cis_disable_udf:
+        type: bool
+        description:
+          - "1.1.1.8 Ensure udf kernel module is not available."
+      cis_disable_firewire_core:
+        type: bool
+        description:
+          - "1.1.1.9 Ensure firewire-core kernel module is not available."
+      cis_disable_usb_storage:
+        type: bool
+        description:
+          - "1.1.1.10 Ensure usb-storage kernel module is not available."
+      cis_disable_afs:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_ceph:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_exfat:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_ext4:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_fat:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_fscache:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_fuse:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_gfs2:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_nfs:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_nfsd:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_disable_smbfs_common:
+        type: bool
+        description:
+          - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
+      cis_check_tmp_partition:
+        type: bool
+        description:
+          - "1.1.2.1.1 Ensure /tmp is tmpfs or a separate partition."
+      cis_set_tmp_nodev:
+        type: bool
+        description:
+          - "1.1.2.1.2 Ensure nodev option set on /tmp partition."
+      cis_set_tmp_nosuid:
+        type: bool
+        description:
+          - "1.1.2.1.3 Ensure nosuid option set on /tmp partition."
+      cis_set_tmp_noexec:
+        type: bool
+        description:
+          - "1.1.2.1.4 Ensure noexec option set on /tmp partition."
+      cis_check_dev_shm_partition:
+        type: bool
+        description:
+          - "1.1.2.2.1 Ensure /dev/shm is tmpfs or a separate partition."
+      cis_set_dev_shm_nodev:
+        type: bool
+        description:
+          - "1.1.2.2.2 Ensure nodev option set on /dev/shm partition."
+      cis_set_dev_shm_nosuid:
+        type: bool
+        description:
+          - "1.1.2.2.3 Ensure nosuid option set on /dev/shm partition."
+      cis_set_dev_shm_noexec:
+        type: bool
+        description:
+          - "1.1.2.2.4 Ensure noexec option set on /dev/shm partition."
+      cis_check_home_partition:
+        type: bool
+        description:
+          - "1.1.2.3.1 Ensure separate partition exists for /home."
+      cis_set_home_nodev:
+        type: bool
+        description:
+          - "1.1.2.3.2 Ensure nodev option set on /home partition."
+      cis_set_home_nosuid:
+        type: bool
+        description:
+          - "1.1.2.3.3 Ensure nosuid option set on /home partition."
+      cis_check_var_partition:
+        type: bool
+        description:
+          - "1.1.2.4.1 Ensure separate partition exists for /var."
+      cis_set_var_nodev:
+        type: bool
+        description:
+          - "1.1.2.4.2 Ensure nodev option set on /var partition."
+      cis_set_var_nosuid:
+        type: bool
+        description:
+          - "1.1.2.4.3 Ensure nosuid option set on /var partition."
+      cis_check_var_tmp_partition:
+        type: bool
+        description:
+          - "1.1.2.5.1 Ensure separate partition exists for /var/tmp."
+      cis_set_var_tmp_nodev:
+        type: bool
+        description:
+          - "1.1.2.5.2 Ensure nodev option set on /var/tmp partition."
+      cis_set_var_tmp_nosuid:
+        type: bool
+        description:
+          - "1.1.2.5.3 Ensure nosuid option set on /var/tmp partition."
+      cis_set_var_tmp_noexec:
+        type: bool
+        description:
+          - "1.1.2.5.4 Ensure noexec option set on /var/tmp partition."
+      cis_check_var_log_partition:
+        type: bool
+        description:
+          - "1.1.2.6.1 Ensure separate partition exists for /var/log."
+      cis_set_var_log_nodev:
+        type: bool
+        description:
+          - "1.1.2.6.2 Ensure nodev option set on /var/log partition."
+      cis_set_var_log_nosuid:
+        type: bool
+        description:
+          - "1.1.2.6.3 Ensure nosuid option set on /var/log partition."
+      cis_set_var_log_noexec:
+        type: bool
+        description:
+          - "1.1.2.6.4 Ensure noexec option set on /var/log partition."
+      cis_check_var_log_audit_partition:
+        type: bool
+        description:
+          - "1.1.2.7.1 Ensure separate partition exists for /var/log/audit."
+      cis_set_var_log_audit_nodev:
+        type: bool
+        description:
+          - "1.1.2.7.2 Ensure nodev option set on /var/log/audit partition."
+      cis_set_var_log_audit_nosuid:
+        type: bool
+        description:
+          - "1.1.2.7.3 Ensure nosuid option set on /var/log/audit partition."
+      cis_set_var_log_audit_noexec:
+        type: bool
+        description:
+          - "1.1.2.7.4 Ensure noexec option set on /var/log/audit partition."
+      cis_check_apt_signed_by:
+        type: bool
+        description:
+          - "1.2.1.1 Ensure the source.list and .source files use the Signed-By option."
+      cis_disable_apt_weak_dependencies:
+        type: bool
+        description:
+          - "1.2.1.2 Ensure weak dependencies are configured."
+      cis_set_apt_key_permissions:
+        type: bool
+        description:
+          - "1.2.1.3 Ensure access to gpg key files are configured."
+      cis_set_apt_trusted_gpg_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.4 Ensure access to /etc/apt/trusted.gpg.d directory is configured."
+      cis_set_apt_auth_conf_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.5 Ensure access to /etc/apt/auth.conf.d directory is configured."
+      cis_set_apt_auth_conf_permissions:
+        type: bool
+        description:
+          - "1.2.1.6 Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured."
+      cis_set_keyrings_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.7 Ensure access to /usr/share/keyrings directory is configured."
+      cis_set_apt_sources_dir_permissions:
+        type: bool
+        description:
+          - "1.2.1.8 Ensure access to /etc/apt/sources.list.d directory is configured."
+      cis_set_apt_sources_permissions:
+        type: bool
+        description:
+          - "1.2.1.9 Ensure access to files in /etc/apt/sources.list.d are configured."
+      cis_check_package_updates:
+        type: bool
+        description:
+          - "1.2.2.1 Ensure updates, patches, and additional security software are installed."
+      cis_install_apparmor:
+        type: bool
+        description:
+          - "1.3.1.1 Ensure apparmor packages are installed."
+      cis_enable_apparmor_bootloader:
+        type: bool
+        description:
+          - "1.3.1.2 Ensure AppArmor is enabled."
+      cis_enforce_apparmor_profiles:
+        type: bool
+        description:
+          - "1.3.1.3 Ensure all AppArmor Profiles are enforcing."
+      cis_restrict_unprivileged_unconfined:
+        type: bool
+        description:
+          - "1.3.1.4 Ensure apparmor_restrict_unprivileged_unconfined is enabled."
+      cis_set_grub_password:
+        type: bool
+        description:
+          - "1.4.1 Ensure bootloader password is set."
+      cis_set_grub_cfg_permissions:
+        type: bool
+        description:
+          - "1.4.2 Ensure access to bootloader config is configured."
+      cis_set_protected_hardlinks:
+        type: bool
+        description:
+          - "1.5.1 Ensure fs.protected_hardlinks is configured."
+      cis_set_protected_symlinks:
+        type: bool
+        description:
+          - "1.5.2 Ensure fs.protected_symlinks is configured."
+      cis_restrict_ptrace:
+        type: bool
+        description:
+          - "1.5.3 Ensure kernel.yama.ptrace_scope is configured."
+      cis_set_suid_dumpable:
+        type: bool
+        description:
+          - "1.5.4 Ensure fs.suid_dumpable is configured."
+      cis_set_dmesg_restrict:
+        type: bool
+        description:
+          - "1.5.5 Ensure kernel.dmesg_restrict is configured."
+      cis_remove_prelink:
+        type: bool
+        description:
+          - "1.5.6 Ensure prelink is not installed."
+      cis_disable_apport:
+        type: bool
+        description:
+          - "1.5.7 Ensure Automatic Error Reporting is configured."
+      cis_set_kptr_restrict:
+        type: bool
+        description:
+          - "1.5.8 Ensure kernel.kptr_restrict is configured."
+      cis_enable_aslr:
+        type: bool
+        description:
+          - "1.5.9 Ensure kernel.randomize_va_space is configured."
+      cis_set_core_hard_limit:
+        type: bool
+        description:
+          - "1.5.10 Ensure core file size is configured."
+      cis_set_coredump_process_size_max:
+        type: bool
+        description:
+          - "1.5.11 Ensure systemd-coredump ProcessSizeMax is configured."
+      cis_set_coredump_storage:
+        type: bool
+        description:
+          - "1.5.12 Ensure systemd-coredump Storage is configured."
+      cis_configure_motd:
+        type: bool
+        description:
+          - "1.6.1 Ensure /etc/motd is configured."
+      cis_configure_issue:
+        type: bool
+        description:
+          - "1.6.2 Ensure /etc/issue is configured."
+      cis_configure_issue_net:
+        type: bool
+        description:
+          - "1.6.3 Ensure /etc/issue.net is configured."
+      cis_check_pam_motd:
+        type: bool
+        description:
+          - "1.6.4 Ensure pam_motd is configured."
+          - Writes C(cis_pam_motd_text) to C(cis_pam_motd_file) and points pam_motd at that file.
+      cis_configure_sshd_banner:
+        type: bool
+        description:
+          - "1.6.5 Ensure sshd warning Banner is configured."
+      cis_set_motd_permissions:
+        type: bool
+        description:
+          - "1.6.6 Ensure access to /etc/motd is configured."
+      cis_set_issue_permissions:
+        type: bool
+        description:
+          - "1.6.7 Ensure access to /etc/issue is configured."
+      cis_set_issue_net_permissions:
+        type: bool
+        description:
+          - "1.6.8 Ensure access to /etc/issue.net is configured."
+      cis_set_pam_motd_permissions:
+        type: bool
+        description:
+          - "1.6.9 Ensure access to pam_motd file is configured."
+      cis_set_sshd_banner_permissions:
+        type: bool
+        description:
+          - "1.6.10 Ensure access to sshd warning banner is configured."
+      cis_configure_gdm_banner:
+        type: bool
+        description:
+          - "1.7.1 Ensure GDM login banner is configured."
+      cis_lock_gdm_banner:
+        type: bool
+        description:
+          - "1.7.1 Ensure GDM login banner is configured."
+      cis_disable_gdm_user_list:
+        type: bool
+        description:
+          - "1.7.2 Ensure GDM disable-user-list is configured."
+      cis_lock_gdm_user_list:
+        type: bool
+        description:
+          - "1.7.2 Ensure GDM disable-user-list is configured."
+      cis_configure_gdm_screen_lock:
+        type: bool
+        description:
+          - "1.7.3 Ensure GDM screen lock is configured."
+      cis_lock_gdm_screen_lock:
+        type: bool
+        description:
+          - "1.7.3 Ensure GDM screen lock is configured."
+      cis_disable_gdm_automount:
+        type: bool
+        description:
+          - "1.7.4 Ensure GDM automount is configured."
+      cis_lock_gdm_automount:
+        type: bool
+        description:
+          - "1.7.4 Ensure GDM automount is configured."
+      cis_enable_gdm_autorun_never:
+        type: bool
+        description:
+          - "1.7.5 Ensure GDM autorun-never is configured."
+      cis_lock_gdm_autorun_never:
+        type: bool
+        description:
+          - "1.7.5 Ensure GDM autorun-never is configured."
+      cis_disable_xdmcp:
+        type: bool
+        description:
+          - "1.7.6 Ensure XDMCP is not enabled."
+      cis_disable_xwayland:
+        type: bool
+        description:
+          - "1.7.7 Ensure Xwayland is configured."
+      cis_disable_autofs:
+        type: bool
+        description:
+          - "2.1.1 Ensure autofs services are not in use."
+      cis_configure_mta_local_only:
+        type: bool
+        description:
+          - "2.1.2 Ensure mail transfer agents are configured for local-only mode."
+      cis_disable_avahi:
+        type: bool
+        description:
+          - "2.1.3 Ensure avahi daemon services are not in use."
+      cis_check_listening_services:
+        type: bool
+        description:
+          - "2.1.4 Ensure only approved services are listening on a network interface."
+      cis_disable_dhcp_server:
+        type: bool
+        description:
+          - "2.1.5 Ensure dhcp server services are not in use."
+      cis_disable_web_server:
+        type: bool
+        description:
+          - "2.1.6 Ensure web server services are not in use."
+      cis_disable_dns_server:
+        type: bool
+        description:
+          - "2.1.7 Ensure dns server services are not in use."
+      cis_disable_ftp_server:
+        type: bool
+        description:
+          - "2.1.8 Ensure ftp server services are not in use."
+      cis_disable_dnsmasq:
+        type: bool
+        description:
+          - "2.1.9 Ensure dnsmasq services are not in use."
+      cis_disable_ldap_server:
+        type: bool
+        description:
+          - "2.1.10 Ensure ldap server services are not in use."
+      cis_disable_mail_access_server:
+        type: bool
+        description:
+          - "2.1.11 Ensure message access server services are not in use."
+      cis_disable_nfs_server:
+        type: bool
+        description:
+          - "2.1.12 Ensure network file system services are not in use."
+      cis_disable_nis_server:
+        type: bool
+        description:
+          - "2.1.13 Ensure nis server services are not in use."
+      cis_disable_print_server:
+        type: bool
+        description:
+          - "2.1.14 Ensure print server services are not in use."
+      cis_disable_rpcbind:
+        type: bool
+        description:
+          - "2.1.15 Ensure rpcbind services are not in use."
+      cis_disable_rsync:
+        type: bool
+        description:
+          - "2.1.16 Ensure rsync services are not in use."
+      cis_disable_samba:
+        type: bool
+        description:
+          - "2.1.17 Ensure samba file server services are not in use."
+      cis_disable_snmp:
+        type: bool
+        description:
+          - "2.1.18 Ensure snmp services are not in use."
+      cis_disable_telnet_server:
+        type: bool
+        description:
+          - "2.1.19 Ensure telnet server services are not in use."
+      cis_disable_tftp_server:
+        type: bool
+        description:
+          - "2.1.20 Ensure tftp server services are not in use."
+      cis_disable_web_proxy:
+        type: bool
+        description:
+          - "2.1.21 Ensure web proxy server services are not in use."
+      cis_disable_xinetd:
+        type: bool
+        description:
+          - "2.1.22 Ensure xinetd services are not in use."
+      cis_remove_xserver:
+        type: bool
+        description:
+          - "2.1.23 Ensure X window server services are not in use."
+      cis_remove_nis_client:
+        type: bool
+        description:
+          - "2.2.1 Ensure nis client is not installed."
+      cis_remove_rsh_client:
+        type: bool
+        description:
+          - "2.2.2 Ensure rsh client is not installed."
+      cis_remove_talk_client:
+        type: bool
+        description:
+          - "2.2.3 Ensure talk client is not installed."
+      cis_remove_telnet_client:
+        type: bool
+        description:
+          - "2.2.4 Ensure telnet client is not installed."
+      cis_remove_ldap_client:
+        type: bool
+        description:
+          - "2.2.5 Ensure ldap client is not installed."
+      cis_remove_ftp_client:
+        type: bool
+        description:
+          - "2.2.6 Ensure ftp client is not installed."
+      cis_use_single_time_daemon:
+        type: bool
+        description:
+          - "2.3.1.1 Ensure a single time synchronization daemon is in use."
+      cis_configure_timesyncd:
+        type: bool
+        description:
+          - "2.3.2.1 Ensure systemd-timesyncd configured with authorized timeserver."
+      cis_enable_timesyncd:
+        type: bool
+        description:
+          - "2.3.2.2 Ensure systemd-timesyncd is enabled and running."
+      cis_configure_chrony:
+        type: bool
+        description:
+          - "2.3.3.1 Ensure chrony is configured."
+      cis_run_chrony_as_chrony_user:
+        type: bool
+        description:
+          - "2.3.3.2 Ensure chrony is running as user _chrony."
+      cis_enable_chrony:
+        type: bool
+        description:
+          - "2.3.3.3 Ensure chrony is enabled and running."
+      cis_enable_cron:
+        type: bool
+        description:
+          - "2.4.1.1 Ensure cron daemon is enabled and active."
+      cis_set_crontab_permissions:
+        type: bool
+        description:
+          - "2.4.1.2 Ensure access to /etc/crontab is configured."
+      cis_set_cron_hourly_permissions:
+        type: bool
+        description:
+          - "2.4.1.3 Ensure access to /etc/cron.hourly is configured."
+      cis_set_cron_daily_permissions:
+        type: bool
+        description:
+          - "2.4.1.4 Ensure access to /etc/cron.daily is configured."
+      cis_set_cron_weekly_permissions:
+        type: bool
+        description:
+          - "2.4.1.5 Ensure access to /etc/cron.weekly is configured."
+      cis_set_cron_monthly_permissions:
+        type: bool
+        description:
+          - "2.4.1.6 Ensure access to /etc/cron.monthly is configured."
+      cis_set_cron_yearly_permissions:
+        type: bool
+        description:
+          - "2.4.1.7 Ensure access to /etc/cron.yearly is configured."
+      cis_set_cron_d_permissions:
+        type: bool
+        description:
+          - "2.4.1.8 Ensure access to /etc/cron.d is configured."
+      cis_restrict_crontab:
+        type: bool
+        description:
+          - "2.4.1.9 Ensure access to crontab is configured."
+      cis_restrict_at:
+        type: bool
+        description:
+          - "2.4.2.1 Ensure access to at is configured."
+      cis_check_ipv6_status:
+        type: bool
+        description:
+          - "3.1.1 Ensure IPv6 status is identified."
+      cis_disable_wireless:
+        type: bool
+        description:
+          - "3.1.2 Ensure wireless interfaces are not available."
+      cis_disable_bluetooth:
+        type: bool
+        description:
+          - "3.1.3 Ensure bluetooth services are not in use."
+      cis_disable_atm:
+        type: bool
+        description:
+          - "3.2.1 Ensure atm kernel module is not available."
+      cis_disable_can:
+        type: bool
+        description:
+          - "3.2.2 Ensure can kernel module is not available."
+      cis_disable_dccp:
+        type: bool
+        description:
+          - "3.2.3 Ensure dccp kernel module is not available."
+      cis_disable_rds:
+        type: bool
+        description:
+          - "3.2.4 Ensure rds kernel module is not available."
+      cis_disable_sctp:
+        type: bool
+        description:
+          - "3.2.5 Ensure sctp kernel module is not available."
+      cis_disable_tipc:
+        type: bool
+        description:
+          - "3.2.6 Ensure tipc kernel module is not available."
+      cis_disable_ip_forward:
+        type: bool
+        description:
+          - "3.3.1.1 Ensure net.ipv4.ip_forward is configured."
+      cis_disable_ipv4_all_forwarding:
+        type: bool
+        description:
+          - "3.3.1.2 Ensure net.ipv4.conf.all.forwarding is configured."
+      cis_disable_ipv4_default_forwarding:
+        type: bool
+        description:
+          - "3.3.1.3 Ensure net.ipv4.conf.default.forwarding is configured."
+      cis_disable_ipv4_all_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.4 Ensure net.ipv4.conf.all.send_redirects is configured."
+      cis_disable_ipv4_default_send_redirects:
+        type: bool
+        description:
+          - "3.3.1.5 Ensure net.ipv4.conf.default.send_redirects is configured."
+      cis_ignore_bogus_icmp_responses:
+        type: bool
+        description:
+          - "3.3.1.6 Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured."
+      cis_ignore_icmp_broadcasts:
+        type: bool
+        description:
+          - "3.3.1.7 Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured."
+      cis_disable_ipv4_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.8 Ensure net.ipv4.conf.all.accept_redirects is configured."
+      cis_disable_ipv4_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.1.9 Ensure net.ipv4.conf.default.accept_redirects is configured."
+      cis_disable_ipv4_all_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.10 Ensure net.ipv4.conf.all.secure_redirects is configured."
+      cis_disable_ipv4_default_secure_redirects:
+        type: bool
+        description:
+          - "3.3.1.11 Ensure net.ipv4.conf.default.secure_redirects is configured."
+      cis_enable_ipv4_all_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.12 Ensure net.ipv4.conf.all.rp_filter is configured."
+      cis_enable_ipv4_default_rp_filter:
+        type: bool
+        description:
+          - "3.3.1.13 Ensure net.ipv4.conf.default.rp_filter is configured."
+      cis_disable_ipv4_all_source_route:
+        type: bool
+        description:
+          - "3.3.1.14 Ensure net.ipv4.conf.all.accept_source_route is configured."
+      cis_disable_ipv4_default_source_route:
+        type: bool
+        description:
+          - "3.3.1.15 Ensure net.ipv4.conf.default.accept_source_route is configured."
+      cis_enable_ipv4_all_log_martians:
+        type: bool
+        description:
+          - "3.3.1.16 Ensure net.ipv4.conf.all.log_martians is configured."
+      cis_enable_ipv4_default_log_martians:
+        type: bool
+        description:
+          - "3.3.1.17 Ensure net.ipv4.conf.default.log_martians is configured."
+      cis_enable_tcp_syncookies:
+        type: bool
+        description:
+          - "3.3.1.18 Ensure net.ipv4.tcp_syncookies is configured."
+      cis_disable_ipv6_all_forwarding:
+        type: bool
+        description:
+          - "3.3.2.1 Ensure net.ipv6.conf.all.forwarding is configured."
+      cis_disable_ipv6_default_forwarding:
+        type: bool
+        description:
+          - "3.3.2.2 Ensure net.ipv6.conf.default.forwarding is configured."
+      cis_disable_ipv6_all_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.3 Ensure net.ipv6.conf.all.accept_redirects is configured."
+      cis_disable_ipv6_default_accept_redirects:
+        type: bool
+        description:
+          - "3.3.2.4 Ensure net.ipv6.conf.default.accept_redirects is configured."
+      cis_disable_ipv6_all_source_route:
+        type: bool
+        description:
+          - "3.3.2.5 Ensure net.ipv6.conf.all.accept_source_route is configured."
+      cis_disable_ipv6_default_source_route:
+        type: bool
+        description:
+          - "3.3.2.6 Ensure net.ipv6.conf.default.accept_source_route is configured."
+      cis_disable_ipv6_all_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.7 Ensure net.ipv6.conf.all.accept_ra is configured."
+      cis_disable_ipv6_default_accept_ra:
+        type: bool
+        description:
+          - "3.3.2.8 Ensure net.ipv6.conf.default.accept_ra is configured."
+      cis_install_ufw:
+        type: bool
+        description:
+          - "4.1.1 Ensure ufw is installed."
+      cis_enable_ufw:
+        type: bool
+        description:
+          - "4.1.2 Ensure ufw service is configured."
+      cis_set_ufw_default_incoming:
+        type: bool
+        description:
+          - "4.1.3 Ensure ufw incoming default is configured."
+      cis_set_ufw_default_outgoing:
+        type: bool
+        description:
+          - "4.1.4 Ensure ufw outgoing default is configured."
+      cis_set_ufw_default_routed:
+        type: bool
+        description:
+          - "4.1.5 Ensure ufw routed default is configured."
+      cis_set_sshd_config_permissions:
+        type: bool
+        description:
+          - "5.1.1 Ensure access to /etc/ssh/sshd_config is configured."
+      cis_set_ssh_private_key_permissions:
+        type: bool
+        description:
+          - "5.1.2 Ensure access to SSH private host key files is configured."
+      cis_set_ssh_public_key_permissions:
+        type: bool
+        description:
+          - "5.1.3 Ensure access to SSH public host key files is configured."
+      cis_configure_sshd_access:
+        type: bool
+        description:
+          - "5.1.4 Ensure sshd access is configured."
+      cis_set_sshd_banner:
+        type: bool
+        description:
+          - "5.1.5 Ensure sshd Banner is configured."
+      cis_set_sshd_ciphers:
+        type: bool
+        description:
+          - "5.1.6 Ensure sshd Ciphers are configured."
+      cis_set_sshd_client_alive:
+        type: bool
+        description:
+          - "5.1.7 Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured."
+      cis_set_sshd_disable_forwarding:
+        type: bool
+        description:
+          - "5.1.8 Ensure sshd DisableForwarding is enabled."
+      cis_disable_sshd_gssapi:
+        type: bool
+        description:
+          - "5.1.9 Ensure sshd GSSAPIAuthentication is disabled."
+      cis_disable_sshd_hostbased_auth:
+        type: bool
+        description:
+          - "5.1.10 Ensure sshd HostbasedAuthentication is disabled."
+      cis_set_sshd_ignore_rhosts:
+        type: bool
+        description:
+          - "5.1.11 Ensure sshd IgnoreRhosts is enabled."
+      cis_set_sshd_kex_algorithms:
+        type: bool
+        description:
+          - "5.1.12 Ensure sshd KexAlgorithms is configured."
+      cis_set_sshd_login_grace_time:
+        type: bool
+        description:
+          - "5.1.13 Ensure sshd LoginGraceTime is configured."
+      cis_set_sshd_log_level:
+        type: bool
+        description:
+          - "5.1.14 Ensure sshd LogLevel is configured."
+      cis_set_sshd_macs:
+        type: bool
+        description:
+          - "5.1.15 Ensure sshd MACs are configured."
+      cis_set_sshd_max_auth_tries:
+        type: bool
+        description:
+          - "5.1.16 Ensure sshd MaxAuthTries is configured."
+      cis_set_sshd_max_startups:
+        type: bool
+        description:
+          - "5.1.17 Ensure sshd MaxStartups is configured."
+      cis_set_sshd_max_sessions:
+        type: bool
+        description:
+          - "5.1.18 Ensure sshd MaxSessions is configured."
+      cis_disable_sshd_empty_passwords:
+        type: bool
+        description:
+          - "5.1.19 Ensure sshd PermitEmptyPasswords is disabled."
+      cis_disable_sshd_root_login:
+        type: bool
+        description:
+          - "5.1.20 Ensure sshd PermitRootLogin is disabled."
+      cis_disable_sshd_user_environment:
+        type: bool
+        description:
+          - "5.1.21 Ensure sshd PermitUserEnvironment is disabled."
+      cis_enable_sshd_use_pam:
+        type: bool
+        description:
+          - "5.1.22 Ensure sshd UsePAM is enabled."
+      cis_check_sshd_pq_kex:
+        type: bool
+        description:
+          - "5.1.23 Ensure sshd post-quantum cryptography key exchange algorithms are configured."
+      cis_set_sshd_listen_address:
+        type: bool
+        description:
+          - "5.1.24 Ensure sshd ListenAddress is configured."
+      cis_install_sudo:
+        type: bool
+        description:
+          - "5.2.1 Ensure sudo is installed."
+      cis_set_sudo_use_pty:
+        type: bool
+        description:
+          - "5.2.2 Ensure sudo commands use pty."
+      cis_set_sudo_logfile:
+        type: bool
+        description:
+          - "5.2.3 Ensure sudo log file exists."
+      cis_check_sudo_nopasswd:
+        type: bool
+        description:
+          - "5.2.4 Ensure users must provide password for escalation."
+          - Removes the C(NOPASSWD) tag from /etc/sudoers, /etc/sudoers.d and the files they include, so sudo asks for the user's password.
+          - Users and groups in O(cis_sudo_passwordless_exempt_users) and O(cis_sudo_passwordless_exempt_groups) are skipped.
+          - The benchmark's own fix removes the whole line. The role removes only the tag. The benchmark's audit check passes either
+            way, and the user keeps sudo.
+          - A user with no usable password, such as a key-only account, cannot use sudo after the tag is removed. The report names each
+            such user.
+          - This is a Level 2 rule.
+      cis_check_sudo_authenticate:
+        type: bool
+        description:
+          - "5.2.5 Ensure re-authentication for privilege escalation is not disabled globally."
+          - Removes C(!authenticate) from C(Defaults) lines in the same files, except for O(cis_sudo_passwordless_exempt_users) and
+            O(cis_sudo_passwordless_exempt_groups).
+          - This is a Level 1 rule, so the default level runs it.
+      cis_set_sudo_timestamp_timeout:
+        type: bool
+        description:
+          - "5.2.6 Ensure sudo timestamp_timeout is configured."
+      cis_restrict_su:
+        type: bool
+        description:
+          - "5.2.7 Ensure access to the su command is restricted."
+      cis_install_pam_runtime:
+        type: bool
+        description:
+          - "5.3.1.1 Ensure latest version of pam is installed."
+      cis_install_pam_modules:
+        type: bool
+        description:
+          - "5.3.1.2 Ensure latest version of libpam-modules is installed."
+      cis_install_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.1.3 Ensure latest version of libpam-pwquality is installed."
+      cis_install_cracklib_runtime:
+        type: bool
+        description:
+          - "5.3.1.4 Ensure latest version of cracklib-runtime is installed."
+      cis_enable_pam_unix:
+        type: bool
+        description:
+          - "5.3.2.1 Ensure pam_unix module is enabled."
+      cis_enable_pam_faillock:
+        type: bool
+        description:
+          - "5.3.2.2 Ensure pam_faillock module is enabled."
+      cis_enable_pam_pwquality:
+        type: bool
+        description:
+          - "5.3.2.3 Ensure pam_pwquality module is enabled."
+      cis_enable_pam_pwhistory:
+        type: bool
+        description:
+          - "5.3.2.4 Ensure pam_pwhistory module is enabled."
+      cis_set_faillock_deny:
+        type: bool
+        description:
+          - "5.3.3.1.1 Ensure password failed attempts lockout is configured."
+      cis_set_faillock_unlock_time:
+        type: bool
+        description:
+          - "5.3.3.1.2 Ensure password unlock time is configured."
+      cis_set_faillock_root:
+        type: bool
+        description:
+          - "5.3.3.1.3 Ensure password failed attempts lockout includes root account."
+      cis_set_pwquality_difok:
+        type: bool
+        description:
+          - "5.3.3.2.1 Ensure password number of changed characters is configured."
+      cis_set_pwquality_minlen:
+        type: bool
+        description:
+          - "5.3.3.2.2 Ensure password length is configured."
+      cis_set_pwquality_complexity:
+        type: bool
+        description:
+          - "5.3.3.2.3 Ensure password complexity is configured."
+      cis_set_pwquality_maxrepeat:
+        type: bool
+        description:
+          - "5.3.3.2.4 Ensure password same consecutive characters is configured."
+      cis_set_pwquality_maxsequence:
+        type: bool
+        description:
+          - "5.3.3.2.5 Ensure password maximum sequential characters is configured."
+      cis_enable_pwquality_dictcheck:
+        type: bool
+        description:
+          - "5.3.3.2.6 Ensure password dictionary check is enabled."
+      cis_enable_pwquality_enforcing:
+        type: bool
+        description:
+          - "5.3.3.2.7 Ensure password quality checking is enforced."
+      cis_set_pwquality_root:
+        type: bool
+        description:
+          - "5.3.3.2.8 Ensure password quality is enforced for the root user."
+      cis_set_pwhistory_remember:
+        type: bool
+        description:
+          - "5.3.3.3.1 Ensure password history remember is configured."
+      cis_set_pwhistory_root:
+        type: bool
+        description:
+          - "5.3.3.3.2 Ensure password history is enforced for the root user."
+      cis_set_pwhistory_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.3.3 Ensure pam_pwhistory includes use_authtok."
+      cis_remove_pam_unix_nullok:
+        type: bool
+        description:
+          - "5.3.3.4.1 Ensure pam_unix does not include nullok."
+      cis_remove_pam_unix_remember:
+        type: bool
+        description:
+          - "5.3.3.4.2 Ensure pam_unix does not include remember."
+      cis_set_pam_unix_hashing:
+        type: bool
+        description:
+          - "5.3.3.4.3 Ensure pam_unix includes a strong password hashing algorithm."
+      cis_set_pam_unix_use_authtok:
+        type: bool
+        description:
+          - "5.3.3.4.4 Ensure pam_unix includes use_authtok."
+      cis_set_pass_max_days:
+        type: bool
+        description:
+          - "5.4.1.1 Ensure password expiration is configured."
+      cis_set_pass_min_days:
+        type: bool
+        description:
+          - "5.4.1.2 Ensure minimum password days is configured."
+      cis_set_pass_warn_age:
+        type: bool
+        description:
+          - "5.4.1.3 Ensure password expiration warning days is configured."
+      cis_set_encrypt_method:
+        type: bool
+        description:
+          - "5.4.1.4 Ensure strong password hashing algorithm is configured."
+      cis_set_inactive_lock:
+        type: bool
+        description:
+          - "5.4.1.5 Ensure inactive password lock is configured."
+      cis_check_password_change_dates:
+        type: bool
+        description:
+          - "5.4.1.6 Ensure all users last password change date is in the past."
+      cis_check_uid_0:
+        type: bool
+        description:
+          - "5.4.2.1 Ensure root is the only UID 0 account."
+      cis_check_root_gid_0:
+        type: bool
+        description:
+          - "5.4.2.2 Ensure root is the only GID 0 account."
+      cis_check_group_gid_0:
+        type: bool
+        description:
+          - "5.4.2.3 Ensure group root is the only GID 0 group."
+      cis_check_root_access:
+        type: bool
+        description:
+          - "5.4.2.4 Ensure root account access is controlled."
+      cis_set_root_path:
+        type: bool
+        description:
+          - "5.4.2.5 Ensure root path integrity."
+      cis_set_root_umask:
+        type: bool
+        description:
+          - "5.4.2.6 Ensure root user umask is configured."
+      cis_set_system_account_shells:
+        type: bool
+        description:
+          - "5.4.2.7 Ensure system accounts do not have a valid login shell."
+      cis_lock_nologin_accounts:
+        type: bool
+        description:
+          - "5.4.2.8 Ensure accounts without a valid login shell are locked."
+      cis_remove_nologin_from_shells:
+        type: bool
+        description:
+          - "5.4.3.1 Ensure nologin is not listed in /etc/shells."
+      cis_set_shell_timeout:
+        type: bool
+        description:
+          - "5.4.3.2 Ensure default user shell timeout is configured."
+      cis_set_default_umask:
+        type: bool
+        description:
+          - "5.4.3.3 Ensure default user umask is configured."
+      cis_enable_journald:
+        type: bool
+        description:
+          - "6.1.1.1.1 Ensure journald service is active."
+      cis_disable_journal_remote:
+        type: bool
+        description:
+          - "6.1.1.1.2 Ensure systemd-journal-remote service is not in use."
+      cis_set_journald_forward_to_syslog:
+        type: bool
+        description:
+          - "6.1.1.1.3 Ensure journald is configured to send logs to rsyslog."
+      cis_check_journald_file_access:
+        type: bool
+        description:
+          - "6.1.1.1.4 Ensure journald log file access is configured."
+      cis_check_journald_rotation:
+        type: bool
+        description:
+          - "6.1.1.1.5 Ensure journald log file rotation is configured."
+      cis_set_journald_storage:
+        type: bool
+        description:
+          - "6.1.1.1.6 Ensure journald Storage is configured."
+      cis_set_journald_compress:
+        type: bool
+        description:
+          - "6.1.1.1.7 Ensure journald Compress is configured."
+      cis_install_rsyslog:
+        type: bool
+        description:
+          - "6.1.2.1 Ensure rsyslog is installed."
+      cis_enable_rsyslog:
+        type: bool
+        description:
+          - "6.1.2.2 Ensure rsyslog service is enabled and active."
+      cis_set_rsyslog_file_create_mode:
+        type: bool
+        description:
+          - "6.1.2.3 Ensure rsyslog log file creation mode is configured."
+      cis_check_rsyslog_logging:
+        type: bool
+        description:
+          - "6.1.2.4 Ensure rsyslog logging is configured."
+      cis_set_rsyslog_remote_host:
+        type: bool
+        description:
+          - "6.1.2.5 Ensure rsyslog is configured to send logs to a remote log host."
+      cis_disable_rsyslog_receive:
+        type: bool
+        description:
+          - "6.1.2.6 Ensure rsyslog is not configured to receive logs from a remote client."
+      cis_check_logrotate:
+        type: bool
+        description:
+          - "6.1.2.7 Ensure logrotate is configured."
+      cis_install_rsyslog_gnutls:
+        type: bool
+        description:
+          - "6.1.2.8 Ensure rsyslog-gnutls is installed."
+      cis_set_rsyslog_forward_gtls:
+        type: bool
+        description:
+          - "6.1.2.9 Ensure rsyslog forwarding uses gtls."
+      cis_set_rsyslog_ca_file:
+        type: bool
+        description:
+          - "6.1.2.10 Ensure rsyslog CA certificates are configured."
+      cis_set_logfile_access:
+        type: bool
+        description:
+          - "6.1.3.1 Ensure access to all logfiles has been configured."
+      cis_install_auditd:
+        type: bool
+        description:
+          - "6.2.1.1 Ensure auditd packages are installed."
+      cis_enable_auditd:
+        type: bool
+        description:
+          - "6.2.1.2 Ensure auditd service is enabled and active."
+      cis_enable_audit_at_boot:
+        type: bool
+        description:
+          - "6.2.1.3 Ensure auditing for processes that start prior to auditd is enabled."
+      cis_set_audit_backlog_limit:
+        type: bool
+        description:
+          - "6.2.1.4 Ensure audit_backlog_limit is configured."
+      cis_set_auditd_max_log_file:
+        type: bool
+        description:
+          - "6.2.2.1 Ensure audit log storage size is configured."
+      cis_set_auditd_keep_logs:
+        type: bool
+        description:
+          - "6.2.2.2 Ensure audit logs are not automatically deleted."
+      cis_set_auditd_disk_full_action:
+        type: bool
+        description:
+          - "6.2.2.3 Ensure system is disabled when audit logs are full."
+      cis_set_auditd_space_left_action:
+        type: bool
+        description:
+          - "6.2.2.4 Ensure system warns when audit logs are low on space."
+      cis_audit_sudoers:
+        type: bool
+        description:
+          - "6.2.3.1 Ensure changes to system administration scope (sudoers) is collected."
+      cis_audit_user_emulation:
+        type: bool
+        description:
+          - "6.2.3.2 Ensure actions as another user are always logged."
+      cis_audit_sudo_log:
+        type: bool
+        description:
+          - "6.2.3.3 Ensure events that modify the sudo log file are collected."
+      cis_audit_time_change:
+        type: bool
+        description:
+          - "6.2.3.4 Ensure events that modify date and time information are collected."
+      cis_audit_hostname:
+        type: bool
+        description:
+          - "6.2.3.5 Ensure events that modify sethostname and setdomainname are collected."
+      cis_audit_issue:
+        type: bool
+        description:
+          - "6.2.3.6 Ensure events that modify /etc/issue and /etc/issue.net are collected."
+      cis_audit_hosts:
+        type: bool
+        description:
+          - "6.2.3.7 Ensure events that modify /etc/hosts and /etc/hostname are collected."
+      cis_audit_network:
+        type: bool
+        description:
+          - "6.2.3.8 Ensure events that modify /etc/network and /etc/networks are collected."
+      cis_audit_netplan:
+        type: bool
+        description:
+          - "6.2.3.9 Ensure events that modify /etc/netplan are collected."
+      cis_audit_privileged:
+        type: bool
+        description:
+          - "6.2.3.10 Ensure use of privileged commands are collected."
+      cis_audit_group:
+        type: bool
+        description:
+          - "6.2.3.11 Ensure events that modify /etc/group information are collected."
+      cis_audit_passwd:
+        type: bool
+        description:
+          - "6.2.3.12 Ensure events that modify /etc/passwd information are collected."
+      cis_audit_shadow:
+        type: bool
+        description:
+          - "6.2.3.13 Ensure events that modify /etc/shadow and /etc/gshadow are collected."
+      cis_audit_opasswd:
+        type: bool
+        description:
+          - "6.2.3.14 Ensure events that modify /etc/security/opasswd are collected."
+      cis_audit_nsswitch:
+        type: bool
+        description:
+          - "6.2.3.15 Ensure events that modify /etc/nsswitch.conf file are collected."
+      cis_audit_pam:
+        type: bool
+        description:
+          - "6.2.3.16 Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected."
+      cis_audit_access:
+        type: bool
+        description:
+          - "6.2.3.17 Ensure unsuccessful file access attempts are collected."
+      cis_audit_perm_mod:
+        type: bool
+        description:
+          - "6.2.3.18 Ensure discretionary access control permission modification events are collected."
+      cis_audit_mounts:
+        type: bool
+        description:
+          - "6.2.3.19 Ensure successful file system mounts are collected."
+      cis_audit_session:
+        type: bool
+        description:
+          - "6.2.3.20 Ensure session initiation information is collected."
+      cis_audit_logins:
+        type: bool
+        description:
+          - "6.2.3.21 Ensure login and logout events are collected."
+      cis_audit_delete:
+        type: bool
+        description:
+          - "6.2.3.22 Ensure file deletion events by users are collected."
+      cis_audit_mac_policy:
+        type: bool
+        description:
+          - "6.2.3.23 Ensure events that modify the system's Mandatory Access Controls are collected."
+      cis_audit_chcon:
+        type: bool
+        description:
+          - "6.2.3.24 Ensure successful and unsuccessful attempts to use the chcon command are collected."
+      cis_audit_setfacl:
+        type: bool
+        description:
+          - "6.2.3.25 Ensure successful and unsuccessful attempts to use the setfacl command are collected."
+      cis_audit_chacl:
+        type: bool
+        description:
+          - "6.2.3.26 Ensure successful and unsuccessful attempts to use the chacl command are collected."
+      cis_audit_usermod:
+        type: bool
+        description:
+          - "6.2.3.27 Ensure successful and unsuccessful attempts to use the usermod command are collected."
+      cis_audit_kernel_modules:
+        type: bool
+        description:
+          - "6.2.3.28 Ensure kernel module loading unloading and modification is collected."
+      cis_set_audit_immutable:
+        type: bool
+        description:
+          - "6.2.3.29 Ensure the audit configuration is immutable."
+      cis_check_audit_rules_loaded:
+        type: bool
+        description:
+          - "6.2.3.30 Ensure the running and on disk configuration is the same."
+      cis_set_audit_log_dir_mode:
+        type: bool
+        description:
+          - "6.2.4.1 Ensure the audit log file directory mode is configured."
+      cis_set_audit_log_mode:
+        type: bool
+        description:
+          - "6.2.4.2 Ensure audit log files mode is configured."
+      cis_set_audit_log_owner:
+        type: bool
+        description:
+          - "6.2.4.3 Ensure audit log files owner is configured."
+      cis_set_audit_log_group:
+        type: bool
+        description:
+          - "6.2.4.4 Ensure audit log files group owner is configured."
+      cis_set_audit_conf_mode:
+        type: bool
+        description:
+          - "6.2.4.5 Ensure audit configuration files mode is configured."
+      cis_set_audit_conf_owner:
+        type: bool
+        description:
+          - "6.2.4.6 Ensure audit configuration files owner is configured."
+      cis_set_audit_conf_group:
+        type: bool
+        description:
+          - "6.2.4.7 Ensure audit configuration files group owner is configured."
+      cis_set_audit_tools_mode:
+        type: bool
+        description:
+          - "6.2.4.8 Ensure audit tools mode is configured."
+      cis_set_audit_tools_owner:
+        type: bool
+        description:
+          - "6.2.4.9 Ensure audit tools owner is configured."
+      cis_set_audit_tools_group:
+        type: bool
+        description:
+          - "6.2.4.10 Ensure audit tools group owner is configured."
+      cis_install_aide:
+        type: bool
+        description:
+          - "6.3.1 Ensure AIDE is installed."
+      cis_enable_aide_check:
+        type: bool
+        description:
+          - "6.3.2 Ensure filesystem integrity is regularly checked."
+      cis_set_aide_audit_tools:
+        type: bool
+        description:
+          - "6.3.3 Ensure cryptographic mechanisms are used to protect the integrity of audit tools."
+      cis_set_passwd_permissions:
+        type: bool
+        description:
+          - "7.1.1 Ensure access to /etc/passwd is configured."
+      cis_set_passwd_backup_permissions:
+        type: bool
+        description:
+          - "7.1.2 Ensure access to /etc/passwd- is configured."
+      cis_set_group_permissions:
+        type: bool
+        description:
+          - "7.1.3 Ensure access to /etc/group is configured."
+      cis_set_group_backup_permissions:
+        type: bool
+        description:
+          - "7.1.4 Ensure access to /etc/group- is configured."
+      cis_set_shadow_permissions:
+        type: bool
+        description:
+          - "7.1.5 Ensure access to /etc/shadow is configured."
+      cis_set_shadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.6 Ensure access to /etc/shadow- is configured."
+      cis_set_gshadow_permissions:
+        type: bool
+        description:
+          - "7.1.7 Ensure access to /etc/gshadow is configured."
+      cis_set_gshadow_backup_permissions:
+        type: bool
+        description:
+          - "7.1.8 Ensure access to /etc/gshadow- is configured."
+      cis_set_shells_permissions:
+        type: bool
+        description:
+          - "7.1.9 Ensure access to /etc/shells is configured."
+      cis_set_opasswd_permissions:
+        type: bool
+        description:
+          - "7.1.10 Ensure access to /etc/security/opasswd is configured."
+      cis_secure_world_writable:
+        type: bool
+        description:
+          - "7.1.11 Ensure world writable files and directories are secured."
+      cis_check_unowned_files:
+        type: bool
+        description:
+          - "7.1.12 Ensure no files or directories without an owner and a group exist."
+      cis_check_suid_sgid_files:
+        type: bool
+        description:
+          - "7.1.13 Ensure SUID and SGID files are reviewed."
+      cis_check_shadowed_passwords:
+        type: bool
+        description:
+          - "7.2.1 Ensure accounts in /etc/passwd use shadowed passwords."
+      cis_check_empty_passwords:
+        type: bool
+        description:
+          - "7.2.2 Ensure /etc/shadow password fields are not empty."
+      cis_check_passwd_groups:
+        type: bool
+        description:
+          - "7.2.3 Ensure all groups in /etc/passwd exist in /etc/group."
+      cis_check_shadow_group:
+        type: bool
+        description:
+          - "7.2.4 Ensure shadow group is empty."
+      cis_check_duplicate_uids:
+        type: bool
+        description:
+          - "7.2.5 Ensure no duplicate UIDs exist."
+      cis_check_duplicate_gids:
+        type: bool
+        description:
+          - "7.2.6 Ensure no duplicate GIDs exist."
+      cis_check_duplicate_user_names:
+        type: bool
+        description:
+          - "7.2.7 Ensure no duplicate user names exist."
+      cis_check_duplicate_group_names:
+        type: bool
+        description:
+          - "7.2.8 Ensure no duplicate group names exist."
+      cis_set_home_directories:
+        type: bool
+        description:
+          - "7.2.9 Ensure local interactive user home directories are configured."
+      cis_set_dot_files:
+        type: bool
+        description:
+          - "7.2.10 Ensure local interactive user dot files access is configured."

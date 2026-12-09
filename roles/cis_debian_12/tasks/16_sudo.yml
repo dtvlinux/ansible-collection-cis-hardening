@@ -1,0 +1,114 @@
+---
+# sudo (5.2.2, 5.2.3, 5.2.6, 5.2.7). Settings go in /etc/sudoers.d/cis_hardening
+# and every change is checked with visudo before it is saved.
+# 5.2.4 and 5.2.5 are in 16_sudo_passwordless.yml and run last in the role,
+# after the handlers.
+- name: Sudo settings (5.2.2, 5.2.3, 5.2.6, 5.2.7)
+  block:
+    - name: Set sudo defaults (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.lineinfile:
+        path: "{{ __cis_debian_12_sudoers_file }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        create: true
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+      loop: "{{ __cis_debian_12_sudo_defaults }}"
+      loop_control:
+        label: "{{ item.line }}"
+      when:
+        - __cis_rule_state[item.toggle].enabled
+        - "'sudo' in ansible_facts.packages"
+      register: __cis_sudo_defaults
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Find sudoers lines that weaken sudo (5.2.2, 5.2.6)
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          grep -HPn -- '^\h*[^#\n].*(!use_pty|timestamp_timeout=)'
+          /etc/sudoers /etc/sudoers.d/* 2>/dev/null; [ $? -le 1 ]
+        executable: /bin/bash
+      register: __cis_sudo_lines
+      changed_when: false
+      check_mode: false
+      when: "'sudo' in ansible_facts.packages"
+
+    - name: Record sudoers checks (5.2.2, 5.2.6)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set lines = __cis_sudo_lines.stdout_lines | default([]) -%}
+          {%- set nopty = lines | select('search', '!use_pty') | list -%}
+          {%- set ns = namespace(out=__cis_rows, long=[]) -%}
+          {%- for l in lines if 'timestamp_timeout=' in l -%}
+          {%- set v = (l | regex_search('timestamp_timeout=(-?[0-9]+)', '\\1') | first | default('0')) | int -%}
+          {%- if v < 0 or v > cis_sudo_timestamp_timeout | int -%}
+          {%- set ns.long = ns.long + [l] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- set checks = [
+                ('cis_set_sudo_use_pty', nopty, 'failed', 'remove !use_pty: '),
+                ('cis_set_sudo_timestamp_timeout', ns.long, 'failed', 'timestamp_timeout too long: ')] -%}
+          {%- for t, hits, bad, text in checks if __cis_rule_state[t].enabled -%}
+          {%- set ns.out = ns.out + [{'toggle': t, 'status': bad if hits else 'passed',
+                'detail': (text ~ hits | join('; ')) if hits else 'no conflicting sudoers lines'}] -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: "'sudo' in ansible_facts.packages"
+
+    # 5.2.7: only members of an empty group may use su.
+    - name: Create the su group (5.2.7)
+      ansible.builtin.group:
+        name: "{{ cis_su_group }}"
+        state: present
+        system: true
+      register: __cis_su_group
+      when: __cis_rule_state['cis_restrict_su'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Restrict su with pam_wheel (5.2.7)
+      ansible.builtin.lineinfile:
+        path: /etc/pam.d/su
+        regexp: '^\s*auth\s+(required|requisite)\s+pam_wheel\.so'
+        line: "auth       required   pam_wheel.so use_uid group={{ cis_su_group }}"
+        insertafter: '^\s*auth\s+sufficient\s+pam_rootok\.so'
+      register: __cis_su_pam
+      when: __cis_rule_state['cis_restrict_su'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Read the su group members (5.2.7)
+      ansible.builtin.getent:
+        database: group
+        key: "{{ cis_su_group }}"
+        fail_key: false
+      check_mode: false
+      when: __cis_rule_state['cis_restrict_su'].enabled
+
+    - name: Record su group members (5.2.7)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{'toggle': 'cis_restrict_su', 'status': 'failed',
+                            'detail': cis_su_group ~ ' should be empty, it has: ' ~ ansible_facts.getent_group[cis_su_group][2]}] }}
+      when:
+        - __cis_rule_state['cis_restrict_su'].enabled
+        - (ansible_facts.getent_group[cis_su_group] | default(['', '', '']))[2] | default('') | length > 0
+
+    - name: Record sudo results (5.2)
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: record.yml
+      vars:
+        __cis_results:
+          - result: "{{ __cis_sudo_defaults }}"
+            what: update {{ __cis_debian_12_sudoers_file }}
+          - result: "{{ __cis_su_group }}"
+            what: create group {{ cis_su_group }}
+            toggles: [cis_restrict_su]
+          - result: "{{ __cis_su_pam }}"
+            what: update /etc/pam.d/su
+            toggles: [cis_restrict_su]

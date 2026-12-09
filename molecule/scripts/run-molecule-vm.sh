@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04 or 22.04).
+# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-#                               [--firmware bios|uefi] [--release 24.04|22.04]
+#                               [--firmware bios|uefi] [--release 24.04|22.04|debian12]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
 # Work directory (MOLECULE_VMS_DIR, default /workspace/molecule-vms):
-#   images/     Ubuntu cloud images and their SHA256SUMS-<release> files
+#   images/     cloud images and their SHA256SUMS-<release> or SHA512SUMS-<release> files
 #   keys/       SSH keypair
 #   runs/NAME/  overlay, seed, pid, socket, logs
 #
-# Release: the Ubuntu release of the cloud image, 24.04 (default) or 22.04.
-# --release or MOLECULE_VM_RELEASE sets it.
+# Release: the cloud image, Ubuntu 24.04 (default), Ubuntu 22.04 or debian12.
+# --release or MOLECULE_VM_RELEASE sets it. debian12 is the official Debian 12
+# (bookworm) "generic" cloud image, which has the full Debian kernel. Debian
+# publishes a SHA512SUMS file for it but no signature, so only the checksum is
+# checked. Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over
+# HTTP instead of HTTPS, for networks where apt cannot make TLS connections.
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
@@ -41,6 +45,7 @@ DEFAULT_RELEASE="${MOLECULE_VM_RELEASE:-24.04}"
 # IMAGE_NAME and IMAGE_BASE_URL are set from the release in parse_args.
 IMAGE_NAME=""
 IMAGE_BASE_URL=""
+SUMS_NAME=""
 # Ubuntu cloud image signing key (SHA256SUMS.gpg).
 IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
 DEFAULT_PORT=2230
@@ -58,11 +63,11 @@ read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
-Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04 or 22.04).
+Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-                              [--firmware bios|uefi] [--release 24.04|22.04]
+                              [--firmware bios|uefi] [--release 24.04|22.04|debian12]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 USAGE
@@ -154,11 +159,18 @@ parse_args() {
     *) die "--firmware must be bios or uefi (got: $FIRMWARE)" ;;
   esac
   case "$RELEASE" in
-    24.04|22.04) ;;
-    *) die "--release must be 24.04 or 22.04 (got: $RELEASE)" ;;
+    24.04|22.04)
+      IMAGE_NAME="ubuntu-${RELEASE}-server-cloudimg-amd64.img"
+      IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/${RELEASE}/release"
+      SUMS_NAME=SHA256SUMS
+      ;;
+    debian12)
+      IMAGE_NAME="debian-12-generic-amd64.qcow2"
+      IMAGE_BASE_URL="https://cloud.debian.org/images/cloud/bookworm/latest"
+      SUMS_NAME=SHA512SUMS
+      ;;
+    *) die "--release must be 24.04, 22.04 or debian12 (got: $RELEASE)" ;;
   esac
-  IMAGE_NAME="ubuntu-${RELEASE}-server-cloudimg-amd64.img"
-  IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/${RELEASE}/release"
 }
 
 run_dir() { printf '%s/runs/%s' "$WORKDIR" "$NAME"; }
@@ -188,27 +200,39 @@ ensure_ssh_key() {
 }
 
 # Download and verify the cloud image for RELEASE if it is not already cached.
-# Each release keeps its own SHA256SUMS-<release> and .gpg files.
+# Each release keeps its own checksum file (SHA256SUMS-<release> for Ubuntu,
+# SHA512SUMS-<release> for Debian). Ubuntu also has a .gpg signature.
 ensure_image() {
   local imgdir="$WORKDIR/images"
   local img="$imgdir/$IMAGE_NAME"
   mkdir -p "$imgdir"
-  local sums="$imgdir/SHA256SUMS-${RELEASE}"
+  local sums="$imgdir/${SUMS_NAME}-${RELEASE}"
+  local signed=true
+  [ "$SUMS_NAME" = SHA256SUMS ] || signed=false
   # A 24.04 cache made before per-release files keeps its plain SHA256SUMS, so
   # the cached image is checked against the sums it was downloaded with.
   if [ "$RELEASE" = 24.04 ] && [ ! -f "$sums" ] && [ -f "$imgdir/SHA256SUMS" ] && [ -f "$imgdir/SHA256SUMS.gpg" ]; then
     sums="$imgdir/SHA256SUMS"
   fi
-  if [ ! -f "$sums" ] || [ ! -f "$sums.gpg" ]; then
-    log "downloading SHA256SUMS and SHA256SUMS.gpg for $RELEASE"
-    curl -fsSL -o "$sums" "$IMAGE_BASE_URL/SHA256SUMS"
-    curl -fsSL -o "$sums.gpg" "$IMAGE_BASE_URL/SHA256SUMS.gpg"
+  if [ ! -f "$sums" ] || { [ "$signed" = true ] && [ ! -f "$sums.gpg" ]; }; then
+    log "downloading $SUMS_NAME for $RELEASE"
+    curl -fsSL -o "$sums" "$IMAGE_BASE_URL/$SUMS_NAME"
+    if [ "$signed" = true ]; then
+      curl -fsSL -o "$sums.gpg" "$IMAGE_BASE_URL/SHA256SUMS.gpg"
+    fi
   fi
   if [ ! -f "$img" ]; then
     log "downloading $IMAGE_NAME"
     curl -fL --retry 3 --retry-delay 5 \
       -o "$img.partial" "$IMAGE_BASE_URL/$IMAGE_NAME"
     mv "$img.partial" "$img"
+  fi
+
+  if [ "$SUMS_NAME" = SHA512SUMS ]; then
+    log "verifying SHA512 for $IMAGE_NAME"
+    (cd "$imgdir" && grep -E "  ${IMAGE_NAME}\$" "$(basename "$sums")" | sha512sum -c -)
+    log "Debian publishes no signature for $SUMS_NAME; only the checksum was checked"
+    return 0
   fi
 
   log "verifying SHA256 for $IMAGE_NAME"
@@ -251,6 +275,15 @@ package_upgrade: false
 runcmd:
   - systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service || true
 USERDATA
+  # MOLECULE_APT_HTTP=1: fetch Debian packages over plain HTTP. Some networks
+  # (for example a proxy that breaks apt's TLS handshake) need this. apt still
+  # checks the archive signatures, so the packages are verified either way.
+  if [ "${MOLECULE_APT_HTTP:-0}" = 1 ] && [ "$RELEASE" = debian12 ]; then
+    # runcmd runs after cloud-init writes the APT mirror files.
+    cat >> "$rdir/user-data" <<'APTHTTP'
+  - sed -i 's|https://|http://|' /etc/apt/mirrors/debian.list /etc/apt/mirrors/debian-security.list
+APTHTTP
+  fi
   # New instance-id so cloud-init runs on a new overlay.
   cat > "$rdir/meta-data" <<METADATA
 instance-id: ${NAME}-$(date +%s)
