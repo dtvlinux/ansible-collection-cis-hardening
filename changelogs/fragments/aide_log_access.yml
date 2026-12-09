@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - >-
+    cis_ubuntu_2404 - CIS 6.1.3.1 (``cis_set_logfile_access``) now also sets the access of
+    /var/log/aide/aideinit.log and /var/log/aide/aideinit.errors in the same run. aideinit writes them
+    at mode 0644 after the log file access rule has run, so before a second run was needed to fix them.
