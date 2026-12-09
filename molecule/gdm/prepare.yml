@@ -1,18 +1,17 @@
 ---
-# Install gdm3 without its recommended packages, as a minimal desktop host
-# would, so the role's GDM path (1.7) runs. Checks the install brought the
-# files and tools the role needs.
+# Install the Ubuntu desktop (ubuntu-desktop-minimal, with its recommended
+# packages), so the GDM rules (1.7) run on a real desktop host. Checks the
+# install brought the desktop, gdm3 and the files and tools the role needs.
 - name: Prepare
   hosts: all
   become: true
   gather_facts: true
   tasks:
-    - name: Install gdm3
+    - name: Install the Ubuntu desktop
       ansible.builtin.apt:
-        name: gdm3
+        name: ubuntu-desktop-minimal
         state: present
         update_cache: true
-        install_recommends: false
 
     - name: Read the installed packages
       ansible.builtin.package_facts:
@@ -26,10 +25,12 @@
         - /usr/bin/dconf
       register: gdm_files
 
-    - name: Check gdm3 and its files are in place
+    - name: Check the Ubuntu desktop, gdm3 and its files are in place
       ansible.builtin.assert:
         that:
+          - "'ubuntu-desktop-minimal' in ansible_facts.packages"
           - "'gdm3' in ansible_facts.packages"
+          - "'gnome-shell' in ansible_facts.packages"
           - gdm_files.results | rejectattr('stat.exists') | list | length == 0
         fail_msg: "Missing: {{ gdm_files.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
-        success_msg: gdm3 {{ ansible_facts.packages['gdm3'][0].version }} installed with /etc/gdm3 and dconf
+        success_msg: ubuntu-desktop-minimal with gdm3 {{ ansible_facts.packages['gdm3'][0].version }} installed with /etc/gdm3 and dconf

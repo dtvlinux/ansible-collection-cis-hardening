@@ -1,5 +1,5 @@
 ---
-# Level 2 Workstation on Ubuntu 24.04 (BIOS) with gdm3 installed, so the GDM
+# Level 2 Workstation on Ubuntu 24.04 (BIOS) with the Ubuntu desktop (ubuntu-desktop-minimal, gdm3) installed, so the GDM
 # rules (1.7.1 to 1.7.7) are applied. Every rule at the level is on.
 role_name_check: 0
 dependency:
@@ -14,7 +14,9 @@ platforms:
     vm_name: ${MOLECULE_VM_NAME:-ubuntu-2404}
     port: ${MOLECULE_SSH_PORT:-2230}
     cpus: ${MOLECULE_VM_CPUS:-2}
-    memory: ${MOLECULE_VM_MEM:-2048}
+    # The Ubuntu desktop needs more disk and RAM than a server.
+    disk: ${MOLECULE_VM_DISK:-40}
+    memory: ${MOLECULE_VM_MEM:-4096}
 provisioner:
   name: ansible
   log: true

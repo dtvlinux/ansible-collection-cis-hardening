@@ -4,6 +4,7 @@
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
 #                               [--firmware bios|uefi] [--release 24.04|22.04]
+#                               [--disk 20]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 #
@@ -48,6 +49,10 @@ DEFAULT_MEMORY=2048
 DEFAULT_CPUS=2
 DEFAULT_TIMEOUT=300
 DEFAULT_FIRMWARE=bios
+# Size of the VM's overlay disk in GiB. The guest grows its root filesystem to
+# it on first boot. A desktop install (ubuntu-desktop-minimal) needs more than
+# the default 20.
+DEFAULT_DISK="${MOLECULE_VM_DISK:-20}"
 # kvm or tcg.
 ACCEL="${MOLECULE_QEMU_ACCEL:-kvm}"
 TCG_MIN_TIMEOUT=1800
@@ -63,6 +68,7 @@ Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04 or 22.04).
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
                               [--firmware bios|uefi] [--release 24.04|22.04]
+                              [--disk 20]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
 USAGE
@@ -105,6 +111,7 @@ parse_args() {
   TIMEOUT="$DEFAULT_TIMEOUT"
   FIRMWARE="$DEFAULT_FIRMWARE"
   RELEASE="$DEFAULT_RELEASE"
+  DISK="$DEFAULT_DISK"
   while [ $# -gt 0 ]; do
     case "$1" in
       --name)
@@ -120,6 +127,7 @@ parse_args() {
       --timeout) TIMEOUT="${2:-}"; shift 2 ;;
       --firmware) FIRMWARE="${2:-}"; shift 2 ;;
       --release) RELEASE="${2:-}"; shift 2 ;;
+      --disk) DISK="${2:-}"; shift 2 ;;
       -h|--help) usage ;;
       *) die "unknown argument: $1" ;;
     esac
@@ -148,6 +156,9 @@ parse_args() {
   fi
   if ! [[ "$CPUS" =~ ^[0-9]+$ ]] || [ "$CPUS" -lt 1 ]; then
     die "--cpus must be an integer >= 1 (got: $CPUS)"
+  fi
+  if ! [[ "$DISK" =~ ^[0-9]+$ ]] || [ "$DISK" -lt 5 ]; then
+    die "--disk must be an integer GiB value of 5 or more (got: $DISK)"
   fi
   case "$FIRMWARE" in
     bios|uefi) ;;
@@ -392,8 +403,8 @@ cmd_start() {
 
   local base="$WORKDIR/images/$IMAGE_NAME"
   local overlay="$rdir/os.qcow2"
-  log "creating thin overlay $overlay (20G, backing file $IMAGE_NAME)"
-  qemu-img create -f qcow2 -F qcow2 -b "$base" "$overlay" 20G >/dev/null
+  log "creating thin overlay $overlay (${DISK}G, backing file $IMAGE_NAME)"
+  qemu-img create -f qcow2 -F qcow2 -b "$base" "$overlay" "${DISK}G" >/dev/null
 
   write_cloud_init "$rdir"
 

@@ -218,6 +218,41 @@
         fail_msg: "dconf values: {{ values | to_json }}"
         success_msg: "dconf values: {{ values }}"
 
+    # The login screen (greeter) runs as the gdm user with DCONF_PROFILE=gdm.
+    # Read the values that profile resolves for that user, so the check sees
+    # what the greeter reads, not only the files the role wrote.
+    - name: Read the greeter's effective dconf values as gdm (1.7.1, 1.7.2)
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          echo "gdm_user=$(getent passwd gdm >/dev/null && echo yes || echo no)"
+          profile=/etc/dconf/profile/gdm
+          [ -f "$profile" ] || profile=/usr/share/dconf/profile/gdm
+          echo "profile_path=$profile"
+          mapfile -t profile_lines < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$profile")
+          echo "profile=${profile_lines[*]}"
+          echo "greeter_db=$(test -s /var/lib/gdm3/greeter-dconf-defaults && echo yes || echo no)"
+          gdm_read() { runuser -u gdm -- env DCONF_PROFILE=gdm dconf read "$1"; }
+          echo "greeter_banner_enable=$(gdm_read /org/gnome/login-screen/banner-message-enable)"
+          echo "greeter_banner_text=$(gdm_read /org/gnome/login-screen/banner-message-text)"
+          echo "greeter_user_list=$(gdm_read /org/gnome/login-screen/disable-user-list)"
+        executable: /bin/bash
+      register: greeter_values
+      changed_when: false
+
+    - name: Check the greeter reads the CIS login screen settings (1.7.1, 1.7.2)
+      vars:
+        g: "{{ dict(greeter_values.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - g.gdm_user == 'yes'
+          - "'system-db:gdm' in g.profile"
+          - g.greeter_banner_enable == 'true'
+          - g.greeter_banner_text is search("^'WARNING - AUTHORIZED ACCESS ONLY")
+          - g.greeter_user_list == 'true'
+        fail_msg: "greeter values: {{ g | to_json }}"
+        success_msg: "greeter values: {{ g }}"
+
     - name: Audit the converged host
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_ubuntu_2404

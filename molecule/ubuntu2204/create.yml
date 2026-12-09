@@ -20,6 +20,8 @@
           - "{{ item.cpus | default(2) | string }}"
           - --release
           - "{{ item.release | default('24.04') }}"
+          - --disk
+          - "{{ item.disk | default(20) | string }}"
           - --timeout
           - "360"
       loop: "{{ molecule_yml.platforms }}"
