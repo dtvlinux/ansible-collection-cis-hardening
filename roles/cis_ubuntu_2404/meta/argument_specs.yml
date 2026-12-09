@@ -81,7 +81,7 @@ argument_specs:
         description:
           - 'Containers (LXC, LXD, Docker, Podman and others) share the kernel of the host that runs them. The CIS operating
             system benchmarks are written for full machines and virtual machines, so many rules cannot work inside a container.'
-          - 'When C(false), the role stops at the start when the host is a container, before it checks or changes anything.'
+          - 'When C(false), the role stops at the start when the host is a container, before it runs any rule or changes anything.'
           - 'Set C(true) to run the role on a container anyway. The role then shows a warning.'
       cis_report_dir:
         type: str

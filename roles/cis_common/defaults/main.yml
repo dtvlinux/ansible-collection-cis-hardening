@@ -51,7 +51,7 @@ cis_skip_rules_in_use: true
 # that runs them. The CIS operating system benchmarks are written for full
 # machines and virtual machines, so many rules cannot work inside a container.
 # false (default): the role stops at the start when the host is a container,
-#   before it checks or changes anything.
+#   before it runs any rule or changes anything.
 # true: the role runs on the container anyway and shows a warning.
 cis_allow_containers: false
 
