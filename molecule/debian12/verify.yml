@@ -329,11 +329,11 @@
       register: root_boot_fstab
       changed_when: false
 
-    - name: Check / and /boot still use UUID or LABEL in fstab
+    - name: Check / and /boot still use a stable device name in fstab
       ansible.builtin.assert:
         that:
           - root_boot_fstab.stdout_lines | length > 0
-          - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
+          - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|PARTUUID=|LABEL=|PARTLABEL=|/dev/disk/by-)') | list | length == 0
         fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
 
     # The audit tools mode, owner and group rules share one file call in
