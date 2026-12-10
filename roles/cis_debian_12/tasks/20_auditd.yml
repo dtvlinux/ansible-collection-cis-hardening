@@ -224,7 +224,7 @@
             'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not in grub.cfg yet' ~ boot}] -%}
       {%- elif r.rc == 0 -%}
       {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'failed',
-            'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not on every linux line in grub.cfg'}] -%}
+            'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not on every kernel linux line in grub.cfg (memtest entries are excluded)'}] -%}
       {%- endif -%}
       {%- endfor -%}
       {%- for r in __cis_audit_needs.results | default([]) if not r.stat.exists | default(true) -%}
