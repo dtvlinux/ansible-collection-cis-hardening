@@ -111,9 +111,12 @@
         esac
         if grep -q "^$n " /proc/modules; then loaded=yes; else loaded=no; fi
         out=$(modprobe -n -v "$m" 2>&1 || true)
+        # Blocked: the dry run shows the install line, or it does not insert the
+        # module's own file (alias <name> off, for a module with a softdep that an
+        # old kmod would load although its install line is in place).
         case "$out" in
           *'install /bin/false'*) blocked=yes ;;
-          *) blocked=no ;;
+          *) if [ "$kind" = module ] && ! grep -qF -- "/$(basename "$file")" <<< "$out"; then blocked=yes; else blocked=no; fi ;;
         esac
         printf '%s %s %s %s\n' "$m" "$kind" "$loaded" "$blocked"
       done
@@ -122,7 +125,8 @@
   changed_when: false
 
 # Each line is: module, kind (module, builtin or absent in this kernel), loaded
-# (in lsmod) and blocked (modprobe -n -v shows install /bin/false). A loaded
+# (in lsmod) and blocked (modprobe -n -v shows install /bin/false, or does not
+# insert the module's own file). A loaded
 # module cannot show as blocked, because modprobe does nothing for it, and a
 # built-in module cannot be blocked at all. Neither can be loaded by the user
 # after the reboot, but a loaded module must be one the role reported as in use.

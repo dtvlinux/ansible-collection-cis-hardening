@@ -1,0 +1,298 @@
+---
+# Level 2 Workstation with gdm3 installed. Checks that the GDM rules (1.7.1 to
+# 1.7.7) were applied on disk and reported as passed, then that an audit-only
+# run finds the host compliant.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+    report_name: "cis_report_{{ inventory_hostname }}.json"
+    gdm_toggles:
+      - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
+      - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
+      - cis_configure_gdm_screen_lock
+      - cis_lock_gdm_screen_lock
+      - cis_disable_gdm_automount
+      - cis_lock_gdm_automount
+      - cis_enable_gdm_autorun_never
+      - cis_lock_gdm_autorun_never
+      - cis_disable_xdmcp
+      - cis_disable_xwayland
+    # File, then the lines that must be in it.
+    dconf_files:
+      - path: /etc/dconf/profile/gdm
+        lines: ['user-db:user', 'system-db:gdm', 'file-db:/var/lib/gdm3/greeter-dconf-defaults']
+      - path: /etc/dconf/profile/user
+        lines: ['user-db:user', 'system-db:local']
+      - path: /etc/dconf/db/local.d/60-banner-message
+        lines: ['[org/gnome/login-screen]', 'banner-message-enable=true']
+      - path: /etc/dconf/db/local.d/locks/60-banner-message
+        lines: ['/org/gnome/login-screen/banner-message-enable', '/org/gnome/login-screen/banner-message-text']
+      - path: /etc/dconf/db/local.d/60-login-screen
+        lines: ['[org/gnome/login-screen]', 'disable-user-list=true']
+      - path: /etc/dconf/db/local.d/locks/60-login-screen
+        lines: ['/org/gnome/login-screen/disable-user-list']
+      - path: /etc/dconf/db/gdm.d/01-banner-message
+        lines: ['[org/gnome/login-screen]', 'banner-message-enable=true']
+      - path: /etc/dconf/db/gdm.d/00-login-screen
+        lines: ['[org/gnome/login-screen]', 'disable-user-list=true']
+      - path: /etc/dconf/db/local.d/00-screensaver
+        lines: ['[org/gnome/desktop/session]', 'idle-delay=uint32 180', '[org/gnome/desktop/screensaver]', 'lock-delay=uint32 0']
+      - path: /etc/dconf/db/local.d/locks/00-screensaver
+        lines: ['/org/gnome/desktop/session/idle-delay', '/org/gnome/desktop/screensaver/lock-delay']
+      - path: /etc/dconf/db/local.d/00-media-automount
+        lines: ['[org/gnome/desktop/media-handling]', 'automount=false', 'automount-open=false']
+      - path: /etc/dconf/db/local.d/locks/00-media-automount
+        lines: ['/org/gnome/desktop/media-handling/automount', '/org/gnome/desktop/media-handling/automount-open']
+      - path: /etc/dconf/db/local.d/00-media-autorun
+        lines: ['[org/gnome/desktop/media-handling]', 'autorun-never=true']
+      - path: /etc/dconf/db/local.d/locks/00-media-autorun
+        lines: ['/org/gnome/desktop/media-handling/autorun-never']
+  tasks:
+    - name: Read the converge report (the last run was idempotence)
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/' ~ report_name) | from_json }}"
+
+    - name: Check the GDM rules passed in the converge report
+      vars:
+        rows: "{{ dict(converge_report.rules | map(attribute='toggle') | zip(converge_report.rules)) }}"
+        gdm_rows: "{{ gdm_toggles | map('extract', rows) | list }}"
+        not_passed: "{{ gdm_rows | rejectattr('status', 'equalto', 'passed') | map(attribute='toggle') | list }}"
+        not_installed: "{{ gdm_rows | selectattr('detail', 'search', 'not installed') | map(attribute='toggle') | list }}"
+        ids: "{{ gdm_rows | map(attribute='id') | unique | sort }}"
+      ansible.builtin.assert:
+        that:
+          - converge_report.level == 2
+          - converge_report.profile == 'workstation'
+          - converge_report.mode == 'enforce'
+          - converge_report.summary.changed == 0
+          - converge_report.summary.failed == 0
+          - gdm_rows | length == 12
+          - ids == ['1.7.1', '1.7.2', '1.7.3', '1.7.4', '1.7.5', '1.7.6', '1.7.7']
+          - not_passed | length == 0
+          - not_installed | length == 0
+        fail_msg: "not_passed={{ not_passed }} not_installed={{ not_installed }} summary={{ converge_report.summary }}"
+        success_msg: "GDM rules {{ ids | join(', ') }} passed; summary: {{ converge_report.summary }}"
+
+    - name: Read the dconf files
+      ansible.builtin.slurp:
+        src: "{{ item.path }}"
+      loop: "{{ dconf_files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: dconf_read
+
+    - name: Stat the dconf files
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop: "{{ dconf_files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: dconf_stat
+
+    - name: Check the dconf files hold the settings and are owned by root
+      vars:
+        content: "{{ (item.content | b64decode).splitlines() }}"
+        missing: "{{ item.item.lines | difference(content) }}"
+      ansible.builtin.assert:
+        that:
+          - missing | length == 0
+          - dconf_stat.results[ansible_loop.index0].stat.pw_name == 'root'
+          - dconf_stat.results[ansible_loop.index0].stat.gr_name == 'root'
+          - dconf_stat.results[ansible_loop.index0].stat.mode == '0644'
+        fail_msg: "{{ item.item.path }} is missing {{ missing }}"
+        quiet: true
+      loop: "{{ dconf_read.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+        extended: true
+
+    - name: Check user-db:user is the first line of /etc/dconf/profile/user
+      vars:
+        profile_user: "{{ dconf_read.results | selectattr('item.path', 'equalto', '/etc/dconf/profile/user') | first }}"
+      ansible.builtin.assert:
+        that:
+          - (profile_user.content | b64decode).splitlines() | first == 'user-db:user'
+        fail_msg: "/etc/dconf/profile/user starts with: {{ (profile_user.content | b64decode).splitlines() | first }}"
+
+    - name: Read the GDM login banner file
+      ansible.builtin.slurp:
+        src: /etc/dconf/db/gdm.d/01-banner-message
+      register: banner_file
+
+    - name: Read the local banner file
+      ansible.builtin.slurp:
+        src: /etc/dconf/db/local.d/60-banner-message
+      register: local_banner_file
+
+    - name: Check the banner text is set in the gdm and local databases
+      ansible.builtin.assert:
+        that:
+          - (banner_file.content | b64decode) is search('(?m)^banner-message-text="WARNING - AUTHORIZED ACCESS ONLY')
+          - (local_banner_file.content | b64decode) is search('(?m)^banner-message-text="WARNING - AUTHORIZED ACCESS ONLY')
+
+    # Debian 12's gdm3 reads /etc/gdm3/daemon.conf (and /run/gdm3/custom.conf).
+    # The benchmark writes /etc/gdm/custom.conf. The role uses custom.conf when
+    # it exists, otherwise daemon.conf.
+    - name: Find the GDM configuration files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/gdm3/custom.conf
+        - /etc/gdm3/daemon.conf
+      register: gdm_conf_stat
+
+    - name: Read the GDM configuration files that exist
+      ansible.builtin.slurp:
+        src: "{{ item.item }}"
+      loop: "{{ gdm_conf_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists
+      register: gdm_conf_read
+
+    - name: Check Wayland is off and XDMCP is not enabled
+      vars:
+        found: "{{ gdm_conf_read.results | rejectattr('skipped', 'defined') | list }}"
+        gdm_conf: "{{ found | map(attribute='content') | map('b64decode') | join('\n') }}"
+      ansible.builtin.assert:
+        that:
+          - found | length > 0
+          - gdm_conf is search('(?m)^WaylandEnable=false$')
+          - gdm_conf is not search('(?ims)^\[xdmcp\][^\[]*^\s*Enable\s*=\s*true')
+        fail_msg: "{{ found | map(attribute='item.item') | list }}: {{ gdm_conf }}"
+
+    - name: Read the compiled dconf databases and the values dconf returns
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          for db in gdm local; do
+            test -s /etc/dconf/db/$db
+          done
+          read_key() { DCONF_PROFILE=$1 dconf read "$2"; }
+          echo "banner_enable=$(read_key gdm /org/gnome/login-screen/banner-message-enable)"
+          echo "user_list=$(read_key gdm /org/gnome/login-screen/disable-user-list)"
+          echo "idle_delay=$(read_key user /org/gnome/desktop/session/idle-delay)"
+          echo "lock_delay=$(read_key user /org/gnome/desktop/screensaver/lock-delay)"
+          echo "automount=$(read_key user /org/gnome/desktop/media-handling/automount)"
+          echo "automount_open=$(read_key user /org/gnome/desktop/media-handling/automount-open)"
+          echo "autorun_never=$(read_key user /org/gnome/desktop/media-handling/autorun-never)"
+          # The benchmark's audit for 1.7.1 and 1.7.2, run as root with the default profile.
+          echo "banner_enable_writable=$(gsettings writable org.gnome.login-screen banner-message-enable)"
+          echo "banner_text_writable=$(gsettings writable org.gnome.login-screen banner-message-text)"
+          echo "user_list_writable=$(gsettings writable org.gnome.login-screen disable-user-list)"
+          echo "banner_enable_set=$(gsettings get org.gnome.login-screen banner-message-enable)"
+          echo "banner_text_set=$(gsettings get org.gnome.login-screen banner-message-text)"
+          echo "user_list_set=$(gsettings get org.gnome.login-screen disable-user-list)"
+          # The same checks for 1.7.3 to 1.7.5.
+          echo "idle_delay_writable=$(gsettings writable org.gnome.desktop.session idle-delay)"
+          echo "lock_delay_writable=$(gsettings writable org.gnome.desktop.screensaver lock-delay)"
+          echo "automount_writable=$(gsettings writable org.gnome.desktop.media-handling automount)"
+          echo "automount_open_writable=$(gsettings writable org.gnome.desktop.media-handling automount-open)"
+          echo "autorun_never_writable=$(gsettings writable org.gnome.desktop.media-handling autorun-never)"
+          echo "idle_delay_set=$(gsettings get org.gnome.desktop.session idle-delay)"
+          echo "lock_delay_set=$(gsettings get org.gnome.desktop.screensaver lock-delay)"
+          echo "automount_set=$(gsettings get org.gnome.desktop.media-handling automount)"
+          echo "automount_open_set=$(gsettings get org.gnome.desktop.media-handling automount-open)"
+          echo "autorun_never_set=$(gsettings get org.gnome.desktop.media-handling autorun-never)"
+          test ! -e /etc/dconf/profile/local
+        executable: /bin/bash
+      register: dconf_values
+      changed_when: false
+
+    # The login screen (greeter) runs as Debian-gdm with DCONF_PROFILE=gdm.
+    # Its profile must keep Debian's greeter defaults database in
+    # /var/lib/gdm3, which gdm.service rebuilds at every start, and read the
+    # role's gdm database. Read the greeter's effective values as that user.
+    - name: Read the greeter's effective dconf values as Debian-gdm (1.7.1, 1.7.2)
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          /usr/share/gdm/generate-config
+          mapfile -t profile_lines < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' /etc/dconf/profile/gdm)
+          echo "profile=${profile_lines[*]}"
+          echo "greeter_db=$(test -s /var/lib/gdm3/greeter-dconf-defaults && echo yes || echo no)"
+          gdm_read() { runuser -u Debian-gdm -- env DCONF_PROFILE=gdm dconf read "$1"; }
+          echo "greeter_banner_enable=$(gdm_read /org/gnome/login-screen/banner-message-enable)"
+          echo "greeter_banner_text=$(gdm_read /org/gnome/login-screen/banner-message-text)"
+          echo "greeter_user_list=$(gdm_read /org/gnome/login-screen/disable-user-list)"
+          echo "greeter_logo=$(gdm_read /org/gnome/login-screen/logo)"
+          ref=$(mktemp)
+          echo 'file-db:/var/lib/gdm3/greeter-dconf-defaults' > "$ref"
+          echo "debian_logo=$(DCONF_PROFILE=$ref dconf read /org/gnome/login-screen/logo)"
+          rm -f "$ref"
+        executable: /bin/bash
+      register: greeter_values
+      changed_when: false
+
+    - name: Check the greeter reads the CIS login screen settings and keeps Debian's defaults
+      vars:
+        g: "{{ dict(greeter_values.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - g.greeter_db == 'yes'
+          - "'system-db:gdm' in g.profile"
+          - "'file-db:/var/lib/gdm3/greeter-dconf-defaults' in g.profile"
+          - "'/usr/share/gdm/greeter-dconf-defaults' not in g.profile"
+          - g.greeter_banner_enable == 'true'
+          - g.greeter_banner_text is search("^'WARNING - AUTHORIZED ACCESS ONLY")
+          - g.greeter_user_list == 'true'
+          - g.debian_logo | length > 0
+          - g.greeter_logo == g.debian_logo
+        fail_msg: "greeter values: {{ g | to_json }}"
+        success_msg: "greeter values: {{ g }}"
+
+    - name: Check dconf returns the CIS values
+      vars:
+        values: "{{ dict(dconf_values.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - values.banner_enable == 'true'
+          - values.user_list == 'true'
+          - values.idle_delay == 'uint32 180'
+          - values.lock_delay == 'uint32 0'
+          - values.automount == 'false'
+          - values.automount_open == 'false'
+          - values.autorun_never == 'true'
+          - values.banner_enable_writable == 'false'
+          - values.banner_text_writable == 'false'
+          - values.user_list_writable == 'false'
+          - values.banner_enable_set == 'true'
+          - values.banner_text_set is search("^'WARNING - AUTHORIZED ACCESS ONLY")
+          - values.user_list_set == 'true'
+          - values.idle_delay_writable == 'false'
+          - values.lock_delay_writable == 'false'
+          - values.automount_writable == 'false'
+          - values.automount_open_writable == 'false'
+          - values.autorun_never_writable == 'false'
+          - values.idle_delay_set == 'uint32 180'
+          - values.lock_delay_set == 'uint32 0'
+          - values.automount_set == 'false'
+          - values.automount_open_set == 'false'
+          - values.autorun_never_set == 'true'
+        fail_msg: "dconf values: {{ values | to_json }}"
+        success_msg: "dconf values: {{ values }}"
+
+    - name: Audit the converged host
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_debian_12
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Check the audit finds the GDM rules compliant
+      vars:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/' ~ report_name) | from_json }}"
+        rows: "{{ dict(audit_report.rules | map(attribute='toggle') | zip(audit_report.rules)) }}"
+        not_passed: "{{ gdm_toggles | map('extract', rows) | rejectattr('status', 'equalto', 'passed') | map(attribute='toggle') | list }}"
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - not_passed | length == 0
+        fail_msg: "not_passed={{ not_passed }} summary={{ audit_report.summary }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"

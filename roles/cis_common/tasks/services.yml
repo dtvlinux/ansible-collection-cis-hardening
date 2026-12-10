@@ -3,6 +3,10 @@
 #   toggle, units (list), state, enabled, masked
 #   missing: optional detail when a unit to enable does not exist,
 #            for example "auditd is not installed"
+#   missing_status: optional report status for that case, default failed.
+#            Use passed when the rule applies only if the package is
+#            installed (for example 2.4.1.1 on Debian 12, which has no cron
+#            by default).
 # A unit to stop or disable that does not exist is fine, there is nothing to
 # turn off. A unit to enable that does not exist is a failure.
 # service_facts does not list timers, so systemctl is read directly.
@@ -58,7 +62,7 @@
       {%- set ns = namespace(rows=__cis_rows) -%}
       {%- for svc in __cis_services if svc.enabled | bool and __cis_rule_state[svc.toggle].enabled -%}
       {%- for u in svc.units if u in __cis_svc_missing -%}
-      {%- set ns.rows = ns.rows + [{'toggle': svc.toggle, 'status': 'failed',
+      {%- set ns.rows = ns.rows + [{'toggle': svc.toggle, 'status': svc.missing_status | default('failed'),
             'detail': svc.missing | default(u ~ ' does not exist, is its package installed?')}] -%}
       {%- endfor -%}
       {%- endfor -%}
