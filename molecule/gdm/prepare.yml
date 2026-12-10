@@ -7,6 +7,21 @@
   become: true
   gather_facts: true
   tasks:
+    # ubuntu-desktop-minimal ships /usr/lib/netplan/00-network-manager-all.yaml
+    # (renderer: NetworkManager). During the install netplan hands the VM's NIC
+    # from systemd-networkd to NetworkManager while systemd is upgraded, the VM
+    # can lose its address and SSH drops. Keep networkd for the whole run.
+    - name: Keep systemd-networkd as the netplan renderer
+      ansible.builtin.copy:
+        dest: /etc/netplan/99-molecule-renderer.yaml
+        content: |
+          network:
+            version: 2
+            renderer: networkd
+        owner: root
+        group: root
+        mode: "0600"
+
     - name: Install the Ubuntu desktop
       ansible.builtin.apt:
         name: ubuntu-desktop-minimal
