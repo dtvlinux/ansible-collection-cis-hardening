@@ -1,0 +1,1342 @@
+---
+# Checks the host after converge, the converge report, and an audit-only run.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Read the CIS kernel-module modprobe config
+      ansible.builtin.slurp:
+        src: /etc/modprobe.d/cis_hardening.conf
+      register: cis_modprobe
+
+    - name: Decode the modprobe config
+      ansible.builtin.set_fact:
+        cis_modprobe_text: "{{ cis_modprobe.content | b64decode }}"
+
+    - name: Confirm overlay is blacklisted and blocked (1.1.1.6)
+      ansible.builtin.assert:
+        that:
+          - "'blacklist overlay' in cis_modprobe_text"
+          - "'install overlay /bin/false' in cis_modprobe_text"
+          - "'overlayfs' not in cis_modprobe_text"
+        fail_msg: >-
+          Expected overlay (not overlayfs) to be blacklisted in
+          /etc/modprobe.d/cis_hardening.conf. Got:
+          {{ cis_modprobe_text }}
+        success_msg: "overlay is blacklisted; overlayfs is not referenced"
+
+    # ext4 is mounted on /, so cis_skip_rules_in_use (default true) skips the rule.
+    - name: Confirm ext4 is not blocked because / uses it (1.1.1.11)
+      ansible.builtin.assert:
+        that:
+          - "'install ext4 /bin/false' not in cis_modprobe_text"
+          - "'blacklist ext4' not in cis_modprobe_text"
+        fail_msg: >-
+          ext4 is mounted on / and must not be blocked by default.
+          Got: {{ cis_modprobe_text }}
+        success_msg: "ext4 is not blocked"
+
+    - name: Confirm a default-enabled module (cramfs) is also blacklisted
+      ansible.builtin.assert:
+        that:
+          - "'blacklist cramfs' in cis_modprobe_text"
+          - "'install cramfs /bin/false' in cis_modprobe_text"
+        fail_msg: "cramfs was not blacklisted"
+        success_msg: "cramfs is blacklisted"
+
+    - name: Check that the talk package is absent (2.2.3)
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Assert talk is not installed
+      ansible.builtin.assert:
+        that:
+          - "'talk' not in ansible_facts.packages"
+        fail_msg: "Package 'talk' is still installed; cis_remove_talk_client did not remove it"
+        success_msg: "talk is not installed"
+
+    - name: Assert rsh-client is not installed (2.2.2)
+      ansible.builtin.assert:
+        that:
+          - "'rsh-client' not in ansible_facts.packages"
+        fail_msg: "Package 'rsh-client' is still installed"
+        success_msg: "rsh-client is not installed"
+
+    - name: Gather service facts for dovecot
+      ansible.builtin.service_facts:
+
+    - name: Assert dovecot.socket is masked when the unit exists (2.1.11)
+      ansible.builtin.assert:
+        that:
+          - >-
+            'dovecot.socket' not in ansible_facts.services
+            or (ansible_facts.services['dovecot.socket'].status | default('') == 'masked')
+            or (ansible_facts.services['dovecot.socket'].state | default('') is search('masked'))
+        fail_msg: >-
+          dovecot.socket exists but is not masked:
+          {{ ansible_facts.services['dovecot.socket'] | default('missing') }}
+        success_msg: "dovecot.socket is masked or not present on this image"
+
+    - name: Check bootloader config permissions when /boot/grub/grub.cfg exists (1.4.2)
+      ansible.builtin.stat:
+        path: /boot/grub/grub.cfg
+      register: grub_cfg
+
+    - name: Assert grub.cfg is root:root mode 0600 when present
+      ansible.builtin.assert:
+        that:
+          - grub_cfg.stat.exists
+          - grub_cfg.stat.pw_name == 'root'
+          - grub_cfg.stat.gr_name == 'root'
+          - grub_cfg.stat.mode == '0600'
+        fail_msg: "grub.cfg permissions were not hardened"
+        success_msg: "grub.cfg is root:root mode 0600"
+      when: grub_cfg.stat.exists
+
+    - name: Check cron and at files (2.4.1.2, 2.4.1.8, 2.4.1.9)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/crontab, /etc/cron.d, /etc/cron.allow]
+      register: cron_stat
+
+    - name: Assert cron files are root owned and closed to others
+      ansible.builtin.assert:
+        that:
+          - cron_stat.results[0].stat.mode == '0600'
+          - cron_stat.results[1].stat.mode == '0700'
+          - cron_stat.results[2].stat.exists
+          - cron_stat.results[2].stat.pw_name == 'root'
+          - cron_stat.results[2].stat.gr_name in ['crontab', 'root']
+          - cron_stat.results[2].stat.mode == '0640'
+        fail_msg: "{{ cron_stat.results | map(attribute='stat') | map(attribute='mode', default='missing') | list }}"
+
+    - name: Read the effective SSH banner (1.6.5)
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: sshd_t
+      changed_when: false
+
+    - name: Assert the SSH banner is /etc/issue.net
+      ansible.builtin.assert:
+        that:
+          - "'banner /etc/issue.net' in sshd_t.stdout_lines"
+        fail_msg: "sshd -T has no banner /etc/issue.net"
+
+    - name: Read the pam_motd configuration (1.6.4)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "file=$(test -f /etc/cis_pam_motd && echo yes)"
+          echo "os=$(grep -Pic '(\\v|\\r|\\m|\\s|\bubuntu\b)' /etc/cis_pam_motd || true)"
+          echo "pam=$(grep -Eh 'motd=/etc/cis_pam_motd' /etc/pam.d/sshd /etc/pam.d/login /etc/pam.d/su | wc -l)"
+        executable: /bin/bash
+      register: pam_motd
+      changed_when: false
+
+    - name: Assert pam_motd is configured (1.6.4)
+      vars:
+        motd: "{{ dict(pam_motd.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - motd.file == 'yes'
+          - motd.os | int == 0
+          - motd.pam | int >= 1
+        fail_msg: "pam_motd state: {{ pam_motd.stdout }}"
+
+    - name: Read kernel.apparmor_restrict_unprivileged_unconfined (1.3.1.4)
+      ansible.builtin.command:
+        cmd: sysctl -n kernel.apparmor_restrict_unprivileged_unconfined
+      register: aa_unconfined
+      changed_when: false
+
+    - name: Assert apparmor_restrict_unprivileged_unconfined is 1 (1.3.1.4)
+      ansible.builtin.assert:
+        that:
+          - aa_unconfined.stdout == '1'
+        fail_msg: "apparmor_restrict_unprivileged_unconfined is {{ aa_unconfined.stdout }}"
+
+    - name: Check the weak dependency file (1.2.1.2)
+      ansible.builtin.slurp:
+        src: /etc/apt/apt.conf.d/60-no-weak-dependencies
+      register: weak_deps
+
+    - name: Assert weak dependencies are off
+      ansible.builtin.assert:
+        that:
+          - "'APT::Install-Recommends \"0\";' in (weak_deps.content | b64decode)"
+          - "'APT::Install-Suggests \"0\";' in (weak_deps.content | b64decode)"
+
+    - name: Read network kernel parameters (3.3)
+      ansible.builtin.command:
+        cmd: >-
+          sysctl -n net.ipv4.ip_forward net.ipv4.conf.all.send_redirects
+          net.ipv4.conf.all.log_martians net.ipv4.tcp_syncookies
+          net.ipv6.conf.all.accept_redirects net.ipv6.conf.all.accept_ra
+      register: net_sysctl
+      changed_when: false
+
+    - name: Assert network kernel parameters (3.3)
+      ansible.builtin.assert:
+        that:
+          - net_sysctl.stdout_lines == ['0', '0', '1', '1', '0', '0']
+        fail_msg: "network sysctl values: {{ net_sysctl.stdout_lines }}"
+
+    - name: Check how sctp would load (3.2.5)
+      ansible.builtin.command:
+        cmd: modprobe -n -v sctp
+      register: sctp_load
+      changed_when: false
+      failed_when: false
+
+    - name: Assert sctp is blocked (3.2.5)
+      ansible.builtin.assert:
+        that:
+          - "'install /bin/false' in sctp_load.stdout"
+        fail_msg: "modprobe -n -v sctp: {{ sctp_load.stdout }}"
+
+    - name: Read ufw status (4.1)
+      ansible.builtin.command:
+        cmd: ufw status verbose
+      register: ufw_status
+      changed_when: false
+
+    - name: Assert ufw is active with SSH allowed and default deny (4.1.2, 4.1.3, 4.1.5)
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in ufw_status.stdout"
+          - ufw_status.stdout is search('deny \\(incoming\\)')
+          - ufw_status.stdout is search('(deny|disabled) \\(routed\\)')
+          - ufw_status.stdout is search('22/tcp\\s+ALLOW IN')
+        fail_msg: "{{ ufw_status.stdout }}"
+
+    - name: Read sshd settings (5.1)
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: sshd_t
+      changed_when: false
+
+    - name: Assert sshd settings (5.1)
+      ansible.builtin.assert:
+        that:
+          - sshd_t.stdout_lines | select('search', weak_ciphers, ignorecase=true) | list == []
+          - sshd_t.stdout_lines | select('search', weak_kex, ignorecase=true) | list == []
+          - sshd_t.stdout_lines | select('search', weak_macs, ignorecase=true) | list == []
+          - "'permitrootlogin no' in sshd_t.stdout_lines"
+          - "'maxauthtries 4' in sshd_t.stdout_lines"
+          - "'clientaliveinterval 15' in sshd_t.stdout_lines"
+          - "'disableforwarding yes' in sshd_t.stdout_lines"
+          - sshd_t.stdout is search('kexalgorithms .*sntrup761x25519-sha512')
+        fail_msg: "{{ sshd_t.stdout_lines | select('match', '^(ciphers|kexalgorithms|macs) ') | list }}"
+      # The benchmark audit patterns, with \h written as [ \t].
+      vars:
+        weak_ciphers: >-
+          ^ciphers[ \t]+"?([^#\n\r]+,)?((3des|blowfish|cast128|aes(128|192|256))-cbc|arcfour(128|256)?|rijndael-cbc@lysator\.liu\.se)\b
+        weak_kex: >-
+          kexalgorithms[ \t]+([^#\n\r]+,)?(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)\b
+        weak_macs: "macs[ \\t]+([^#\\n\\r]+,)?({{ weak_mac_list | map('regex_escape') | join('|') }})\\b"
+        weak_mac_list:
+          - hmac-md5
+          - hmac-md5-96
+          - hmac-ripemd160
+          - hmac-sha1-96
+          - umac-64@openssh.com
+          - hmac-md5-etm@openssh.com
+          - hmac-md5-96-etm@openssh.com
+          - hmac-ripemd160-etm@openssh.com
+          - hmac-sha1-96-etm@openssh.com
+          - umac-64-etm@openssh.com
+          - umac-128-etm@openssh.com
+
+    - name: Read the sudoers drop-in (5.2)
+      ansible.builtin.slurp:
+        src: /etc/sudoers.d/cis_hardening
+      register: sudoers_cis
+
+    - name: Assert sudo defaults (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.assert:
+        that:
+          - "'Defaults use_pty' in (sudoers_cis.content | b64decode)"
+          - "'Defaults logfile=\"/var/log/sudo.log\"' in (sudoers_cis.content | b64decode)"
+          - "'Defaults timestamp_timeout=15' in (sudoers_cis.content | b64decode)"
+
+    - name: Read PAM and login settings (5.3, 5.4)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          grep -c pam_faillock.so /etc/pam.d/common-auth
+          grep -o 'pam_pwhistory.so.*' /etc/pam.d/common-password
+          grep -cw nullok /etc/pam.d/common-auth || true
+          awk '$1 == "PASS_MAX_DAYS" {print $2}' /etc/login.defs
+          grep -h '^deny' /etc/security/faillock.conf
+          grep -h '^minlen' /etc/security/pwquality.conf.d/50-cis_hardening.conf
+          grep -h '^TMOUT' /etc/profile.d/50-cis_hardening-tmout.sh
+        executable: /bin/bash
+      register: pam_login
+      changed_when: false
+
+    - name: Assert PAM and login settings (5.3, 5.4)
+      ansible.builtin.assert:
+        that:
+          - pam_login.stdout_lines[0] | int >= 2
+          - pam_login.stdout_lines[1] is search('remember=24 enforce_for_root use_authtok')
+          - pam_login.stdout_lines[2] == '0'
+          - pam_login.stdout_lines[3] == '365'
+          - pam_login.stdout_lines[4] == 'deny = 5'
+          - pam_login.stdout_lines[5] == 'minlen = 14'
+          - pam_login.stdout_lines[6] == 'TMOUT=900'
+        fail_msg: "{{ pam_login.stdout_lines }}"
+
+    - name: Read /dev/shm mount options (1.1.2.2)
+      ansible.builtin.command:
+        cmd: findmnt -no OPTIONS /dev/shm
+      register: shm_opts
+      changed_when: false
+
+    - name: Check /dev/shm has nodev, nosuid and noexec
+      ansible.builtin.assert:
+        that:
+          - "'nodev' in shm_opts.stdout.split(',')"
+          - "'nosuid' in shm_opts.stdout.split(',')"
+          - "'noexec' in shm_opts.stdout.split(',')"
+        fail_msg: "/dev/shm options: {{ shm_opts.stdout }}"
+
+    - name: Read the /dev/shm fstab fields
+      ansible.builtin.command:
+        cmd: awk '$2=="/dev/shm" && $1 !~ /^#/ {print $1, $5, $6}' /etc/fstab
+      register: shm_fstab
+      changed_when: false
+
+    - name: Check /dev/shm fstab kept the device and fsck fields
+      ansible.builtin.assert:
+        that:
+          - shm_fstab.stdout == 'tmpfs 1 2'
+        fail_msg: "/dev/shm fstab fields: {{ shm_fstab.stdout }}"
+
+    - name: Read the fstab device for / and /boot
+      ansible.builtin.command:
+        cmd: awk '$1 !~ /^#/ && ($2=="/" || $2=="/boot") {print $1}' /etc/fstab
+      register: root_boot_fstab
+      changed_when: false
+
+    - name: Check / and /boot still use UUID or LABEL in fstab
+      ansible.builtin.assert:
+        that:
+          - root_boot_fstab.stdout_lines | length > 0
+          - root_boot_fstab.stdout_lines | reject('match', '^(UUID=|LABEL=|/dev/disk/by-)') | list | length == 0
+        fail_msg: "fstab devices: {{ root_boot_fstab.stdout }}"
+
+    # The audit tools mode, owner and group rules share one file call in
+    # the role. Make one audit tool mode 0757 only. The audit must show the
+    # mode rule as not compliant and the owner and group rules as passed, and
+    # the run must change the mode and report only the mode rule as changed.
+    - name: Find an audit tool
+      ansible.builtin.stat:
+        path: /usr/sbin/auditctl
+      register: audit_tool_file
+
+    - name: Make the audit tool writable by others
+      ansible.builtin.file:
+        path: /usr/sbin/auditctl
+        mode: "0757"
+      when: audit_tool_file.stat.exists
+
+    - name: Audit with one audit tool at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/audit-tool-mode-audit"
+
+    - name: Apply the role with one audit tool at the wrong mode
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_report_dir: "{{ report_root }}/audit-tool-mode-enforce"
+
+    - name: Read the audit tool mode reports
+      ansible.builtin.set_fact:
+        audit_tool_mode_audit: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-tool-mode-audit/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
+        audit_tool_mode_enforce: >-
+          {{ lookup('ansible.builtin.file', report_root ~ '/audit-tool-mode-enforce/cis_report_' ~ inventory_hostname ~ '.json')
+             | from_json }}
+
+    - name: Read the audit tool after the run
+      ansible.builtin.stat:
+        path: /usr/sbin/auditctl
+      register: audit_tool_after
+
+    - name: Check each audit tools rule reports only its own attribute
+      vars:
+        a_mode: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first }}"
+        a_owner: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_owner') | first }}"
+        a_group: "{{ audit_tool_mode_audit.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_group') | first }}"
+        e_mode: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first }}"
+        e_owner: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_owner') | first }}"
+        e_group: "{{ audit_tool_mode_enforce.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_group') | first }}"
+      ansible.builtin.assert:
+        that:
+          - audit_tool_file.stat.exists
+          - a_mode.status == 'failed'
+          - a_mode.detail == 'not compliant, would set mode'
+          - a_owner.status == 'passed'
+          - a_group.status == 'passed'
+          - e_mode.status == 'changed'
+          - e_mode.detail == 'set mode'
+          - e_owner.status == 'passed'
+          - e_group.status == 'passed'
+          - audit_tool_after.stat.mode == '0755'
+        fail_msg: >-
+          audit {{ [a_mode.status, a_owner.status, a_group.status] }},
+          enforce {{ [e_mode.status, e_owner.status, e_group.status] }},
+          mode {{ audit_tool_after.stat.mode }}
+        success_msg: "audit {{ [a_mode.status, a_owner.status, a_group.status] }}, enforce {{ [e_mode.status, e_owner.status, e_group.status] }}"
+
+    # 5.1.2 and 5.1.3: private host keys 0600 root:root, public host keys
+    # 0644 root:root. prepare.yml made ssh_host_ed25519_key.pub 0666.
+    - name: Read the SSH host key files
+      ansible.builtin.find:
+        paths: /etc/ssh
+        patterns: ["ssh_host_*_key", "ssh_host_*_key.pub"]
+      register: ssh_host_keys
+
+    - name: Check the SSH host key access (5.1.2, 5.1.3)
+      vars:
+        private_keys: "{{ ssh_host_keys.files | rejectattr('path', 'search', '[.]pub$') | list }}"
+        public_keys: "{{ ssh_host_keys.files | selectattr('path', 'search', '[.]pub$') | list }}"
+        key_modes: "{{ ssh_host_keys.files | map(attribute='path') | zip(ssh_host_keys.files | map(attribute='mode')) | list }}"
+      ansible.builtin.assert:
+        that:
+          - private_keys | length > 0
+          - public_keys | length > 0
+          - private_keys | map(attribute='mode') | unique | list == ['0600']
+          - public_keys | map(attribute='mode') | unique | list == ['0644']
+          - ssh_host_keys.files | map(attribute='pw_name') | unique | list == ['root']
+          - ssh_host_keys.files | map(attribute='gr_name') | unique | list == ['root']
+        fail_msg: "SSH host keys: {{ key_modes }}"
+        success_msg: "SSH host keys: {{ key_modes }}"
+
+    - name: Read the converge report
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_csv: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.csv') }}"
+
+    - name: Check the converge report (last run was idempotence)
+      ansible.builtin.assert:
+        that:
+          - converge_report.mode == 'enforce'
+          - converge_report.summary.failed == 0
+          - converge_report.summary.changed == 0
+          - converge_report.rules | length == converge_csv.splitlines() | length - 1
+          - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_package_updates') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_grub_password') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_dev_shm_partition') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_dev_shm_noexec') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_crontab') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_banner') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_apt_sources_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_cron') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status in ['passed', 'manual']
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_pam_motd') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_ipv6_status') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_wireless') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_bluetooth') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ip_forward') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ipv4_all_log_martians') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ipv6_all_accept_ra') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_install_ufw') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_ufw') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_incoming') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ufw_default_routed') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_config_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ssh_private_key_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_ssh_public_key_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sshd_ciphers') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sshd_pq_kex') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first).detail is search('kept 1 NOPASSWD .exempt.:\smolecule')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_restrict_su') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_faillock') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_pam_pwhistory') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_remove_pam_unix_nullok') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pam_unix_hashing') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pwquality_complexity') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_pass_max_days') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_root_access') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_system_account_shells') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_lock_nologin_accounts') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shell_timeout') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_default_umask') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_root_path') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_shadow_permissions') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_secure_world_writable') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_unowned_files') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_suid_sgid_files') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_empty_passwords') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_duplicate_uids') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_home_directories') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_dot_files') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_journald') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_journald_storage') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail is search('SystemMaxUse=')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status == 'passed'
+          - >-
+            (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).detail
+            is search('Signed-By is set on all [0-9]+ source entr[a-z]+ in 1 file \\(1 other file has no entries\\)')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_file_create_mode') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_remote_host') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_logfile_access') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_audit_at_boot') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_keep_logs') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_audit_sudoers') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_audit_privileged') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_audit_rules_loaded') | first).status == 'manual'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_audit_tools_mode') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_install_aide') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_enable_aide_check') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_aide_audit_tools') | first).status == 'passed'
+        fail_msg: "Unexpected converge report: {{ converge_report.summary }}"
+        success_msg: "Converge report: {{ converge_report.summary }}"
+
+    - name: List the skipped rules with the reason
+      ansible.builtin.debug:
+        msg: "{{ item.id }} {{ item.toggle }} - {{ item.detail }}"
+      loop: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Check no rule was skipped for lack of a result
+      ansible.builtin.assert:
+        that:
+          - converge_report.rules | selectattr('status', 'equalto', 'skipped') | map(attribute='detail') | select('search', 'no result') | list | length == 0
+        fail_msg: A rule has no result, a task result may have been replaced
+
+    - name: Check the ext4 rule is skipped with the reason in the report
+      vars:
+        ext4_row: "{{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
+      ansible.builtin.assert:
+        that:
+          - ext4_row.status == 'skipped'
+          - "ext4_row.detail is search('in use: ext4 mounted on /')"
+          - "ext4_row.detail is search('cis_skip_rules_in_use is true')"
+        fail_msg: "ext4 row: {{ ext4_row }}"
+        success_msg: "ext4 row: {{ ext4_row }}"
+
+    - name: Check the fat rule is skipped when /boot/efi is mounted
+      ansible.builtin.assert:
+        that:
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).status == 'skipped'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).detail is search('/boot/efi')
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first).warning is search('/boot/efi')
+          - "'install fat /bin/false' not in cis_modprobe_text"
+          - "'blacklist fat' not in cis_modprobe_text"
+        fail_msg: "fat row: {{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
+      when: ansible_facts.mounts | selectattr('mount', 'equalto', '/boot/efi') | selectattr('fstype', 'in', ['vfat', 'msdos', 'fat']) | list | length > 0
+
+    - name: Read logging, auditd and AIDE settings (6.1 - 6.3)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "journald=$(grep -v '^#' /etc/systemd/journald.conf.d/60-cis_hardening.conf | LC_ALL=C sort | paste -sd,)"
+          echo "rsyslog=$(systemctl is-active rsyslog)"
+          echo "auditd=$(systemctl is-active auditd)"
+          echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
+          echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
+          echo "actions=$(grep -E '^(disk_full|disk_error|(admin_)?space_left)_action ' /etc/audit/auditd.conf | tr -d ' ' | LC_ALL=C sort | paste -sd,)"
+          echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
+          echo "check=$(augenrules --check 2>&1 | tail -1)"
+          echo "sudorule=$(auditctl -l | grep -c -- '-F path=/usr/bin/sudo -F perm=x')"
+          echo "logdir=$(stat -c %a /var/log/audit)"
+          echo "aidedb=$(test -f /var/lib/aide/aide.db && echo yes)"
+          echo "aidetools=$(grep -c '^/usr/sbin/au.* p+i+n+u+g+s+b+acl+xattrs+sha512' /etc/aide/aide.conf)"
+          echo "aidetimer=$(systemctl is-enabled dailyaidecheck.timer)"
+        executable: /bin/bash
+      register: s6
+      changed_when: false
+
+    - name: Assert logging, auditd and AIDE settings (6.1 - 6.3)
+      vars:
+        s6v: "{{ dict(s6.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - s6v.journald == 'Compress=yes,ForwardToSyslog=yes,Storage=persistent,[Journal]'
+          - s6v.rsyslog == 'active'
+          - s6v.auditd == 'active'
+          - s6v.grub | int > 0
+          - s6v.keep == 'keep_logs'
+          - s6v.actions == 'admin_space_left_action=single,disk_error_action=syslog,disk_full_action=single,space_left_action=email'
+          - s6v.loaded | int >= 4
+          - s6v.check is search('No change')
+          - s6v.sudorule | int == 1
+          - s6v.logdir in ['700', '710', '740', '750']
+          - s6v.aidedb == 'yes'
+          - s6v.aidetools | int == 6
+          - s6v.aidetimer == 'enabled'
+        fail_msg: "{{ s6.stdout_lines }}"
+
+    # aideinit (6.3.1) writes these files at 0644 after the log file access
+    # rule (6.1.3.1) has run, so the run must fix them before it ends.
+    - name: Read the access of the AIDE log files (6.1.3.1)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "count=$(find /var/log/aide -type f 2>/dev/null | wc -l)"
+          # Bits outside 0640: owner execute, group write and execute, any access for others.
+          echo "loose=$(find /var/log/aide -type f -perm /0137 -printf '%p %m; ')"
+          find /var/log/aide -type f -printf 'file=%p %m %u:%g\n' 2>/dev/null
+        executable: /bin/bash
+      register: aide_logs
+      changed_when: false
+
+    - name: Check the AIDE log files are mode 0640 or stricter (6.1.3.1)
+      vars:
+        aide_logs_v: "{{ dict(aide_logs.stdout_lines | select('match', '^(count|loose)=') | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - aide_logs_v.count | int > 0
+          - aide_logs_v.loose == ''
+        fail_msg: "{{ aide_logs.stdout_lines }}"
+        success_msg: "{{ aide_logs.stdout_lines }}"
+
+    - name: Read root's login PATH (5.4.2.5)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          env_path=$(sed -nE 's/^PATH="?([^"]*)"?$/\1/p' /etc/environment)
+          env -i HOME=/root PATH="$env_path" bash -lc 'printf %s "$PATH"'
+        executable: /bin/bash
+      register: root_login_path
+      changed_when: false
+
+    - name: Assert root's login PATH has only existing directories (5.4.2.5)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: true
+      loop: "{{ root_login_path.stdout.split(':') }}"
+      register: root_path_dirs
+      failed_when: item in ['', '.'] or not root_path_dirs.stat.isdir | default(false)
+
+    - name: Read system file settings (7.1, 7.2)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          stat -c '%n %a %U %G' /etc/passwd /etc/shadow /etc/gshadow /etc/shells
+          awk -F: '$1 == "shadow" {print "shadow members:" $4}' /etc/group
+        executable: /bin/bash
+      register: s7
+      changed_when: false
+
+    - name: Assert system file settings (7.1, 7.2)
+      ansible.builtin.assert:
+        that:
+          - "'/etc/passwd 644 root root' in s7.stdout_lines"
+          - "'/etc/shadow 640 root shadow' in s7.stdout_lines"
+          - "'/etc/gshadow 640 root shadow' in s7.stdout_lines"
+          - "'/etc/shells 644 root root' in s7.stdout_lines"
+          - "'shadow members:' in s7.stdout_lines"
+        fail_msg: "{{ s7.stdout_lines }}"
+
+    - name: Read the mode of the test users' homes (7.1.11, 7.2.9)
+      ansible.builtin.stat:
+        path: "/home/{{ item }}"
+      loop: [cishome, cishome2]
+      register: cishomes
+
+    - name: Check the test users' homes are 0750 or stricter with no sticky bit (7.1.11, 7.2.9)
+      ansible.builtin.assert:
+        that:
+          - item.stat.mode is match('^0[0-7][0145]0$')
+        fail_msg: "Mode of {{ item.stat.path }} is {{ item.stat.mode }}"
+      loop: "{{ cishomes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # One audit-only pass covers the udf/squashfs in-use skip and the
+    # AllowUsers lockout warning. The account Ansible connects as is
+    # molecule, in group sudo. An AllowUsers list without it is a lockout.
+    # An audit run only warns about it and still records the other rules.
+    # cis_journald_rotation turns the manual 6.1.1.1.5 check into a change,
+    # so the audit reports it as not compliant.
+    - name: Audit with udf, squashfs, journald rotation and an AllowUsers list that does not include the connecting user
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_audit_only: true
+        cis_journald_rotation: {SystemMaxUse: 1G, MaxFileSec: 1month}
+        cis_disable_udf: true
+        cis_disable_squashfs: true
+        cis_configure_sshd_access: true
+        cis_sshd_allow_users: [nobody]
+        cis_sshd_allow_groups: [sudo]
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the audit report and modprobe config
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check an absolute cis_report_dir was written where it was set
+      ansible.builtin.stat:
+        path: "{{ report_root }}/verify-audit/cis_report_{{ inventory_hostname }}.{{ item }}"
+      loop: [json, csv]
+      register: absolute_report
+      delegate_to: localhost
+      become: false
+
+    - name: Assert the absolute report is at the path that was set
+      ansible.builtin.assert:
+        that:
+          - (report_root ~ '/verify-audit') is abs
+          - absolute_report.results | selectattr('stat.exists') | list | length == 2
+        fail_msg: >-
+          absolute reports missing under {{ report_root }}/verify-audit:
+          {{ absolute_report.results | map(attribute='stat.path') | list }}
+
+    - name: Read the modprobe config after the audit
+      ansible.builtin.slurp:
+        src: /etc/modprobe.d/cis_hardening.conf
+      register: audit_modprobe_file
+
+    - name: Check the audit flagged udf, skipped squashfs, warned about AllowUsers and changed nothing
+      vars:
+        access_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_configure_sshd_access') | first }}"
+        failed_toggles: "{{ audit_report.rules | selectattr('status', 'equalto', 'failed') | map(attribute='toggle') | list }}"
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - failed_toggles == ['cis_disable_udf', 'cis_configure_sshd_access', 'cis_check_journald_rotation']
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_check_journald_rotation') | first).detail
+            is search('would set SystemMaxUse=1G, MaxFileSec=1month')
+          - (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).status == 'skipped'
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail
+            is search('in use: .*(snapd is installed|squashfs mounted on)')
+          - >-
+            (audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first).detail
+            is search('cis_skip_rules_in_use is true')
+          - "'udf' not in (audit_modprobe_file.content | b64decode)"
+          - access_row.warning is search('would lock out the account Ansible connects as')
+          - access_row.warning is search('AllowUsers')
+          - access_row.warning is search('molecule')
+        fail_msg: "Unexpected audit report: {{ audit_report.summary }} failed={{ failed_toggles }} access={{ access_row }}"
+        success_msg: "Audit report: {{ audit_report.summary }}"
+
+    - name: Show the squashfs row of the audit report
+      ansible.builtin.debug:
+        msg: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first }}"
+
+    # With cis_skip_rules_in_use false the role does not skip an in-use module.
+    # The audit shows the warning and still changes nothing.
+    - name: Audit with cis_skip_rules_in_use false
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_audit_only: true
+        cis_disable_squashfs: true
+        cis_skip_rules_in_use: false
+        cis_report_dir: "{{ report_root }}/verify-audit-no-skip"
+
+    - name: Read the audit report written with cis_skip_rules_in_use false
+      ansible.builtin.set_fact:
+        no_skip_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit-no-skip/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the in-use squashfs rule is not skipped and shows a warning
+      vars:
+        squashfs_row: "{{ no_skip_report.rules | selectattr('toggle', 'equalto', 'cis_disable_squashfs') | first }}"
+      ansible.builtin.assert:
+        that:
+          - no_skip_report.summary.changed == 0
+          - squashfs_row.status != 'skipped'
+          - "squashfs_row.warning is search('in use: .*applied anyway')"
+        fail_msg: "squashfs row: {{ squashfs_row }}"
+        success_msg: "squashfs row: {{ squashfs_row }}"
+
+    # A run that changes the host must stop before any change.
+    - name: Run the role with an AllowUsers list that does not include the connecting user
+      block:
+        - name: Apply the role with the lockout configured
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_configure_sshd_access: true
+            cis_sshd_allow_users: [nobody]
+        - name: Fail when the lockout check did not stop the run
+          ansible.builtin.fail:
+            msg: The lockout check did not stop the run
+      rescue:
+        - name: Check the run stopped with the rule and the fix in the message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('5.1.4 cis_configure_sshd_access')
+              - ansible_failed_result.msg is search('Nothing was changed')
+              - ansible_failed_result.msg is search('cis_allow_connection_lockout')
+            fail_msg: "{{ ansible_failed_result.msg }}"
+
+    - name: Read the sshd drop-in after the stopped run
+      ansible.builtin.slurp:
+        src: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+      register: lockout_sshd_file
+
+    - name: Check the stopped run did not write AllowUsers
+      ansible.builtin.assert:
+        that:
+          - "'AllowUsers' not in (lockout_sshd_file.content | b64decode)"
+
+    # 5.2.4 and 5.2.5. The VM user molecule has NOPASSWD in
+    # /etc/sudoers.d/90-cloud-init-users and Ansible's become depends on it, so
+    # molecule.yml lists it as exempt. These runs change that list. The test
+    # users do not exist, which sudoers does not mind.
+    - name: Check the sudoers rules (5.2.4, 5.2.5)
+      block:
+        - name: Create the sudoers test files
+          ansible.builtin.copy:
+            dest: "{{ item.dest }}"
+            content: "{{ item.content }}"
+            owner: root
+            group: root
+            mode: "0440"
+            validate: visudo -cf %s
+          loop:
+            - dest: /etc/cis-test-sudoers-extra
+              content: |
+                cistestinclude ALL=(ALL) NOPASSWD: ALL
+            - dest: /etc/sudoers.d/cis-test-include
+              content: |
+                @include /etc/cis-test-sudoers-extra
+            - dest: /etc/sudoers.d/cis-test-remove
+              content: |
+                cistestremove ALL=(ALL) NOPASSWD: ALL
+                Defaults:cistestremove !authenticate, !lecture
+            - dest: /etc/sudoers.d/cis-test-keep
+              content: |
+                cistestkeep ALL=(ALL) NOPASSWD: ALL
+                Defaults:cistestkeep !authenticate
+                %cistestgroup ALL=(ALL) NOPASSWD: ALL
+          loop_control:
+            label: "{{ item.dest }}"
+
+        - name: Read the sudoers test files before any run
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_before
+          changed_when: false
+
+        # Audit mode: nothing is changed. molecule is not exempt here, so the
+        # report warns about it as well.
+        - name: Audit the sudoers rules with molecule not exempt
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_audit_only: true
+            cis_sudo_passwordless_exempt_users: [cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-audit"
+
+        - name: Read the sudoers audit report and test files
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_after_audit
+          changed_when: false
+
+        - name: Check the audit lists the entries and changed nothing
+          vars:
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_after_audit.stdout == sudo_before.stdout
+              - nopw.status == 'failed'
+              - nopw.detail is search('to remove 3 NOPASSWD:\s.*cistestremove .*/etc/sudoers.d/cis-test-remove:1')
+              - nopw.detail is search('molecule .*/etc/sudoers.d/90-cloud-init-users:[0-9]+')
+              - nopw.detail is search('cistestinclude .*/etc/cis-test-sudoers-extra:1')
+              - nopw.detail is search('kept 2 NOPASSWD .exempt.:\s.*cistestkeep')
+              - nopw.detail is search('%cistestgroup')
+              - nopw.warning is search('would lock out the account Ansible connects as')
+              - nopw.warning is search('molecule')
+              - noauth.status == 'failed'
+              - noauth.detail is search('to remove 1 !authenticate:\scistestremove .*/etc/sudoers.d/cis-test-remove:2')
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep')
+              - sudo_report.summary.changed == 0
+            fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }}"
+
+        # A run that changes the host stops before any change when the
+        # connecting user would lose passwordless sudo.
+        - name: Apply the role with molecule not exempt
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2604
+              vars:
+                cis_sudo_passwordless_exempt_users: [cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            - name: Fail when the lockout check did not stop the run
+              ansible.builtin.fail:
+                msg: The lockout check did not stop the run
+          rescue:
+            - name: Check the run stopped with the rule and the fix in the message
+              ansible.builtin.assert:
+                that:
+                  - ansible_failed_result.msg is search('5.2.4 cis_check_sudo_nopasswd')
+                  - ansible_failed_result.msg is search('molecule would lose passwordless sudo')
+                  - ansible_failed_result.msg is search('/etc/sudoers.d/90-cloud-init-users:[0-9]+')
+                  - ansible_failed_result.msg is search('Nothing was changed')
+                  - ansible_failed_result.msg is search('cis_sudo_passwordless_exempt_users')
+                  - ansible_failed_result.msg is search('cis_allow_connection_lockout')
+                fail_msg: "{{ ansible_failed_result.msg }}"
+
+        - name: Read the sudoers test files after the stopped run
+          ansible.builtin.command:
+            cmd: cat /etc/cis-test-sudoers-extra /etc/sudoers.d/cis-test-include /etc/sudoers.d/cis-test-remove /etc/sudoers.d/cis-test-keep
+          register: sudo_after_stop
+          changed_when: false
+
+        - name: Check the stopped run changed nothing
+          ansible.builtin.assert:
+            that:
+              - sudo_after_stop.stdout == sudo_before.stdout
+
+        # Enforce with molecule exempt. The sudoers rules run last, so the
+        # run still has passwordless sudo until it ends.
+        - name: Apply the sudoers rules with molecule exempt
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-enforce"
+
+        - name: Read the sudoers files after the run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/cis-test-sudoers-extra
+            - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/90-cloud-init-users
+          register: sudo_files
+
+        - name: Check the whole sudoers configuration is valid
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_visudo
+          changed_when: false
+
+        - name: Check the entries were removed or kept
+          vars:
+            sudo_text: "{{ sudo_files.results | map(attribute='content') | map('b64decode') | list }}"
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-enforce/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_text[0] == 'cistestinclude ALL=(ALL) ALL\n'
+              - sudo_text[1] == 'cistestremove ALL=(ALL) ALL\nDefaults:cistestremove !lecture\n'
+              - sudo_text[2] is search('cistestkeep ALL=\(ALL\) NOPASSWD:\sALL')
+              - sudo_text[2] is search('Defaults:cistestkeep !authenticate')
+              - sudo_text[2] is search('%cistestgroup ALL=\(ALL\) NOPASSWD:\sALL')
+              - sudo_text[3] is search('molecule ALL=\(ALL\) NOPASSWD:ALL')
+              - sudo_visudo.rc == 0
+              - nopw.status == 'changed'
+              - nopw.detail is search('removed 2 NOPASSWD:\s')
+              - nopw.detail is search('cistestremove .*/etc/sudoers.d/cis-test-remove:1')
+              - nopw.detail is search('cistestinclude .*/etc/cis-test-sudoers-extra:1')
+              - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
+              - noauth.status == 'changed'
+              - noauth.detail is search('removed 1 !authenticate:\scistestremove ')
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep ')
+            fail_msg: "files={{ sudo_text }} nopasswd={{ nopw }} authenticate={{ noauth }} visudo={{ sudo_visudo }}"
+
+        # A second run must not change anything.
+        - name: Apply the sudoers rules again
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_report_dir: "{{ report_root }}/sudo-enforce-again"
+
+        - name: Check the second run removed nothing and still lists the exempt entries
+          vars:
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-enforce-again/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+            noauth: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_authenticate') | first }}"
+          ansible.builtin.assert:
+            that:
+              - nopw.status == 'passed'
+              - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
+              - nopw.detail is not search('removed')
+              - noauth.status == 'passed'
+              - noauth.detail is search('kept 1 !authenticate .exempt.:\s')
+            fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }} summary={{ sudo_report.summary }}"
+
+        # A drop-in whose name has a dot is ignored by sudo, so become stays
+        # working, but the module still reads it. visudo rejects the new file
+        # and nothing else is changed.
+        # A drop-in with a pending change, so "nothing else changed" can fail.
+        - name: Create a drop-in the rejected run would otherwise change
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/cis-test-pending
+            content: |
+              cistestpending ALL=(ALL) NOPASSWD: ALL
+            owner: root
+            group: root
+            mode: "0440"
+            validate: visudo -cf %s
+
+        - name: Read the keep, remove and pending files before the rejected run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-pending
+          register: sudo_before_reject
+
+        - name: Create a broken drop-in that sudo ignores
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/cis-test-bad.disabled
+            content: "broken ALL=(( NOPASSWD: ALL\n"
+            owner: root
+            group: root
+            mode: "0440"
+
+        - name: Apply the role when a drop-in is rejected by visudo
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2604
+              vars:
+                cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+                cis_report_dir: "{{ report_root }}/sudo-reject"
+            - name: Fail when visudo did not reject the drop-in
+              ansible.builtin.fail:
+                msg: visudo did not reject the drop-in
+          rescue:
+            - name: Read the keep and remove files after the rejected run
+              ansible.builtin.slurp:
+                src: "{{ item }}"
+              loop:
+                - /etc/sudoers.d/cis-test-keep
+                - /etc/sudoers.d/cis-test-remove
+                - /etc/sudoers.d/cis-test-pending
+              register: sudo_after_reject
+
+            - name: Check visudo rejected the new file and nothing else changed
+              vars:
+                sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-reject/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+                nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+              ansible.builtin.assert:
+                that:
+                  - nopw.status == 'failed'
+                  - nopw.detail is search('visudo rejected the new')
+                  - nopw.detail is search('cis-test-bad.disabled')
+                  - sudo_after_reject.results[0].content == sudo_before_reject.results[0].content
+                  - sudo_after_reject.results[1].content == sudo_before_reject.results[1].content
+                  - sudo_after_reject.results[2].content == sudo_before_reject.results[2].content
+                  - (sudo_after_reject.results[2].content | b64decode) is search('NOPASSWD')
+                fail_msg: "nopasswd={{ nopw }} failed={{ ansible_failed_result.msg }}"
+
+        - name: Remove the broken and pending drop-ins so later runs can change sudoers
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - /etc/sudoers.d/cis-test-bad.disabled
+            - /etc/sudoers.d/cis-test-pending
+
+        # A group entry for a group molecule is in (sudo), an alias defined in
+        # another drop-in and a key-only user with a locked password.
+        - name: Create a key-only test user
+          ansible.builtin.user:
+            name: cistestkey
+            password: "!"
+            shell: /usr/sbin/nologin
+            create_home: false
+
+        - name: Create the group, alias and key-only sudoers test files
+          ansible.builtin.copy:
+            dest: "{{ item.dest }}"
+            content: "{{ item.content }}"
+            owner: root
+            group: root
+            mode: "0440"
+          loop:
+            - dest: /etc/sudoers.d/cis-test-group
+              content: |
+                %sudo ALL=(ALL) NOPASSWD: /usr/bin/true
+            - dest: /etc/sudoers.d/cis-test-alias-def
+              content: |
+                User_Alias CISTESTADM = cistestalias1, cistestalias2
+            - dest: /etc/sudoers.d/cis-test-alias-use
+              content: |
+                CISTESTADM ALL=(ALL) NOPASSWD: /usr/bin/true
+                cistestkey ALL=(ALL) NOPASSWD: ALL
+          loop_control:
+            label: "{{ item.dest }}"
+
+        # visudo -cf on one drop-in that uses an alias from another file.
+        - name: Check one drop-in that uses an alias defined in another file
+          ansible.builtin.command:
+            cmd: visudo -cf /etc/sudoers.d/cis-test-alias-use
+          register: sudo_alias_alone
+          changed_when: false
+          failed_when: false
+
+        - name: Show the visudo result for the drop-in on its own
+          ansible.builtin.debug:
+            msg: "rc={{ sudo_alias_alone.rc }} {{ sudo_alias_alone.stdout }} {{ sudo_alias_alone.stderr }}"
+
+        - name: Check visudo accepts the drop-in on its own and the whole configuration
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_alias_all
+          changed_when: false
+          failed_when: sudo_alias_alone.rc != 0 or sudo_alias_all.rc != 0
+
+        # molecule is exempt by name, but %sudo is not exempt, so the run stops
+        # and names the group entry.
+        - name: Apply the role with a NOPASSWD entry for a group of molecule
+          block:
+            - name: Apply the sudoers rules
+              ansible.builtin.include_role:
+                name: dtvlinux.cis_hardening.cis_ubuntu_2604
+              vars:
+                cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+                cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            - name: Fail when the lockout check did not stop the run
+              ansible.builtin.fail:
+                msg: The lockout check did not stop the run
+          rescue:
+            - name: Check the run stopped and named the group entry
+              ansible.builtin.assert:
+                that:
+                  - ansible_failed_result.msg is search('5.2.4 cis_check_sudo_nopasswd')
+                  - ansible_failed_result.msg is search('%sudo \\(/etc/sudoers.d/cis-test-group:1\\)')
+                  - ansible_failed_result.msg is search('molecule would lose passwordless sudo')
+                  - ansible_failed_result.msg is search('cis_sudo_passwordless_exempt_groups')
+                  - ansible_failed_result.msg is not search('90-cloud-init-users')
+                fail_msg: "{{ ansible_failed_result.msg }}"
+
+        - name: Read the group test file after the stopped run
+          ansible.builtin.slurp:
+            src: /etc/sudoers.d/cis-test-group
+          register: sudo_group_stopped
+
+        - name: Check the stopped run left the group entry
+          ansible.builtin.assert:
+            that:
+              - (sudo_group_stopped.content | b64decode) is search('^%sudo ALL=\\(ALL\\) NOPASSWD:\\s/usr/bin/true$')
+
+        # With cis_allow_connection_lockout the group entry is changed anyway.
+        # molecule keeps its own exempt line, so become still works.
+        - name: Apply the sudoers rules with cis_allow_connection_lockout
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_sudo_passwordless_exempt_users: [molecule, cistestkeep]
+            cis_sudo_passwordless_exempt_groups: [cistestgroup]
+            cis_allow_connection_lockout: true
+            cis_report_dir: "{{ report_root }}/sudo-override"
+
+        - name: Read the group, alias and key-only test files after the run
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          loop:
+            - /etc/sudoers.d/cis-test-group
+            - /etc/sudoers.d/cis-test-alias-use
+          register: sudo_override_files
+
+        - name: Check the whole sudoers configuration is still valid
+          ansible.builtin.command:
+            cmd: visudo -c
+          register: sudo_override_visudo
+          changed_when: false
+
+        - name: Check the entries were changed with a warning
+          vars:
+            sudo_text: "{{ sudo_override_files.results | map(attribute='content') | map('b64decode') | list }}"
+            sudo_report: "{{ lookup('ansible.builtin.file', report_root ~ '/sudo-override/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            nopw: "{{ sudo_report.rules | selectattr('toggle', 'equalto', 'cis_check_sudo_nopasswd') | first }}"
+          ansible.builtin.assert:
+            that:
+              - sudo_text[0] == '%sudo ALL=(ALL) /usr/bin/true\n'
+              - sudo_text[1] == 'CISTESTADM ALL=(ALL) /usr/bin/true\ncistestkey ALL=(ALL) ALL\n'
+              - sudo_override_visudo.rc == 0
+              - nopw.status == 'changed'
+              - nopw.detail is search('removed 3 NOPASSWD:\s')
+              - nopw.detail is search('%sudo .*/etc/sudoers.d/cis-test-group:1')
+              - nopw.detail is search('CISTESTADM .*/etc/sudoers.d/cis-test-alias-use:1')
+              - nopw.warning is search('applied because cis_allow_connection_lockout is true')
+              - nopw.warning is search('%sudo')
+              - nopw.warning is search('cistestkey.* had NOPASSWD removed but')
+              - nopw.warning is search('no usable password, so sudo will not work')
+            fail_msg: "files={{ sudo_text }} nopasswd={{ nopw }} visudo={{ sudo_override_visudo }}"
+      always:
+        - name: Remove the sudoers test files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - /etc/sudoers.d/cis-test-include
+            - /etc/sudoers.d/cis-test-remove
+            - /etc/sudoers.d/cis-test-keep
+            - /etc/sudoers.d/cis-test-group
+            - /etc/sudoers.d/cis-test-alias-use
+            - /etc/sudoers.d/cis-test-alias-def
+            - /etc/sudoers.d/cis-test-bad.disabled
+            - /etc/sudoers.d/cis-test-pending
+            - /etc/cis-test-sudoers-extra
+
+        - name: Remove the key-only test user
+          ansible.builtin.user:
+            name: cistestkey
+            state: absent
+
+    # The role defaults for the four auditd actions are CIS values, so these
+    # Level 2 rules pass on a default run. The VM has no separate
+    # /var/log/audit, so single must be warned about.
+    - name: Check the auditd actions at the role default are reported as passed
+      vars:
+        full_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_disk_full_action') | first }}"
+        space_row: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_set_auditd_space_left_action') | first }}"
+      ansible.builtin.assert:
+        that:
+          - full_row.status == 'passed'
+          - space_row.status == 'passed'
+          - full_row.warning is search('/var/log/audit is not a separate partition')
+          - full_row.warning is search('disk_full_action')
+          - space_row.warning is search('/var/log/audit is not a separate partition')
+          - space_row.warning is search('admin_space_left_action')
+        fail_msg: "Unexpected rows: {{ full_row }} {{ space_row }}"
+
+    # The connecting account, root, and cis_password_aging_exclude_users
+    # must not get chage -d 0. A throwaway user with an old password should
+    # still get the forced change. The exclusion is a warning, not a failure.
+    - name: Check that chage skips the connecting account, root and an excluded user
+      block:
+        - name: Save shadow lines and set an old last change on molecule, root and test users
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              umask 077
+              getent shadow molecule root > /root/cis-aging-shadow.bak
+              for u in cistage cisexclude; do
+                if ! getent passwd "$u" >/dev/null; then
+                  useradd -m -s /bin/bash "$u"
+                fi
+              done
+              # A prehashed password, so pam_pwquality is not applied.
+              hash="$(openssl passwd -6 -salt cishardening 'Aa1!Bb2@Cc3#')"
+              for u in molecule root cistage cisexclude; do
+                cur="$(getent shadow "$u" | cut -d: -f2)"
+                case "$cur" in
+                  \$*) ;;
+                  *) printf '%s:%s\n' "$u" "$hash" | chpasswd -e ;;
+                esac
+                chage --lastday 1 "$u"
+              done
+            executable: /bin/bash
+          changed_when: true
+
+        - name: Apply password aging to existing users
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_ubuntu_2604
+          vars:
+            cis_password_aging_existing_users: true
+            cis_password_aging_exclude_users: [cisexclude]
+            cis_report_dir: reports
+
+        - name: Read lastchg after the aging run
+          ansible.builtin.command:
+            argv: [getent, shadow, "{{ item }}"]
+          loop: [molecule, root, cistage, cisexclude]
+          register: aging_after
+          changed_when: false
+
+        - name: Check a relative cis_report_dir was written under playbook_dir
+          ansible.builtin.stat:
+            path: "{{ playbook_dir }}/reports/cis_report_{{ inventory_hostname }}.{{ item }}"
+          loop: [json, csv]
+          register: relative_report
+          delegate_to: localhost
+          become: false
+
+        - name: Assert the relative report is under playbook_dir
+          ansible.builtin.assert:
+            that:
+              - relative_report.results | selectattr('stat.exists') | list | length == 2
+            fail_msg: >-
+              relative reports missing under {{ playbook_dir }}/reports:
+              {{ relative_report.results | map(attribute='stat.path') | list }}
+
+        - name: Read the aging report
+          ansible.builtin.set_fact:
+            aging_report: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/reports/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+            aging_lastchg: >-
+              {{ dict(aging_after.results | map(attribute='item')
+                 | zip(aging_after.results | map(attribute='stdout'))) }}
+
+        - name: Check exclusions were warned and the other test user was forced
+          vars:
+            inactive_row: "{{ aging_report.rules | selectattr('toggle', 'equalto', 'cis_set_inactive_lock') | first }}"
+          ansible.builtin.assert:
+            that:
+              - aging_lastchg.molecule.split(':')[2] == '1'
+              - aging_lastchg.root.split(':')[2] == '1'
+              - aging_lastchg.cisexclude.split(':')[2] == '1'
+              - aging_lastchg.cistage.split(':')[2] == '0'
+              - inactive_row.status == 'changed'
+              - inactive_row.detail is search('chage -d 0')
+              - inactive_row.detail is search('cistage')
+              - inactive_row.warning is search('molecule')
+              - inactive_row.warning is search('root')
+              - inactive_row.warning is search('cisexclude')
+            fail_msg: >-
+              lastchg={{ aging_lastchg }} row={{ inactive_row }}
+      always:
+        - name: Restore molecule and root and remove the test users
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              if [ -f /root/cis-aging-shadow.bak ]; then
+                while IFS= read -r line; do
+                  name="${line%%:*}"
+                  rest="${line#*:}"
+                  pw="${rest%%:*}"
+                  f3="$(printf '%s\n' "$rest" | cut -d: -f2)"
+                  f4="$(printf '%s\n' "$rest" | cut -d: -f3)"
+                  f5="$(printf '%s\n' "$rest" | cut -d: -f4)"
+                  f6="$(printf '%s\n' "$rest" | cut -d: -f5)"
+                  f7="$(printf '%s\n' "$rest" | cut -d: -f6)"
+                  f8="$(printf '%s\n' "$rest" | cut -d: -f7)"
+                  printf '%s:%s\n' "$name" "$pw" | chpasswd -e
+                  chage --lastday "${f3:--1}" --mindays "${f4:--1}" \
+                    --maxdays "${f5:--1}" --warndays "${f6:--1}" \
+                    --inactive "${f7:--1}" --expiredate "${f8:--1}" "$name"
+                done < /root/cis-aging-shadow.bak
+                rm -f /root/cis-aging-shadow.bak
+              fi
+              for u in cistage cisexclude; do
+                if getent passwd "$u" >/dev/null; then
+                  userdel -r "$u"
+                fi
+              done
+            executable: /bin/bash
+          changed_when: true
+
+    # Last: this reboots the VM, so nothing after it sees the state before.
+    - name: Reboot and check the settings after the boot
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../shared/tasks/post_reboot.yml"

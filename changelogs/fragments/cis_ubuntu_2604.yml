@@ -1,0 +1,7 @@
+---
+minor_changes:
+  - cis_ubuntu_2604 - new role that audits and applies the CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0 on Ubuntu 26.04 LTS (resolute) hosts.
+  - >-
+    cis_ubuntu_2604 - CIS 5.2.3 detects sudo-rs, the default sudo on Ubuntu 26.04, which has no ``logfile`` setting.
+    With sudo-rs the role sends ``authpriv`` messages to ``cis_sudo_logfile`` with rsyslog instead of adding ``Defaults logfile``.
+  - cis_ubuntu_2604 - ``cis_ntp_daemon`` defaults to ``chrony``, the time service Ubuntu 26.04 installs.

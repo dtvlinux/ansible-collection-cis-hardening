@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
+# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, or Debian 12).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-#                               [--firmware bios|uefi] [--release 24.04|22.04|debian12]
+#                               [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12]
 #                               [--disk 20]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -13,7 +13,9 @@
 #   keys/       SSH keypair
 #   runs/NAME/  overlay, seed, pid, socket, logs
 #
-# Release: the cloud image, Ubuntu 24.04 (default), Ubuntu 22.04 or debian12.
+# Release: the cloud image, Ubuntu 24.04 (default), Ubuntu 26.04, Ubuntu 22.04
+# or debian12. The Ubuntu images come from cloud-images.ubuntu.com and are
+# checked against SHA256SUMS and its GPG signature.
 # --release or MOLECULE_VM_RELEASE sets it. debian12 is the official Debian 12
 # (bookworm) "generic" cloud image, which has the full Debian kernel. Debian
 # publishes a SHA512SUMS file for it but no signature, so only the checksum is
@@ -68,11 +70,11 @@ read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
-Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
+Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, or Debian 12).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-                              [--firmware bios|uefi] [--release 24.04|22.04|debian12]
+                              [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12]
                               [--disk 20]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -170,7 +172,7 @@ parse_args() {
     *) die "--firmware must be bios or uefi (got: $FIRMWARE)" ;;
   esac
   case "$RELEASE" in
-    24.04|22.04)
+    24.04|26.04|22.04)
       IMAGE_NAME="ubuntu-${RELEASE}-server-cloudimg-amd64.img"
       IMAGE_BASE_URL="https://cloud-images.ubuntu.com/releases/${RELEASE}/release"
       SUMS_NAME=SHA256SUMS
@@ -180,7 +182,7 @@ parse_args() {
       IMAGE_BASE_URL="https://cloud.debian.org/images/cloud/bookworm/latest"
       SUMS_NAME=SHA512SUMS
       ;;
-    *) die "--release must be 24.04, 22.04 or debian12 (got: $RELEASE)" ;;
+    *) die "--release must be 24.04, 26.04, 22.04 or debian12 (got: $RELEASE)" ;;
   esac
 }
 

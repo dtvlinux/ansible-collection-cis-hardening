@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+{% for item in cis_ntp_pools %}
+pool {{ item.name }} {{ item.options }}
+{% endfor %}
+
+{% for item in cis_ntp_servers %}
+server {{ item.name }} {{ item.options }}
+{% endfor %}

@@ -1,0 +1,7 @@
+---
+- name: Filesystem partitions
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: mounts.yml
+  vars:
+    __cis_partitions: "{{ __cis_ubuntu_2604_partitions }}"
