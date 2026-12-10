@@ -1988,8 +1988,7 @@ __cis_ubuntu_2604_packages:
   - {toggle: cis_install_cracklib_runtime, packages: [cracklib-runtime], state: latest}
   - {toggle: cis_install_rsyslog, packages: [rsyslog], state: present}
   - {toggle: cis_install_rsyslog_gnutls, packages: [rsyslog-gnutls], state: present}
-  # audispd-plugins is in 20_auditd.yml: the Ubuntu 26.04 archive has no such package.
-  - {toggle: cis_install_auditd, packages: [auditd], state: present}
+  - {toggle: cis_install_auditd, packages: [auditd, audispd-plugins], state: present}
   - {toggle: cis_install_aide, packages: [aide, aide-common], state: present}
   - toggle: cis_install_sudo
     packages: [sudo]

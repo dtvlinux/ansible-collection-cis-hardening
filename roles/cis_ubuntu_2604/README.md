@@ -983,7 +983,6 @@ All auditd rules are Level 2.
 - `cis_set_audit_immutable` (6.2.3.35) adds `-e 2` to the audit rules. After that, audit rules cannot change until the next boot, so later rule changes are reported as needing a reboot. Turn it on last.
 - `cis_set_auditd_keep_logs` (6.2.2.2) never deletes old audit logs.
 - `cis_audit_privileged` (6.2.3.10) writes an audit rule for each setuid and setgid program it finds on local file systems that are not mounted `nosuid` or `noexec`. Setuid and setgid programs run with the rights of their owner or group instead of the user's. Run the role again after you install software that adds one.
-- `cis_install_auditd` (6.2.1.1) also asks for `audispd-plugins`. The Ubuntu 26.04 archive has no such package, so the role installs it only when APT can find it. Otherwise the rule shows as manual.
 - `cis_set_audit_continue_on_errors` (6.2.3.34) writes `-c` to `/etc/audit/rules.d/01-initialize.rules`, so one bad audit rule does not stop the rest from loading.
 - `cis_check_audit_rules_loaded` (6.2.3.36) shows as manual. The report shows the result of `augenrules --check`.
 
