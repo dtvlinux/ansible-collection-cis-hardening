@@ -42,7 +42,7 @@
   ansible.builtin.set_fact:
     __cis_rows: >-
       {{ __cis_rows + [{'toggle': 'cis_disable_unneeded_network_modules', 'status': 'manual',
-                        'detail': 'review the network modules in /lib/modules/<kernel>/kernel/net and list the unneeded ones in cis_unneeded_network_modules'}] }}
+                        'detail': 'list the network modules (kernel/net) your site does not need in cis_unneeded_network_modules'}] }}
   when:
     - __cis_rule_state['cis_disable_unneeded_network_modules'].enabled
     - cis_unneeded_network_modules | length == 0

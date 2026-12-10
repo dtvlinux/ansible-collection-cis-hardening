@@ -1,6 +1,37 @@
 ---
 # auditd (6.2). All level 2. Kernel parameters and rule changes made while
 # the rules are immutable need a reboot, the report says so.
+# 6.2.1.1 also asks for audispd-plugins, which the Ubuntu 26.04 archive does
+# not have. It is installed when APT can find it; otherwise the rule is manual.
+- name: Look for the audispd-plugins package (6.2.1.1)
+  ansible.builtin.command:
+    cmd: apt-cache policy audispd-plugins
+  register: __cis_audispd_policy
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_install_auditd'].enabled
+
+- name: Install audispd-plugins (6.2.1.1)
+  ansible.builtin.apt:
+    name: audispd-plugins
+    state: present
+  register: __cis_audispd_install
+  when:
+    - __cis_rule_state['cis_install_auditd'].enabled
+    - __cis_audispd_policy.stdout | default('') is search('Candidate:\\s+[0-9]')
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record that audispd-plugins is not available (6.2.1.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_install_auditd', 'status': 'manual',
+                        'detail': 'audispd-plugins is not in the APT sources (the Ubuntu 26.04 archive has no such package), only auditd was installed'}] }}
+  when:
+    - __cis_rule_state['cis_install_auditd'].enabled
+    - __cis_audispd_policy.stdout | default('') is not search('Candidate:\\s+[0-9]')
+    - "'audispd-plugins' not in ansible_facts.packages"
+
 - name: Check the audit kernel parameters in grub.cfg (6.2.1.3, 6.2.1.4)
   ansible.builtin.shell:
     cmd: >-
@@ -273,6 +304,9 @@
     tasks_from: record.yml
   vars:
     __cis_results:
+      - result: "{{ __cis_audispd_install }}"
+        what: install audispd-plugins
+        toggles: [cis_install_auditd]
       - result: "{{ __cis_grub_param_set }}"
         what: set the parameter in GRUB_CMDLINE_LINUX, a reboot is needed
       - result: "{{ __cis_grub_param_add }}"

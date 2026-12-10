@@ -53,8 +53,9 @@ provisioner:
         # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
         # Ansible's become needs it.
         cis_sudo_passwordless_exempt_users: [molecule]
-        # chrony, so the 2.3.3 rules run instead of the timesyncd ones.
-        cis_ntp_daemon: chrony
+        # Ubuntu 26.04 and the role default to chrony. This scenario uses
+        # systemd-timesyncd, so the 2.3.2 rules run instead of the chrony ones.
+        cis_ntp_daemon: systemd-timesyncd
 verifier:
   name: ansible
 scenario:

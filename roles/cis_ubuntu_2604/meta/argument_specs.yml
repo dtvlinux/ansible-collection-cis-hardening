@@ -1819,7 +1819,9 @@ argument_specs:
       cis_audit_xattr:
         type: bool
         description:
-          - "6.2.3.20 Ensure discretionary access control permission modification events setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr collected."
+          - >-
+            6.2.3.20 Ensure discretionary access control permission modification events setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr
+            collected.
       cis_audit_access:
         type: bool
         description:
