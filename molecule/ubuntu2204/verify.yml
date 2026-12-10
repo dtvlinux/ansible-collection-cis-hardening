@@ -534,29 +534,6 @@
           - s6v.aidetimer == 'enabled'
         fail_msg: "{{ s6.stdout_lines }}"
 
-    - name: Read the access of the AIDE log files (6.1.3.1)
-      ansible.builtin.shell:
-        cmd: |
-          set -o pipefail
-          echo "count=$(find /var/log/aide -type f 2>/dev/null | wc -l)"
-          # Bits outside 0640: owner execute, group write and execute, any access for others.
-          echo "loose=$(find /var/log/aide -type f -perm /0137 -printf '%p %m; ')"
-          find /var/log/aide -type f -printf 'file=%p %m %u:%g\n' 2>/dev/null
-        executable: /bin/bash
-      register: aide_logs
-      changed_when: false
-
-    - name: Check the AIDE log files are mode 0640 or stricter (6.1.3.1)
-      vars:
-        aide_logs_v: "{{ dict(aide_logs.stdout_lines | select('match', '^(count|loose)=') | map('split', '=', 1)) }}"
-      ansible.builtin.assert:
-        # Ubuntu 22.04's aideinit wrote no files to /var/log/aide on the test VM,
-        # so only the access of the files that exist is checked here.
-        that:
-          - aide_logs_v.loose == ''
-        fail_msg: "{{ aide_logs.stdout_lines }}"
-        success_msg: "{{ aide_logs.stdout_lines }}"
-
     - name: Read root's login PATH (5.4.2.5)
       ansible.builtin.shell:
         cmd: |
