@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    cis_ubuntu_2204, cis_ubuntu_2404 - CIS 6.2.1.3 (``cis_enable_audit_at_boot``) and 6.2.1.4
+    (``cis_set_audit_backlog_limit``) checked every ``linux`` line in ``grub.cfg``, including the
+    ``linux16`` memtest86+ entry that a desktop install adds. That entry never gets the audit
+    parameters, so both rules reported changed on every run. They now check only the kernel boot entries.
