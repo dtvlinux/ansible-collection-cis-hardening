@@ -12,9 +12,17 @@
   changed_when: false
   when: not __cis_audit
 
+# The CIS umask rule (027) makes dconf create the compiled databases as 0640,
+# which the gdm user and every desktop user then cannot read. Compile with 022
+# and make sure the databases stay world readable.
 - name: Dconf update
-  ansible.builtin.command:
-    cmd: dconf update
+  ansible.builtin.shell:
+    cmd: |
+      set -e
+      umask 022
+      dconf update
+      find /etc/dconf/db -maxdepth 1 -type f -exec chmod 0644 {} +
+    executable: /bin/bash
   changed_when: false
   when: not __cis_audit
 
