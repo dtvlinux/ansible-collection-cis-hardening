@@ -1,0 +1,286 @@
+---
+- name: Stop package updates replacing the banners (1.6.2, 1.6.3)
+  community.general.dpkg_divert:
+    path: "{{ item.path }}"
+  loop: "{{ __cis_debian_12_banner_diverts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_banner_diverts
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the banner text (1.6.1 - 1.6.3)
+  ansible.builtin.template:
+    src: "etc/{{ item.file }}.j2"
+    dest: "/etc/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_debian_12_banner_files }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+  register: __cis_banner_text
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check which banner files exist
+  ansible.builtin.stat:
+    path: "/etc/{{ item.file }}"
+  loop: "{{ __cis_debian_12_banner_access }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+  register: __cis_banner_stat
+  when: __cis_rule_state[item.toggle].enabled
+
+# A banner file that does not exist is compliant.
+- name: Report banner files that do not exist
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for res in __cis_banner_stat.results if not res.skipped | default(false) and not res.stat.exists -%}
+      {%- set ns.out = ns.out + [{'toggle': res.item.toggle, 'status': 'passed', 'detail': '/etc/' ~ res.item.file ~ ' does not exist'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Set access to the banner files (1.6.6 - 1.6.8)
+  ansible.builtin.file:
+    path: "/etc/{{ item.file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_debian_12_banner_access }}"
+  loop_control:
+    label: "/etc/{{ item.file }}"
+    index_var: __cis_idx
+  register: __cis_banner_access
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - __cis_banner_stat.results[__cis_idx].stat.exists | default(false)
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record banner results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_banner_diverts }}"
+        what: divert the file
+      - result: "{{ __cis_banner_text }}"
+        what: update the banner
+      - result: "{{ __cis_banner_access }}"
+        what: set root:root 0644
+
+# The MOTD files PAM shows, from motd= in the PAM service files.
+# /etc/pam.d overrides /usr/lib/pam.d, as in the CIS audit.
+# Empty until the pam_motd rules run, so later access checks still work
+# when those rules are off.
+- name: Start with no pam_motd files
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: []
+
+- name: Read the PAM service files (1.6.4, 1.6.9)
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: >-
+    {{ __cis_debian_12_pam_motd_services | map('regex_replace', '^', '/etc/pam.d/') | list
+       + __cis_debian_12_pam_motd_services | map('regex_replace', '^', '/usr/lib/pam.d/') | list }}
+  register: __cis_pam_motd_pam
+  failed_when: false
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+  check_mode: false
+
+- name: Work out the pam_motd files (1.6.4, 1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd: >-
+      {%- set ns = namespace(files=[], edit=[], vendor=[], used=false) -%}
+      {%- for svc in __cis_debian_12_pam_motd_services -%}
+      {%- set etc = '/etc/pam.d/' ~ svc -%}
+      {%- set usr = '/usr/lib/pam.d/' ~ svc -%}
+      {%- set etc_res = (__cis_pam_motd_pam.results | default([])
+            | selectattr('item', 'equalto', etc) | selectattr('content', 'defined') | list) -%}
+      {%- set usr_res = (__cis_pam_motd_pam.results | default([])
+            | selectattr('item', 'equalto', usr) | selectattr('content', 'defined') | list) -%}
+      {%- set res = (etc_res | first) if etc_res else ((usr_res | first) if usr_res else none) -%}
+      {%- if res is not none -%}
+      {%- set text = res.content | b64decode -%}
+      {%- set lines = text.splitlines() | select('search', '^\\s*session\\s+(required|optional)\\s+pam_motd\\.so\\b') | list -%}
+      {%- if lines -%}
+      {%- set ns.used = true -%}
+      {%- if etc_res -%}
+      {%- set ns.edit = ns.edit + [etc] -%}
+      {%- else -%}
+      {%- set ns.vendor = ns.vendor + [svc] -%}
+      {%- set ns.edit = ns.edit + [etc] -%}
+      {%- endif -%}
+      {%- for line in lines -%}
+      {%- set ns.files = ns.files + (line | regex_findall('motd=["\']?([^"\'\\s]+)')) -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ {'files': ns.files | unique, 'edit': ns.edit | unique,
+          'vendor': ns.vendor | unique, 'used': ns.used} }}
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+
+- name: Record pam_motd file list and text check (1.6.4, 1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: "{{ __cis_pam_motd.files }}"
+    __cis_pam_motd_text_ok: "{{ cis_pam_motd_text is not search(__cis_os_in_motd) }}"
+  vars:
+    # A literal \v, \r, \m or \s, or the OS name, as in the CIS audit.
+    __cis_os_in_motd: '(?i)(\\v|\\r|\\m|\\s|\b{{ ansible_facts.distribution | regex_escape }}\b)'
+  when: >-
+    __cis_rule_state['cis_check_pam_motd'].enabled
+    or __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+
+- name: Report that pam_motd is not used (1.6.4)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_check_pam_motd', 'status': 'passed', 'detail': 'pam_motd is not used'}] }}"
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - not __cis_pam_motd.used
+
+- name: Report that cis_pam_motd_text has OS details (1.6.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_check_pam_motd', 'status': 'failed',
+         'detail': 'cis_pam_motd_text contains \\v, \\r, \\m, \\s or the OS name, change it before this rule can apply'}] }}
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - not __cis_pam_motd_text_ok
+
+- name: Copy vendor PAM service files into /etc/pam.d (1.6.4)
+  ansible.builtin.copy:
+    src: "/usr/lib/pam.d/{{ item }}"
+    dest: "/etc/pam.d/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_pam_motd.vendor }}"
+  register: __cis_pam_motd_vendor_copy
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Write the pam_motd file (1.6.4)
+  ansible.builtin.copy:
+    dest: "{{ cis_pam_motd_file }}"
+    content: '{{ cis_pam_motd_text.rstrip("\n") ~ "\n" }}'
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_pam_motd_write
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Point pam_motd at the CIS MOTD file (1.6.4)
+  ansible.builtin.replace:
+    path: "{{ item }}"
+    regexp: '(?m)^(\s*session\s+(?:required|optional)\s+pam_motd\.so\b.*\b)motd=(?:"[^"]*"|''[^'']*''|\S+)'
+    replace: '\1motd={{ cis_pam_motd_file }}'
+  loop: "{{ __cis_pam_motd.edit }}"
+  register: __cis_pam_motd_pam_edit
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Use the CIS MOTD file for later access checks (1.6.9)
+  ansible.builtin.set_fact:
+    __cis_pam_motd_files: "{{ [cis_pam_motd_file] }}"
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - not __cis_audit
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+
+- name: Record pam_motd results (1.6.4)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_pam_motd_vendor_copy | default({'skipped': true}) }}"
+        what: copy the PAM service file into /etc/pam.d
+        toggles: [cis_check_pam_motd]
+      - result: "{{ __cis_pam_motd_write | default({'skipped': true}) }}"
+        what: "update {{ cis_pam_motd_file }}"
+        toggles: [cis_check_pam_motd]
+      - result: "{{ __cis_pam_motd_pam_edit | default({'skipped': true}) }}"
+        what: "point motd= at {{ cis_pam_motd_file }}"
+        toggles: [cis_check_pam_motd]
+  when:
+    - __cis_rule_state['cis_check_pam_motd'].enabled
+    - __cis_pam_motd.used
+    - __cis_pam_motd_text_ok
+
+- name: Report that pam_motd is not used (1.6.9)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_set_pam_motd_permissions', 'status': 'passed', 'detail': 'pam_motd is not used'}] }}"
+  when:
+    - __cis_rule_state['cis_set_pam_motd_permissions'].enabled
+    - __cis_pam_motd_files | length == 0
+
+- name: Set the SSH banner (1.6.5)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+    regexp: '^\s*Banner\s'
+    line: "Banner {{ cis_sshd_banner_file }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_sshd_banner
+  when:
+    - __cis_rule_state['cis_configure_sshd_banner'].enabled
+    - "'openssh-server' in ansible_facts.packages"
+  notify: Reload sshd
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that openssh-server is not installed (1.6.5)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_configure_sshd_banner', 'status': 'passed', 'detail': 'openssh-server is not installed'}] }}"
+  when:
+    - __cis_rule_state['cis_configure_sshd_banner'].enabled
+    - "'openssh-server' not in ansible_facts.packages"
+
+- name: Record SSH banner results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_sshd_banner }}"
+        what: set Banner in /etc/ssh/sshd_config.d/00-cis_hardening.conf
+        toggles: [cis_configure_sshd_banner]
+
+- name: Banner file access (1.6.9, 1.6.10)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: >-
+      {{ __cis_pam_motd_files | default([]) | map('community.general.dict_kv', 'path')
+         | map('combine', {'toggle': 'cis_set_pam_motd_permissions', 'mode': 'u-x,go-wx'}) | list
+         + [{'toggle': 'cis_set_sshd_banner_permissions', 'path': cis_sshd_banner_file,
+             'mode': 'u-x,go-wx', 'package': 'openssh-server'}] }}

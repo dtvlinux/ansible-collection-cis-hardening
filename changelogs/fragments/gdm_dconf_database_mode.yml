@@ -1,0 +1,9 @@
+---
+bugfixes:
+  - >-
+    cis_ubuntu_2204, cis_ubuntu_2404 - ``dconf update`` ran under the hardened umask (027), so the compiled
+    ``/etc/dconf/db/gdm`` and ``/etc/dconf/db/local`` databases were mode 0640. The GDM login screen (user
+    ``gdm``) and desktop users could not read them, so the login banner, the hidden user list and the
+    screen lock and media settings were not applied. The handler now compiles with umask 022 and keeps the
+    databases mode 0644. A task now also sets existing compiled databases to mode 0644 on every run,
+    and reports it for the GDM dconf rules.

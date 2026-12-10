@@ -5,7 +5,7 @@
   ansible.builtin.shell:
     cmd: >-
       set -o pipefail;
-      grep -P '^\s*linux' /boot/grub/grub.cfg | grep -vqP '(^|\s){{ item.key }}={{ item.value }}(\s|$)'
+      grep -P '^\s*linux(efi)?\s+\S*vmlinuz' /boot/grub/grub.cfg | grep -vqP '(^|\s){{ item.key }}={{ item.value }}(\s|$)'
     executable: /bin/bash
   loop: "{{ __cis_ubuntu_2404_grub_params }}"
   loop_control:
@@ -224,7 +224,7 @@
             'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not in grub.cfg yet' ~ boot}] -%}
       {%- elif r.rc == 0 -%}
       {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'failed',
-            'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not on every linux line in grub.cfg'}] -%}
+            'detail': r.item.key ~ '=' ~ r.item.value ~ ' is not on every kernel linux line in grub.cfg (memtest entries are excluded)'}] -%}
       {%- endif -%}
       {%- endfor -%}
       {%- for r in __cis_audit_needs.results | default([]) if not r.stat.exists | default(true) -%}
