@@ -600,7 +600,8 @@
         cmd: |
           set -o pipefail
           env_path=$(sed -nE 's/^PATH="?([^"]*)"?$/\1/p' /etc/environment)
-          env -i HOME=/root PATH="$env_path" bash -lc 'printf %s "$PATH"'
+          # Debian has no PATH line in /etc/environment, so a login shell gets its PATH from /etc/profile.
+          env -i HOME=/root ${env_path:+PATH="$env_path"} /bin/bash -lc 'printf %s "$PATH"'
         executable: /bin/bash
       register: root_login_path
       changed_when: false
