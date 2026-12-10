@@ -110,23 +110,23 @@
           *) kind=module ;;
         esac
         if grep -q "^$n " /proc/modules; then loaded=yes; else loaded=no; fi
-        # A module with a softdep (modinfo softdep:) cannot be blocked by an install line in
-        # kmod before the upstream fix (Debian 12 has kmod 30, nfsd has a softdep).
-        if [ -n "$(modinfo -k "$kver" -F softdep "$m" 2>/dev/null)" ]; then softdep=yes; else softdep=no; fi
         out=$(modprobe -n -v "$m" 2>&1 || true)
+        # Blocked: the dry run shows the install line, or it does not insert the
+        # module's own file (alias <name> off, for a module with a softdep that an
+        # old kmod would load although its install line is in place).
         case "$out" in
           *'install /bin/false'*) blocked=yes ;;
-          *) blocked=no ;;
+          *) if [ "$kind" = module ] && ! grep -qF -- "/$(basename "$file")" <<< "$out"; then blocked=yes; else blocked=no; fi ;;
         esac
-        printf '%s %s %s %s %s\n' "$m" "$kind" "$loaded" "$blocked" "$softdep"
+        printf '%s %s %s %s\n' "$m" "$kind" "$loaded" "$blocked"
       done
     executable: /bin/bash
   register: pr_probe
   changed_when: false
 
 # Each line is: module, kind (module, builtin or absent in this kernel), loaded
-# (in lsmod), blocked (modprobe -n -v shows install /bin/false) and softdep (the
-# module has a softdep, so an old kmod ignores its install line). A loaded
+# (in lsmod) and blocked (modprobe -n -v shows install /bin/false, or does not
+# insert the module's own file). A loaded
 # module cannot show as blocked, because modprobe does nothing for it, and a
 # built-in module cannot be blocked at all. Neither can be loaded by the user
 # after the reboot, but a loaded module must be one the role reported as in use.
@@ -146,7 +146,7 @@
     __pr_loaded: "{{ __pr_modules | selectattr(2, 'equalto', 'yes') | map(attribute=0) | list }}"
     __pr_loadable: >-
       {{ __pr_modules | selectattr(1, 'equalto', 'module') | selectattr(2, 'equalto', 'no')
-         | selectattr(3, 'equalto', 'no') | rejectattr(4, 'equalto', 'yes') | map(attribute=0) | list }}
+         | selectattr(3, 'equalto', 'no') | map(attribute=0) | list }}
     # One plain line per module, for example "cramfs: not on this kernel, not loaded, blocked".
     __pr_lines: >-
       {%- set ns = namespace(out=[]) -%}
@@ -158,8 +158,7 @@
       {%- elif m[2] == 'yes' -%}
       {%- set end = 'cannot be blocked while loaded' -%}
       {%- else -%}
-      {%- set why = ', kmod ignores install lines for a module with a softdep' if m[4] == 'yes' else '' -%}
-      {%- set end = 'blocked' if m[3] == 'yes' else 'not blocked' ~ why -%}
+      {%- set end = 'blocked' if m[3] == 'yes' else 'not blocked' -%}
       {%- endif -%}
       {%- set ns.out = ns.out + [m[0] ~ ': ' ~ kind ~ ', ' ~ state ~ ', ' ~ end] -%}
       {%- endfor -%}

@@ -4,6 +4,12 @@
 # Each module gets "install <name> /bin/false" and "blacklist <name>" in the
 # modprobe file. A loaded module is unloaded only when nothing uses it.
 #
+# A module that has a softdep (modinfo shows "softdep:", for example nfsd on
+# Debian 12) is not blocked by the install line on an old kmod: kmod 30 ignores
+# the line (kmod issue 446). When a module is still loadable after the
+# install line, the module also gets "alias <name> off", which makes modprobe
+# refuse it. The line is only written where it is needed.
+#
 # In use: a mounted filesystem of that type, or a package that needs it (for
 # example snapd and squashfs). By default (cis_skip_rules_in_use is true) the
 # rule is skipped and the report says which module is in use and where. With
@@ -192,6 +198,51 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# A module with a softdep that modprobe would still load (the dry run inserts
+# its own .ko file) although its install line is in place. A loaded module is
+# not checked, because modprobe does nothing for a module that is loaded.
+- name: Check which blocked kernel modules with a softdep are still loadable
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      kver=$(uname -r)
+      for m in {{ __cis_km_probe_modules | join(' ') }}; do
+        file=$(modinfo -k "$kver" -F filename "$m" 2>/dev/null | head -n 1)
+        case "$file" in '' | '(builtin)') continue ;; esac
+        grep -q "^${m//-/_} " /proc/modules && continue
+        [ -n "$(modinfo -k "$kver" -F softdep "$m" 2>/dev/null)" ] || continue
+        out=$(modprobe -n -v "$m" 2>&1 || true)
+        if grep -qF -- "/$(basename "$file")" <<< "$out"; then echo "$m"; fi
+      done
+    executable: /bin/bash
+  vars:
+    __cis_km_probe_modules: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for km in __cis_kernel_modules if __cis_rule_state[km.toggle].enabled and km.toggle not in __cis_module_skip -%}
+      {%- set ns.out = ns.out + [km.module] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  register: __cis_km_softdep_loadable
+  changed_when: false
+  check_mode: false
+  when: __cis_km_probe_modules | length > 0
+
+- name: Make blocked kernel modules with a softdep not loadable
+  ansible.builtin.lineinfile:
+    path: "{{ __cis_modprobe_file }}"
+    regexp: "^alias {{ item.module }}(\\s|$)"
+    line: "alias {{ item.module }} off"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_kernel_modules | selectattr('module', 'in', __cis_km_softdep_loadable.stdout_lines | default([])) | list }}"
+  loop_control:
+    label: "alias {{ item.module }} off"
+  register: __cis_km_alias
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
 - name: Record kernel module results
   ansible.builtin.import_tasks: record.yml
   vars:
@@ -200,3 +251,5 @@
         what: update {{ __cis_modprobe_file }}
       - result: "{{ __cis_km_unload }}"
         what: unload the module
+      - result: "{{ __cis_km_alias }}"
+        what: add alias off, because kmod ignores the install line of a module with a softdep
