@@ -1,0 +1,137 @@
+---
+# SSH server (5.1). Options go in the 00- drop-in, which sshd reads first.
+# sshd is reloaded by the handler only when sshd -t passes.
+- name: SSH server (5.1)
+  when: "'openssh-server' in ansible_facts.packages"
+  block:
+    - name: Read the sshd drop-in before the changes (5.1)
+      ansible.builtin.slurp:
+        src: "{{ __cis_debian_13_sshd_file }}"
+      register: __cis_sshd_before
+      failed_when: false
+      check_mode: false
+
+    - name: Set sshd options (5.1)
+      ansible.builtin.lineinfile:
+        path: "{{ __cis_debian_13_sshd_file }}"
+        regexp: '(?i)^\s*{{ item.option }}\s'
+        line: "{{ item.option }} {{ item.value }}"
+        create: true
+        owner: root
+        group: root
+        mode: "0600"
+      loop: >-
+        {{ __cis_debian_13_sshd_options
+           + ([{'toggles': ['cis_configure_sshd_access'], 'option': 'AllowUsers', 'value': cis_sshd_allow_users | join(' ')}]
+              if cis_sshd_allow_users | length > 0 else [])
+           + ([{'toggles': ['cis_configure_sshd_access'], 'option': 'AllowGroups', 'value': cis_sshd_allow_groups | join(' ')}]
+              if cis_sshd_allow_groups | length > 0 else []) }}
+      loop_control:
+        label: "{{ item.option }}"
+      when: item.toggles | select('in', __cis_on_toggles) | list | length > 0
+      vars:
+        __cis_on_toggles: "{{ __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+      register: __cis_sshd_opts
+      notify: Reload sshd
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    # A drop-in sshd rejects would stop sshd at the next restart or reboot, so
+    # put the old file back.
+    - name: Test the sshd configuration (5.1)
+      ansible.builtin.command:
+        cmd: sshd -t
+      register: __cis_sshd_test
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Put the old sshd drop-in back when sshd rejects it (5.1)
+      ansible.builtin.copy:
+        content: "{{ __cis_sshd_before.content | b64decode }}"
+        dest: "{{ __cis_debian_13_sshd_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: __cis_sshd_restored
+      when:
+        - not __cis_audit
+        - __cis_sshd_test.rc != 0
+        - __cis_sshd_before.content is defined
+        - __cis_sshd_opts.changed | default(false)
+
+    - name: Remove the new sshd drop-in when sshd rejects it (5.1)
+      ansible.builtin.file:
+        path: "{{ __cis_debian_13_sshd_file }}"
+        state: absent
+      register: __cis_sshd_removed
+      when:
+        - not __cis_audit
+        - __cis_sshd_test.rc != 0
+        - __cis_sshd_before.content is not defined
+        - __cis_sshd_opts.changed | default(false)
+
+    - name: Report that sshd rejected the drop-in (5.1)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set ns = namespace(out=__cis_rows) -%}
+          {%- for r in __cis_debian_13_rules if r.id.startswith('5.1.') and __cis_rule_state[r.toggle].enabled
+                and (__cis_sshd_restored.changed | default(false) or __cis_sshd_removed.changed | default(false)) -%}
+          {%- set ns.out = ns.out + [{'toggle': r.toggle, 'status': 'failed',
+                'detail': 'sshd -t rejected the drop-in, the SSH changes were rolled back: ' ~ (__cis_sshd_test.stderr | truncate(200))}] -%}
+          {%- endfor -%}
+          {{ ns.out }}
+
+    - name: Read the effective sshd settings (5.1.5, 5.1.14)
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: __cis_sshd_t
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Record sshd checks (5.1.5, 5.1.14)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set lines = __cis_sshd_t.stdout_lines | default([]) -%}
+          {%- set kex = (lines | select('match', '^kexalgorithms ') | first | default('')) -%}
+          {%- set access = lines | select('match', '^(allow|deny)(users|groups) ') | list -%}
+          {%- set ns = namespace(out=__cis_rows) -%}
+          {%- if __cis_rule_state['cis_check_sshd_pq_kex'].enabled -%}
+          {%- set ok = 'sntrup761x25519-sha512' in kex and 'mlkem768x25519-sha256' in kex -%}
+          {%- set ns.out = ns.out + [{'toggle': 'cis_check_sshd_pq_kex', 'status': 'passed' if ok else 'failed',
+                'detail': 'sshd -T ' ~ (kex if kex else 'gave no kexalgorithms')}] -%}
+          {%- endif -%}
+          {%- if __cis_rule_state['cis_configure_sshd_access'].enabled and not (cis_sshd_allow_users or cis_sshd_allow_groups) -%}
+          {%- set ns.out = ns.out + [{'toggle': 'cis_configure_sshd_access', 'status': 'manual',
+                'detail': ('review the access lines sshd uses: ' ~ access | join('; ')
+                           ~ '. Set cis_sshd_allow_users or cis_sshd_allow_groups to have the role manage them') if access
+                          else 'no AllowUsers or AllowGroups, set cis_sshd_allow_users or cis_sshd_allow_groups to apply'}] -%}
+          {%- endif -%}
+          {{ ns.out }}
+
+    - name: Record sshd results (5.1)
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: record.yml
+      vars:
+        __cis_results:
+          - result: "{{ __cis_sshd_opts }}"
+            what: set the option in {{ __cis_debian_13_sshd_file }}
+
+- name: Report that openssh-server is not installed (5.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for r in __cis_debian_13_rules if r.id.startswith('5.1.') and __cis_rule_state[r.toggle].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': r.toggle, 'status': 'passed', 'detail': 'openssh-server is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: "'openssh-server' not in ansible_facts.packages"
+
+- name: SSH file access (5.1.1 - 5.1.4)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_debian_13_ssh_access }}"

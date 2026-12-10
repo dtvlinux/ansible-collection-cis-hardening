@@ -1,0 +1,123 @@
+---
+# 3.1.1 needs a person to decide if IPv6 should be on.
+- name: Check if IPv6 is enabled in the kernel (3.1.1, 3.3.2)
+  ansible.builtin.stat:
+    path: /proc/sys/net/ipv6
+  register: __cis_ipv6_proc
+  check_mode: false
+
+- name: Record IPv6 status (3.1.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_check_ipv6_status', 'status': 'manual',
+                        'detail': 'IPv6 is ' ~ ('enabled' if __cis_ipv6_proc.stat.exists else 'disabled')
+                                  ~ ' in the kernel, check this matches site policy'}] }}
+  when: __cis_rule_state['cis_check_ipv6_status'].enabled
+
+# 3.1.2: block the driver modules of any wireless interfaces.
+- name: Find wireless interface drivers (3.1.2)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      for d in /sys/class/net/*/wireless; do
+        [ -d "$d" ] || continue
+        m=$(readlink -f "$(dirname "$d")/device/driver/module") || continue
+        basename "$m"
+      done | sort -u
+    executable: /bin/bash
+  register: __cis_wireless_drivers
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_disable_wireless'].enabled
+
+- name: Record that there are no wireless interfaces (3.1.2)
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_disable_wireless', 'status': 'passed', 'detail': 'no wireless interfaces'}] }}"
+  when:
+    - __cis_rule_state['cis_disable_wireless'].enabled
+    - __cis_wireless_drivers.stdout_lines | default([]) | select | list | length == 0
+
+# 3.2.7: the benchmark leaves the list of unneeded modules to the site.
+- name: Record that no unneeded network modules are listed (3.2.7)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_disable_unneeded_network_modules', 'status': 'manual',
+                        'detail': 'list the network protocol modules this host does not need in cis_unneeded_network_modules'}] }}
+  when:
+    - __cis_rule_state['cis_disable_unneeded_network_modules'].enabled
+    - cis_unneeded_network_modules | length == 0
+
+- name: Network kernel modules (3.1.2, 3.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: kernel_modules.yml
+  vars:
+    __cis_kernel_modules: >-
+      {%- set ns = namespace(out=__cis_debian_13_network_kernel_modules) -%}
+      {%- for m in cis_unneeded_network_modules -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_disable_unneeded_network_modules', 'module': m, 'fstypes': [], 'in_use_packages': []}] -%}
+      {%- endfor -%}
+      {%- for m in __cis_wireless_drivers.stdout_lines | default([]) | select -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_disable_wireless', 'module': m, 'fstypes': [], 'in_use_packages': []}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_modprobe_file: "{{ __cis_debian_13_modprobe_file }}"
+
+- name: IPv4 kernel parameters (3.3.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: sysctl.yml
+  vars:
+    __cis_sysctl: "{{ __cis_debian_13_ipv4_sysctl }}"
+    __cis_sysctl_file: "{{ __cis_debian_13_sysctl_file }}"
+
+- name: IPv6 kernel parameters (3.3.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: sysctl.yml
+  vars:
+    __cis_sysctl: "{{ __cis_debian_13_ipv6_sysctl if __cis_ipv6_proc.stat.exists else [] }}"
+    __cis_sysctl_file: "{{ __cis_debian_13_sysctl_file }}"
+
+- name: Record that IPv6 is disabled (3.3.2)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for p in __cis_debian_13_ipv6_sysctl if __cis_rule_state[p.toggle].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': p.toggle, 'status': 'passed', 'detail': 'IPv6 is disabled in the kernel'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: not __cis_ipv6_proc.stat.exists
+
+# ufw loads /etc/ufw/sysctl.conf when it starts, after /etc/sysctl.d, so a
+# different value there wins. Fix lines that are already in that file.
+- name: Check for the ufw sysctl file (3.3)
+  ansible.builtin.stat:
+    path: /etc/ufw/sysctl.conf
+  register: __cis_ufw_sysctl
+  check_mode: false
+
+- name: Fix conflicting values in /etc/ufw/sysctl.conf (3.3)
+  ansible.builtin.lineinfile:
+    path: /etc/ufw/sysctl.conf
+    regexp: "^\\s*{{ item.key | replace('.', '[./]') }}\\s*=\\s*(?!{{ item.value }}\\s*$)"
+    line: "{{ item.key | replace('.', '/') }}={{ item.value }}"
+    backrefs: true
+  loop: "{{ __cis_debian_13_ipv4_sysctl + (__cis_debian_13_ipv6_sysctl if __cis_ipv6_proc.stat.exists else []) }}"
+  loop_control:
+    label: "{{ item.key }} = {{ item.value }}"
+  when:
+    - __cis_ufw_sysctl.stat.exists
+    - __cis_rule_state[item.toggle].enabled
+  register: __cis_ufw_sysctl_lines
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record ufw sysctl results (3.3)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_ufw_sysctl_lines }}"
+        what: update /etc/ufw/sysctl.conf

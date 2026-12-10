@@ -1,0 +1,2996 @@
+---
+# Rule data for CIS Debian Linux 13 Benchmark v1.1.0.
+# toggle is the stable key and the user variable. id, title, type and
+# levels are CIS metadata from v1.1.0. A rule that is the same as in the
+# cis_debian_12 role keeps the same toggle, so group and host variables carry
+# over. New rules use the same toggle names as cis_ubuntu_2604.
+
+__cis_debian_13_os:
+  name: CIS Debian 13
+  distribution: Debian
+  release: trixie
+  benchmark: CIS Debian Linux 13 Benchmark
+  benchmark_version: v1.1.0
+  desktop_packages:
+    - task-desktop
+    - gdm3
+    - gnome-session
+
+__cis_debian_13_modprobe_file: /etc/modprobe.d/cis_hardening.conf
+__cis_debian_13_sysctl_file: /etc/sysctl.d/99-cis_hardening.conf
+
+__cis_debian_13_rules:
+  - toggle: cis_disable_cramfs
+    id: "1.1.1.1"
+    title: "Ensure cramfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_freevxfs
+    id: "1.1.1.2"
+    title: "Ensure freevxfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_hfs
+    id: "1.1.1.3"
+    title: "Ensure hfs kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_hfsplus
+    id: "1.1.1.4"
+    title: "Ensure hfsplus kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_jffs2
+    id: "1.1.1.5"
+    title: "Ensure jffs2 kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_overlay
+    id: "1.1.1.6"
+    title: "Ensure overlay kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_squashfs
+    id: "1.1.1.7"
+    title: "Ensure squashfs kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_udf
+    id: "1.1.1.8"
+    title: "Ensure udf kernel module is not available"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_firewire_core
+    id: "1.1.1.9"
+    title: "Ensure firewire-core kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_usb_storage
+    id: "1.1.1.10"
+    title: "Ensure usb-storage kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_afs
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ceph
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_exfat
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ext4
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fat
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fscache
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_fuse
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gfs2
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfs
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfsd
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_smbfs_common
+    id: "1.1.1.11"
+    title: "Ensure unused filesystems kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_tmp_partition
+    id: "1.1.2.1.1"
+    title: "Ensure /tmp is tmpfs or a separate partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_nodev
+    id: "1.1.2.1.2"
+    title: "Ensure nodev option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_nosuid
+    id: "1.1.2.1.3"
+    title: "Ensure nosuid option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_tmp_noexec
+    id: "1.1.2.1.4"
+    title: "Ensure noexec option set on /tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_dev_shm_partition
+    id: "1.1.2.2.1"
+    title: "Ensure /dev/shm is tmpfs or a separate partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_nodev
+    id: "1.1.2.2.2"
+    title: "Ensure nodev option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_nosuid
+    id: "1.1.2.2.3"
+    title: "Ensure nosuid option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dev_shm_noexec
+    id: "1.1.2.2.4"
+    title: "Ensure noexec option set on /dev/shm partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_home_partition
+    id: "1.1.2.3.1"
+    title: "Ensure separate partition exists for /home"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_home_nodev
+    id: "1.1.2.3.2"
+    title: "Ensure nodev option set on /home partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_home_nosuid
+    id: "1.1.2.3.3"
+    title: "Ensure nosuid option set on /home partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_partition
+    id: "1.1.2.4.1"
+    title: "Ensure separate partition exists for /var"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_nodev
+    id: "1.1.2.4.2"
+    title: "Ensure nodev option set on /var partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_nosuid
+    id: "1.1.2.4.3"
+    title: "Ensure nosuid option set on /var partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_tmp_partition
+    id: "1.1.2.5.1"
+    title: "Ensure separate partition exists for /var/tmp"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_tmp_nodev
+    id: "1.1.2.5.2"
+    title: "Ensure nodev option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_tmp_nosuid
+    id: "1.1.2.5.3"
+    title: "Ensure nosuid option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_tmp_noexec
+    id: "1.1.2.5.4"
+    title: "Ensure noexec option set on /var/tmp partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_log_partition
+    id: "1.1.2.6.1"
+    title: "Ensure separate partition exists for /var/log"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_log_nodev
+    id: "1.1.2.6.2"
+    title: "Ensure nodev option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_nosuid
+    id: "1.1.2.6.3"
+    title: "Ensure nosuid option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_noexec
+    id: "1.1.2.6.4"
+    title: "Ensure noexec option set on /var/log partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_var_log_audit_partition
+    id: "1.1.2.7.1"
+    title: "Ensure separate partition exists for /var/log/audit"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_var_log_audit_nodev
+    id: "1.1.2.7.2"
+    title: "Ensure nodev option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_audit_nosuid
+    id: "1.1.2.7.3"
+    title: "Ensure nosuid option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_var_log_audit_noexec
+    id: "1.1.2.7.4"
+    title: "Ensure noexec option set on /var/log/audit partition"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_apt_signed_by
+    id: "1.2.1.1"
+    title: "Ensure the source.list and .source files use the Signed-By option"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apt_weak_dependencies
+    id: "1.2.1.2"
+    title: "Ensure weak dependencies are configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_apt_key_permissions
+    id: "1.2.1.3"
+    title: "Ensure access to gpg key files are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apt_trusted_gpg_dir_permissions
+    id: "1.2.1.4"
+    title: "Ensure access to /etc/apt/trusted.gpg.d directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apt_auth_conf_dir_permissions
+    id: "1.2.1.5"
+    title: "Ensure access to /etc/apt/auth.conf.d directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apt_auth_conf_permissions
+    id: "1.2.1.6"
+    title: "Ensure access to files in the /etc/apt/auth.conf.d/ directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_keyrings_dir_permissions
+    id: "1.2.1.7"
+    title: "Ensure access to /usr/share/keyrings directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apt_sources_dir_permissions
+    id: "1.2.1.8"
+    title: "Ensure access to /etc/apt/sources.list.d directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_apt_sources_permissions
+    id: "1.2.1.9"
+    title: "Ensure access to files in /etc/apt/sources.list.d are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_use_https_apt_sources
+    id: "1.2.1.10"
+    title: "Ensure repositories are set to https in /etc/apt/sources.list"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_use_https_apt_sources_d
+    id: "1.2.1.11"
+    title: "Ensure repositories are set to https in /etc/apt/sources.list.d directory"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apt_insecure_repositories
+    id: "1.2.1.12"
+    title: "Ensure AllowInsecureRepositories is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apt_weak_repositories
+    id: "1.2.1.13"
+    title: "Ensure AllowWeakRepositories is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apt_insecure_downgrade
+    id: "1.2.1.14"
+    title: "Ensure AllowDowngradeToInsecureRepositories is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_apt_check_date
+    id: "1.2.1.15"
+    title: "Ensure Acquire::Check-Date is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_package_updates
+    id: "1.2.2.1"
+    title: "Ensure updates, patches, and additional security software are installed"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_apparmor
+    id: "1.3.1.1"
+    title: "Ensure apparmor packages are installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_apparmor_bootloader
+    id: "1.3.1.2"
+    title: "Ensure AppArmor is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enforce_apparmor_profiles
+    id: "1.3.1.3"
+    title: "Ensure all AppArmor Profiles are enforcing"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_restrict_unprivileged_unconfined
+    id: "1.3.1.4"
+    title: "Ensure kernel.apparmor_restrict_unprivileged_unconfined is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_grub_password
+    id: "1.4.1"
+    title: "Ensure bootloader password is set"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_grub_cfg_permissions
+    id: "1.4.2"
+    title: "Ensure access to bootloader config is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_protected_hardlinks
+    id: "1.5.1"
+    title: "Ensure fs.protected_hardlinks is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_protected_symlinks
+    id: "1.5.2"
+    title: "Ensure fs.protected_symlinks is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_restrict_ptrace
+    id: "1.5.3"
+    title: "Ensure kernel.yama.ptrace_scope is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_suid_dumpable
+    id: "1.5.4"
+    title: "Ensure fs.suid_dumpable is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dmesg_restrict
+    id: "1.5.5"
+    title: "Ensure kernel.dmesg_restrict is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_prelink
+    id: "1.5.6"
+    title: "Ensure prelink is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_apport
+    id: "1.5.7"
+    title: "Ensure Automatic Error Reporting is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_kptr_restrict
+    id: "1.5.8"
+    title: "Ensure kernel.kptr_restrict is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_aslr
+    id: "1.5.9"
+    title: "Ensure kernel.randomize_va_space is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_core_hard_limit
+    id: "1.5.10"
+    title: "Ensure core file size is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_coredump_process_size_max
+    id: "1.5.11"
+    title: "Ensure systemd-coredump ProcessSizeMax is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_coredump_storage
+    id: "1.5.12"
+    title: "Ensure systemd-coredump Storage is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_motd
+    id: "1.6.1"
+    title: "Ensure /etc/motd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_issue
+    id: "1.6.2"
+    title: "Ensure /etc/issue is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_issue_net
+    id: "1.6.3"
+    title: "Ensure /etc/issue.net is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_pam_motd
+    id: "1.6.4"
+    title: "Ensure pam_motd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_sshd_banner
+    id: "1.6.5"
+    title: "Ensure sshd warning Banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_motd_permissions
+    id: "1.6.6"
+    title: "Ensure access to /etc/motd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_issue_permissions
+    id: "1.6.7"
+    title: "Ensure access to /etc/issue is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_issue_net_permissions
+    id: "1.6.8"
+    title: "Ensure access to /etc/issue.net is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pam_motd_permissions
+    id: "1.6.9"
+    title: "Ensure access to pam_motd file is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_banner_permissions
+    id: "1.6.10"
+    title: "Ensure access to sshd warning banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_update_notifier_motd_service
+    id: "1.6.11"
+    title: "Ensure update-notifier-motd.service is not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_update_notifier_motd_timer
+    id: "1.6.12"
+    title: "Ensure update-notifier-motd.timer is not in use"
+    type: automated
+    levels: {server: 1, workstation: ~}
+  - toggle: cis_configure_gdm_banner
+    id: "1.7.1"
+    title: "Ensure GDM login banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_banner
+    id: "1.7.1"
+    title: "Ensure GDM login banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gdm_user_list
+    id: "1.7.2"
+    title: "Ensure GDM disable-user-list is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_user_list
+    id: "1.7.2"
+    title: "Ensure GDM disable-user-list is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_gdm_screen_lock
+    id: "1.7.3"
+    title: "Ensure GDM screen lock is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_screen_lock
+    id: "1.7.3"
+    title: "Ensure GDM screen lock is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_gdm_automount
+    id: "1.7.4"
+    title: "Ensure GDM automount is configured"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_lock_gdm_automount
+    id: "1.7.4"
+    title: "Ensure GDM automount is configured"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_enable_gdm_autorun_never
+    id: "1.7.5"
+    title: "Ensure GDM autorun-never is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_gdm_autorun_never
+    id: "1.7.5"
+    title: "Ensure GDM autorun-never is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_xdmcp
+    id: "1.7.6"
+    title: "Ensure XDMCP is not enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_xwayland
+    id: "1.7.7"
+    title: "Ensure Xwayland is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_disable_autofs
+    id: "2.1.1"
+    title: "Ensure autofs services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_avahi
+    id: "2.1.2"
+    title: "Ensure avahi daemon services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_dhcp_server
+    id: "2.1.3"
+    title: "Ensure dhcp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dns_server
+    id: "2.1.4"
+    title: "Ensure dns server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dnsmasq
+    id: "2.1.5"
+    title: "Ensure dnsmasq services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ftp_server
+    id: "2.1.6"
+    title: "Ensure ftp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ldap_server
+    id: "2.1.7"
+    title: "Ensure ldap server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_mail_access_server
+    id: "2.1.8"
+    title: "Ensure message access server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nfs_server
+    id: "2.1.9"
+    title: "Ensure network file system services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_nis_server
+    id: "2.1.10"
+    title: "Ensure nis server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_print_server
+    id: "2.1.11"
+    title: "Ensure print server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_rpcbind
+    id: "2.1.12"
+    title: "Ensure rpcbind services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_rsync
+    id: "2.1.13"
+    title: "Ensure rsync services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_samba
+    id: "2.1.14"
+    title: "Ensure samba file server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_snmp
+    id: "2.1.15"
+    title: "Ensure snmp services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_telnet_server
+    id: "2.1.16"
+    title: "Ensure telnet server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_tftp_server
+    id: "2.1.17"
+    title: "Ensure tftp server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_web_proxy
+    id: "2.1.18"
+    title: "Ensure web proxy server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_web_server
+    id: "2.1.19"
+    title: "Ensure web server services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_xinetd
+    id: "2.1.20"
+    title: "Ensure xinetd services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_xserver
+    id: "2.1.21"
+    title: "Ensure X window server services are not in use"
+    type: automated
+    levels: {server: 2, workstation: ~}
+  - toggle: cis_configure_mta_local_only
+    id: "2.1.22"
+    title: "Ensure mail transfer agents are configured for local-only mode"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_listening_services
+    id: "2.1.23"
+    title: "Ensure only approved services are listening on a network interface"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_nis_client
+    id: "2.2.1"
+    title: "Ensure nis client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_rsh_client
+    id: "2.2.2"
+    title: "Ensure rsh client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_talk_client
+    id: "2.2.3"
+    title: "Ensure talk client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_telnet_client
+    id: "2.2.4"
+    title: "Ensure telnet client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_ldap_client
+    id: "2.2.5"
+    title: "Ensure ldap client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_ftp_client
+    id: "2.2.6"
+    title: "Ensure ftp client is not installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_use_single_time_daemon
+    id: "2.3.1.1"
+    title: "Ensure a single time synchronization daemon is in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_timesyncd
+    id: "2.3.2.1"
+    title: "Ensure systemd-timesyncd configured with authorized timeserver"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'systemd-timesyncd' }}"
+    not_applies_reason: cis_ntp_daemon is not systemd-timesyncd
+  - toggle: cis_enable_timesyncd
+    id: "2.3.2.2"
+    title: "Ensure systemd-timesyncd is enabled and running"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'systemd-timesyncd' }}"
+    not_applies_reason: cis_ntp_daemon is not systemd-timesyncd
+  - toggle: cis_configure_chrony
+    id: "2.3.3.1"
+    title: "Ensure chrony is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+  - toggle: cis_run_chrony_as_chrony_user
+    id: "2.3.3.2"
+    title: "Ensure chrony is running as user _chrony"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+  - toggle: cis_enable_chrony
+    id: "2.3.3.3"
+    title: "Ensure chrony is enabled and running"
+    type: automated
+    levels: {server: 1, workstation: 1}
+    applies: "{{ cis_ntp_daemon == 'chrony' }}"
+    not_applies_reason: cis_ntp_daemon is not chrony
+  - toggle: cis_enable_cron
+    id: "2.4.1.1"
+    title: "Ensure cron daemon is enabled and active"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_crontab_permissions
+    id: "2.4.1.2"
+    title: "Ensure access to /etc/crontab is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_hourly_permissions
+    id: "2.4.1.3"
+    title: "Ensure access to /etc/cron.hourly is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_daily_permissions
+    id: "2.4.1.4"
+    title: "Ensure access to /etc/cron.daily is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_weekly_permissions
+    id: "2.4.1.5"
+    title: "Ensure access to /etc/cron.weekly is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_monthly_permissions
+    id: "2.4.1.6"
+    title: "Ensure access to /etc/cron.monthly is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_yearly_permissions
+    id: "2.4.1.7"
+    title: "Ensure access to /etc/cron.yearly is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_cron_d_permissions
+    id: "2.4.1.8"
+    title: "Ensure access to /etc/cron.d is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_restrict_crontab
+    id: "2.4.1.9"
+    title: "Ensure access to crontab is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_restrict_at
+    id: "2.4.2.1"
+    title: "Ensure access to at is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_ipv6_status
+    id: "3.1.1"
+    title: "Ensure IPv6 status is identified"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_wireless
+    id: "3.1.2"
+    title: "Ensure wireless interfaces are not available"
+    type: automated
+    levels: {server: 1, workstation: ~}
+  - toggle: cis_disable_bluetooth
+    id: "3.1.3"
+    title: "Ensure bluetooth services are not in use"
+    type: automated
+    levels: {server: 1, workstation: 2}
+  - toggle: cis_disable_atm
+    id: "3.2.1"
+    title: "Ensure atm kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_can
+    id: "3.2.2"
+    title: "Ensure can kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_dccp
+    id: "3.2.3"
+    title: "Ensure dccp kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_rds
+    id: "3.2.4"
+    title: "Ensure rds kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sctp
+    id: "3.2.5"
+    title: "Ensure sctp kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_tipc
+    id: "3.2.6"
+    title: "Ensure tipc kernel module is not available"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_unneeded_network_modules
+    id: "3.2.7"
+    title: "Ensure unneeded network protocol kernel modules are not available"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ip_forward
+    id: "3.3.1.1"
+    title: "Ensure net.ipv4.ip_forward is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_all_forwarding
+    id: "3.3.1.2"
+    title: "Ensure net.ipv4.conf.all.forwarding is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_default_forwarding
+    id: "3.3.1.3"
+    title: "Ensure net.ipv4.conf.default.forwarding is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_all_send_redirects
+    id: "3.3.1.4"
+    title: "Ensure net.ipv4.conf.all.send_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_default_send_redirects
+    id: "3.3.1.5"
+    title: "Ensure net.ipv4.conf.default.send_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_ignore_bogus_icmp_responses
+    id: "3.3.1.6"
+    title: "Ensure net.ipv4.icmp_ignore_bogus_error_responses is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_ignore_icmp_broadcasts
+    id: "3.3.1.7"
+    title: "Ensure net.ipv4.icmp_echo_ignore_broadcasts is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_all_accept_redirects
+    id: "3.3.1.8"
+    title: "Ensure net.ipv4.conf.all.accept_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_default_accept_redirects
+    id: "3.3.1.9"
+    title: "Ensure net.ipv4.conf.default.accept_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_all_secure_redirects
+    id: "3.3.1.10"
+    title: "Ensure net.ipv4.conf.all.secure_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_default_secure_redirects
+    id: "3.3.1.11"
+    title: "Ensure net.ipv4.conf.default.secure_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_ipv4_all_rp_filter
+    id: "3.3.1.12"
+    title: "Ensure net.ipv4.conf.all.rp_filter is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_ipv4_default_rp_filter
+    id: "3.3.1.13"
+    title: "Ensure net.ipv4.conf.default.rp_filter is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_all_source_route
+    id: "3.3.1.14"
+    title: "Ensure net.ipv4.conf.all.accept_source_route is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_default_source_route
+    id: "3.3.1.15"
+    title: "Ensure net.ipv4.conf.default.accept_source_route is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_ipv4_all_log_martians
+    id: "3.3.1.16"
+    title: "Ensure net.ipv4.conf.all.log_martians is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_ipv4_default_log_martians
+    id: "3.3.1.17"
+    title: "Ensure net.ipv4.conf.default.log_martians is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_tcp_syncookies
+    id: "3.3.1.18"
+    title: "Ensure net.ipv4.tcp_syncookies is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv4_route_localnet
+    id: "3.3.1.19"
+    title: "Ensure net.ipv4.conf.all.route_localnet is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_all_forwarding
+    id: "3.3.2.1"
+    title: "Ensure net.ipv6.conf.all.forwarding is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_default_forwarding
+    id: "3.3.2.2"
+    title: "Ensure net.ipv6.conf.default.forwarding is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_all_accept_redirects
+    id: "3.3.2.3"
+    title: "Ensure net.ipv6.conf.all.accept_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_default_accept_redirects
+    id: "3.3.2.4"
+    title: "Ensure net.ipv6.conf.default.accept_redirects is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_all_source_route
+    id: "3.3.2.5"
+    title: "Ensure net.ipv6.conf.all.accept_source_route is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_default_source_route
+    id: "3.3.2.6"
+    title: "Ensure net.ipv6.conf.default.accept_source_route is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_all_accept_ra
+    id: "3.3.2.7"
+    title: "Ensure net.ipv6.conf.all.accept_ra is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_ipv6_default_accept_ra
+    id: "3.3.2.8"
+    title: "Ensure net.ipv6.conf.default.accept_ra is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_ufw
+    id: "4.1.1"
+    title: "Ensure ufw is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_ufw
+    id: "4.1.2"
+    title: "Ensure ufw service is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ufw_default_incoming
+    id: "4.1.3"
+    title: "Ensure ufw incoming default is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ufw_default_outgoing
+    id: "4.1.4"
+    title: "Ensure ufw outgoing default is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_ufw_default_routed
+    id: "4.1.5"
+    title: "Ensure ufw routed default is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_config_permissions
+    id: "5.1.1"
+    title: "Ensure access to /etc/ssh/sshd_config is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_config_d_access
+    id: "5.1.2"
+    title: "Ensure access to /etc/ssh/sshd_config.d/ directory is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ssh_private_key_permissions
+    id: "5.1.3"
+    title: "Ensure access to SSH private host key files is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_ssh_public_key_permissions
+    id: "5.1.4"
+    title: "Ensure access to SSH public host key files is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_configure_sshd_access
+    id: "5.1.5"
+    title: "Ensure sshd access is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_banner
+    id: "5.1.6"
+    title: "Ensure sshd Banner is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_ciphers
+    id: "5.1.7"
+    title: "Ensure sshd Ciphers are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_client_alive
+    id: "5.1.8"
+    title: "Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_disable_forwarding
+    id: "5.1.9"
+    title: "Ensure sshd DisableForwarding is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_gssapi
+    id: "5.1.10"
+    title: "Ensure sshd GSSAPIAuthentication is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_hostbased_auth
+    id: "5.1.11"
+    title: "Ensure sshd HostbasedAuthentication is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_ignore_rhosts
+    id: "5.1.12"
+    title: "Ensure sshd IgnoreRhosts is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_kex_algorithms
+    id: "5.1.13"
+    title: "Ensure sshd KexAlgorithms is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_sshd_pq_kex
+    id: "5.1.14"
+    title: "Ensure sshd post-quantum cryptography key exchange algorithms are configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_login_grace_time
+    id: "5.1.15"
+    title: "Ensure sshd LoginGraceTime is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_log_level
+    id: "5.1.16"
+    title: "Ensure sshd LogLevel is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_macs
+    id: "5.1.17"
+    title: "Ensure sshd MACs are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_auth_tries
+    id: "5.1.18"
+    title: "Ensure sshd MaxAuthTries is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_sessions
+    id: "5.1.19"
+    title: "Ensure sshd MaxSessions is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sshd_max_startups
+    id: "5.1.20"
+    title: "Ensure sshd MaxStartups is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_empty_passwords
+    id: "5.1.21"
+    title: "Ensure sshd PermitEmptyPasswords is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_root_login
+    id: "5.1.22"
+    title: "Ensure sshd PermitRootLogin is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_sshd_user_environment
+    id: "5.1.23"
+    title: "Ensure sshd PermitUserEnvironment is disabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_sshd_use_pam
+    id: "5.1.24"
+    title: "Ensure sshd UsePAM is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_sudo
+    id: "5.2.1"
+    title: "Ensure sudo is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_use_pty
+    id: "5.2.2"
+    title: "Ensure sudo commands use pty"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_logfile
+    id: "5.2.3"
+    title: "Ensure sudo log file exists"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_sudo_nopasswd
+    id: "5.2.4"
+    title: "Ensure users must provide password for escalation"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_check_sudo_authenticate
+    id: "5.2.5"
+    title: "Ensure re-authentication for privilege escalation is not disabled globally"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_sudo_timestamp_timeout
+    id: "5.2.6"
+    title: "Ensure sudo timestamp_timeout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_restrict_su
+    id: "5.2.7"
+    title: "Ensure access to the su command is restricted"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_runtime
+    id: "5.3.1.1"
+    title: "Ensure latest version of pam is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_modules
+    id: "5.3.1.2"
+    title: "Ensure latest version of libpam-modules is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_pam_pwquality
+    id: "5.3.1.3"
+    title: "Ensure latest version of libpam-pwquality is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_cracklib_runtime
+    id: "5.3.1.4"
+    title: "Ensure latest version of cracklib-runtime is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_unix
+    id: "5.3.2.1"
+    title: "Ensure pam_unix module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_faillock
+    id: "5.3.2.2"
+    title: "Ensure pam_faillock module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_pwquality
+    id: "5.3.2.3"
+    title: "Ensure pam_pwquality module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pam_pwhistory
+    id: "5.3.2.4"
+    title: "Ensure pam_pwhistory module is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_deny
+    id: "5.3.3.1.1"
+    title: "Ensure password failed attempts lockout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_unlock_time
+    id: "5.3.3.1.2"
+    title: "Ensure password unlock time is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_faillock_root
+    id: "5.3.3.1.3"
+    title: "Ensure password failed attempts lockout includes root account"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_pwquality_difok
+    id: "5.3.3.2.1"
+    title: "Ensure password number of changed characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_minlen
+    id: "5.3.3.2.2"
+    title: "Ensure password length is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_complexity
+    id: "5.3.3.2.3"
+    title: "Ensure password complexity is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_maxrepeat
+    id: "5.3.3.2.4"
+    title: "Ensure password same consecutive characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_maxsequence
+    id: "5.3.3.2.5"
+    title: "Ensure password maximum sequential characters is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pwquality_dictcheck
+    id: "5.3.3.2.6"
+    title: "Ensure password dictionary check is enabled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_pwquality_enforcing
+    id: "5.3.3.2.7"
+    title: "Ensure password quality checking is enforced"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwquality_root
+    id: "5.3.3.2.8"
+    title: "Ensure password quality is enforced for the root user"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_remember
+    id: "5.3.3.3.1"
+    title: "Ensure password history remember is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_root
+    id: "5.3.3.3.2"
+    title: "Ensure password history is enforced for the root user"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pwhistory_use_authtok
+    id: "5.3.3.3.3"
+    title: "Ensure pam_pwhistory includes use_authtok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_pam_unix_nullok
+    id: "5.3.3.4.1"
+    title: "Ensure pam_unix does not include nullok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_pam_unix_remember
+    id: "5.3.3.4.2"
+    title: "Ensure pam_unix does not include remember"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pam_unix_hashing
+    id: "5.3.3.4.3"
+    title: "Ensure pam_unix includes a strong password hashing algorithm"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pam_unix_use_authtok
+    id: "5.3.3.4.4"
+    title: "Ensure pam_unix includes use_authtok"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pass_max_days
+    id: "5.4.1.1"
+    title: "Ensure password expiration is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_pass_min_days
+    id: "5.4.1.2"
+    title: "Ensure minimum password days is configured"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_pass_warn_age
+    id: "5.4.1.3"
+    title: "Ensure password expiration warning days is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_encrypt_method
+    id: "5.4.1.4"
+    title: "Ensure strong password hashing algorithm is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_inactive_lock
+    id: "5.4.1.5"
+    title: "Ensure inactive password lock is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_password_change_dates
+    id: "5.4.1.6"
+    title: "Ensure all users last password change date is in the past"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_uid_0
+    id: "5.4.2.1"
+    title: "Ensure root is the only UID 0 account"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_root_gid_0
+    id: "5.4.2.2"
+    title: "Ensure root is the only GID 0 account"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_group_gid_0
+    id: "5.4.2.3"
+    title: "Ensure group root is the only GID 0 group"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_root_access
+    id: "5.4.2.4"
+    title: "Ensure root account access is controlled"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_root_path
+    id: "5.4.2.5"
+    title: "Ensure root path integrity"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_root_umask
+    id: "5.4.2.6"
+    title: "Ensure root user umask is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_system_account_shells
+    id: "5.4.2.7"
+    title: "Ensure system accounts do not have a valid login shell"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_lock_nologin_accounts
+    id: "5.4.2.8"
+    title: "Ensure accounts without a valid login shell are locked"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_remove_nologin_from_shells
+    id: "5.4.3.1"
+    title: "Ensure nologin is not listed in /etc/shells"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_shell_timeout
+    id: "5.4.3.2"
+    title: "Ensure default user shell timeout is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_default_umask
+    id: "5.4.3.3"
+    title: "Ensure default user umask is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_journald
+    id: "6.1.1.1.1"
+    title: "Ensure journald service is active"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_journal_remote
+    id: "6.1.1.1.2"
+    title: "Ensure systemd-journal-remote service is not in use"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_forward_to_syslog
+    id: "6.1.1.1.3"
+    title: "Ensure journald is configured to send logs to rsyslog"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_journald_file_access
+    id: "6.1.1.1.4"
+    title: "Ensure journald log file access is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_journald_rotation
+    id: "6.1.1.1.5"
+    title: "Ensure journald log file rotation is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_storage
+    id: "6.1.1.1.6"
+    title: "Ensure journald Storage is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_journald_compress
+    id: "6.1.1.1.7"
+    title: "Ensure journald Compress is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_rsyslog
+    id: "6.1.2.1"
+    title: "Ensure rsyslog is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_rsyslog
+    id: "6.1.2.2"
+    title: "Ensure rsyslog service is enabled and active"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_rsyslog_file_create_mode
+    id: "6.1.2.3"
+    title: "Ensure rsyslog log file creation mode is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_rsyslog_logging
+    id: "6.1.2.4"
+    title: "Ensure rsyslog logging is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_rsyslog_remote_host
+    id: "6.1.2.5"
+    title: "Ensure rsyslog is configured to send logs to a remote log host"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_disable_rsyslog_receive
+    id: "6.1.2.6"
+    title: "Ensure rsyslog is not configured to receive logs from a remote client"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_logrotate
+    id: "6.1.2.7"
+    title: "Ensure logrotate is configured"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_rsyslog_gnutls
+    id: "6.1.2.8"
+    title: "Ensure rsyslog-gnutls is installed"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_rsyslog_forward_gtls
+    id: "6.1.2.9"
+    title: "Ensure rsyslog forwarding uses gtls"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_rsyslog_ca_file
+    id: "6.1.2.10"
+    title: "Ensure rsyslog CA certificates are configured"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_logfile_access
+    id: "6.1.3.1"
+    title: "Ensure access to all logfiles has been configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_install_auditd
+    id: "6.2.1.1"
+    title: "Ensure auditd packages are installed"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_enable_auditd
+    id: "6.2.1.2"
+    title: "Ensure auditd service is enabled and active"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_enable_audit_at_boot
+    id: "6.2.1.3"
+    title: "Ensure auditing for processes that start prior to auditd is enabled"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_backlog_limit
+    id: "6.2.1.4"
+    title: "Ensure audit_backlog_limit is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_max_log_file
+    id: "6.2.2.1"
+    title: "Ensure audit log storage size is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_keep_logs
+    id: "6.2.2.2"
+    title: "Ensure audit logs are not automatically deleted"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_disk_full_action
+    id: "6.2.2.3"
+    title: "Ensure system is disabled when audit logs are full"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_auditd_space_left_action
+    id: "6.2.2.4"
+    title: "Ensure system warns when audit logs are low on space"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_sudoers
+    id: "6.2.3.1"
+    title: "Ensure modification of the /etc/sudoers file is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_user_emulation
+    id: "6.2.3.2"
+    title: "Ensure actions as another user are always logged"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_sudo_log
+    id: "6.2.3.3"
+    title: "Ensure events that modify the sudo log file are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_time_change
+    id: "6.2.3.4"
+    title: "Ensure events that modify date and time information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_hostname
+    id: "6.2.3.5"
+    title: "Ensure events that modify sethostname and setdomainname are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_issue
+    id: "6.2.3.6"
+    title: "Ensure events that modify /etc/issue and /etc/issue.net are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_hosts
+    id: "6.2.3.7"
+    title: "Ensure events that modify /etc/hosts and /etc/hostname are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_network
+    id: "6.2.3.8"
+    title: "Ensure events that modify the system's network environment are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_networkmanager
+    id: "6.2.3.9"
+    title: "Ensure events that modify /etc/NetworkManager directory are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_privileged
+    id: "6.2.3.10"
+    title: "Ensure use of privileged commands are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_access
+    id: "6.2.3.11"
+    title: "Ensure unsuccessful file access attempts are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_group
+    id: "6.2.3.12"
+    title: "Ensure events that modify /etc/group information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_passwd
+    id: "6.2.3.13"
+    title: "Ensure events that modify /etc/passwd information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_shadow
+    id: "6.2.3.14"
+    title: "Ensure events that modify /etc/shadow and /etc/gshadow are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_opasswd
+    id: "6.2.3.15"
+    title: "Ensure events that modify /etc/security/opasswd are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_nsswitch
+    id: "6.2.3.16"
+    title: "Ensure events that modify /etc/nsswitch.conf file are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_pam
+    id: "6.2.3.17"
+    title: "Ensure events that modify /etc/pam.conf and /etc/pam.d/ information are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chmod
+    id: "6.2.3.18"
+    title: "Ensure discretionary access control permission modification events chmod,fchmod,fchmodat,fchmodat2 are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chown
+    id: "6.2.3.19"
+    title: "Ensure discretionary access control permission modification events chown,fchown,lchown,fchownat are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_xattr
+    id: "6.2.3.20"
+    title: "Ensure discretionary access control permission modification events setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_mounts
+    id: "6.2.3.21"
+    title: "Ensure successful file system mounts are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_session
+    id: "6.2.3.22"
+    title: "Ensure session initiation information is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_logins
+    id: "6.2.3.23"
+    title: "Ensure login and logout events are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_unlink
+    id: "6.2.3.24"
+    title: "Ensure unlink file deletion events by users are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_rename
+    id: "6.2.3.25"
+    title: "Ensure rename file deletion events by users are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_mac_policy
+    id: "6.2.3.26"
+    title: "Ensure events that modify the system's Mandatory Access Controls are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chcon
+    id: "6.2.3.27"
+    title: "Ensure successful and unsuccessful attempts to use the chcon command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_setfacl
+    id: "6.2.3.28"
+    title: "Ensure successful and unsuccessful attempts to use the setfacl command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_chacl
+    id: "6.2.3.29"
+    title: "Ensure successful and unsuccessful attempts to use the chacl command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_usermod
+    id: "6.2.3.30"
+    title: "Ensure successful and unsuccessful attempts to use the usermod command are collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_kernel_modules
+    id: "6.2.3.31"
+    title: "Ensure kernel module loading unloading and modification is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_init_module
+    id: "6.2.3.32"
+    title: "Ensure kernel \"init_module\" and \"finit_module\" loading unloading and modification is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_audit_delete_module
+    id: "6.2.3.33"
+    title: "Ensure kernel \"delete_module\" loading unloading and modification is collected"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_continue_on_errors
+    id: "6.2.3.34"
+    title: "Ensure the audit configuration is loaded regardless of errors"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_immutable
+    id: "6.2.3.35"
+    title: "Ensure the audit configuration is immutable"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_check_audit_rules_loaded
+    id: "6.2.3.36"
+    title: "Ensure the running and on disk configuration is the same"
+    type: manual
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_mode
+    id: "6.2.4.1"
+    title: "Ensure audit log files mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_owner
+    id: "6.2.4.2"
+    title: "Ensure audit log files owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_group
+    id: "6.2.4.3"
+    title: "Ensure audit log files group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_log_dir_mode
+    id: "6.2.4.4"
+    title: "Ensure the audit log file directory mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_mode
+    id: "6.2.4.5"
+    title: "Ensure audit configuration files mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_owner
+    id: "6.2.4.6"
+    title: "Ensure audit configuration files owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_conf_group
+    id: "6.2.4.7"
+    title: "Ensure audit configuration files group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_mode
+    id: "6.2.4.8"
+    title: "Ensure audit tools mode is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_owner
+    id: "6.2.4.9"
+    title: "Ensure audit tools owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_audit_tools_group
+    id: "6.2.4.10"
+    title: "Ensure audit tools group owner is configured"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_install_aide
+    id: "6.3.1"
+    title: "Ensure AIDE is installed"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_enable_aide_check
+    id: "6.3.2"
+    title: "Ensure filesystem integrity is regularly checked"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_aide_audit_tools
+    id: "6.3.3"
+    title: "Ensure cryptographic mechanisms are used to protect the integrity of audit tools"
+    type: automated
+    levels: {server: 2, workstation: 2}
+  - toggle: cis_set_passwd_permissions
+    id: "7.1.1"
+    title: "Ensure access to /etc/passwd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_passwd_backup_permissions
+    id: "7.1.2"
+    title: "Ensure access to /etc/passwd- is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_group_permissions
+    id: "7.1.3"
+    title: "Ensure access to /etc/group is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_group_backup_permissions
+    id: "7.1.4"
+    title: "Ensure access to /etc/group- is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_shadow_permissions
+    id: "7.1.5"
+    title: "Ensure access to /etc/shadow is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_shadow_backup_permissions
+    id: "7.1.6"
+    title: "Ensure access to /etc/shadow- is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_gshadow_permissions
+    id: "7.1.7"
+    title: "Ensure access to /etc/gshadow is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_gshadow_backup_permissions
+    id: "7.1.8"
+    title: "Ensure access to /etc/gshadow- is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_shells_permissions
+    id: "7.1.9"
+    title: "Ensure access to /etc/shells is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_opasswd_permissions
+    id: "7.1.10"
+    title: "Ensure access to /etc/security/opasswd is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_secure_world_writable
+    id: "7.1.11"
+    title: "Ensure world writable files and directories are secured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_unowned_files
+    id: "7.1.12"
+    title: "Ensure no files or directories without an owner and a group exist"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_suid_sgid_files
+    id: "7.1.13"
+    title: "Ensure SUID and SGID files are reviewed"
+    type: manual
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_shadowed_passwords
+    id: "7.2.1"
+    title: "Ensure accounts in /etc/passwd use shadowed passwords"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_empty_passwords
+    id: "7.2.2"
+    title: "Ensure /etc/shadow password fields are not empty"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_passwd_groups
+    id: "7.2.3"
+    title: "Ensure all groups in /etc/passwd exist in /etc/group"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_shadow_group
+    id: "7.2.4"
+    title: "Ensure shadow group is empty"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_duplicate_uids
+    id: "7.2.5"
+    title: "Ensure no duplicate UIDs exist"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_duplicate_gids
+    id: "7.2.6"
+    title: "Ensure no duplicate GIDs exist"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_duplicate_user_names
+    id: "7.2.7"
+    title: "Ensure no duplicate user names exist"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_check_duplicate_group_names
+    id: "7.2.8"
+    title: "Ensure no duplicate group names exist"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_home_directories
+    id: "7.2.9"
+    title: "Ensure local interactive user home directories are configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_dot_files
+    id: "7.2.10"
+    title: "Ensure local interactive user dot files access is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+  - toggle: cis_set_user_dot_dir_access
+    id: "7.2.11"
+    title: "Ensure local interactive user dot directories access is configured"
+    type: automated
+    levels: {server: 1, workstation: 1}
+__cis_debian_13_kernel_modules:
+  - toggle: cis_disable_cramfs
+    module: cramfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_freevxfs
+    module: freevxfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_hfs
+    module: hfs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_hfsplus
+    module: hfsplus
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_jffs2
+    module: jffs2
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_overlay
+    module: overlay
+    fstypes: [overlay]
+    in_use_packages: []
+  - toggle: cis_disable_squashfs
+    module: squashfs
+    fstypes: [squashfs]
+    in_use_packages: [snapd]
+  - toggle: cis_disable_udf
+    module: udf
+    fstypes: [udf]
+    in_use_packages: []
+  - toggle: cis_disable_firewire_core
+    module: firewire-core
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_usb_storage
+    module: usb-storage
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_afs
+    module: afs
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_ceph
+    module: ceph
+    fstypes: [ceph]
+    in_use_packages: []
+  - toggle: cis_disable_exfat
+    module: exfat
+    fstypes: [exfat]
+    in_use_packages: []
+  - toggle: cis_disable_ext4
+    module: ext4
+    fstypes: [ext4, ext3, ext2]
+    in_use_packages: []
+  - toggle: cis_disable_fat
+    module: fat
+    fstypes: [vfat, msdos, fat]
+    in_use_packages: []
+  - toggle: cis_disable_fscache
+    module: fscache
+    fstypes: []
+    in_use_packages: []
+  - toggle: cis_disable_fuse
+    module: fuse
+    fstypes: [fuse, fuseblk]
+    in_use_packages: []
+  - toggle: cis_disable_gfs2
+    module: gfs2
+    fstypes: [gfs2]
+    in_use_packages: []
+  - toggle: cis_disable_nfs
+    module: nfs
+    fstypes: [nfs, nfs4]
+    in_use_packages: []
+  - toggle: cis_disable_nfsd
+    module: nfsd
+    fstypes: [nfsd]
+    in_use_packages: []
+  - toggle: cis_disable_smbfs_common
+    module: smbfs_common
+    fstypes: [cifs, smb3]
+    in_use_packages: []
+
+__cis_debian_13_partitions:
+  - path: /tmp
+    toggle: cis_check_tmp_partition
+    options:
+      - {option: nodev, toggle: cis_set_tmp_nodev}
+      - {option: nosuid, toggle: cis_set_tmp_nosuid}
+      - {option: noexec, toggle: cis_set_tmp_noexec}
+  - path: /dev/shm
+    toggle: cis_check_dev_shm_partition
+    options:
+      - {option: nodev, toggle: cis_set_dev_shm_nodev}
+      - {option: nosuid, toggle: cis_set_dev_shm_nosuid}
+      - {option: noexec, toggle: cis_set_dev_shm_noexec}
+  - path: /home
+    toggle: cis_check_home_partition
+    options:
+      - {option: nodev, toggle: cis_set_home_nodev}
+      - {option: nosuid, toggle: cis_set_home_nosuid}
+  - path: /var
+    toggle: cis_check_var_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_nodev}
+      - {option: nosuid, toggle: cis_set_var_nosuid}
+  - path: /var/tmp
+    toggle: cis_check_var_tmp_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_tmp_nodev}
+      - {option: nosuid, toggle: cis_set_var_tmp_nosuid}
+      - {option: noexec, toggle: cis_set_var_tmp_noexec}
+  - path: /var/log
+    toggle: cis_check_var_log_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_log_nodev}
+      - {option: nosuid, toggle: cis_set_var_log_nosuid}
+      - {option: noexec, toggle: cis_set_var_log_noexec}
+  - path: /var/log/audit
+    toggle: cis_check_var_log_audit_partition
+    options:
+      - {option: nodev, toggle: cis_set_var_log_audit_nodev}
+      - {option: nosuid, toggle: cis_set_var_log_audit_nosuid}
+      - {option: noexec, toggle: cis_set_var_log_audit_noexec}
+
+__cis_debian_13_packages:
+  - {toggle: cis_install_pam_runtime, packages: [libpam-runtime], state: latest}
+  - {toggle: cis_install_pam_modules, packages: [libpam-modules], state: latest}
+  - {toggle: cis_install_pam_pwquality, packages: [libpam-pwquality], state: latest}
+  - {toggle: cis_install_cracklib_runtime, packages: [cracklib-runtime], state: latest}
+  - {toggle: cis_install_rsyslog, packages: [rsyslog], state: present}
+  - {toggle: cis_install_rsyslog_gnutls, packages: [rsyslog-gnutls], state: present}
+  - {toggle: cis_install_auditd, packages: [auditd, audispd-plugins], state: present}
+  - {toggle: cis_install_aide, packages: [aide, aide-common], state: present}
+  - toggle: cis_install_sudo
+    packages: [sudo]
+    state: present
+  - toggle: cis_install_ufw
+    packages: [ufw]
+    state: present
+  - toggle: cis_install_apparmor
+    packages: [apparmor, apparmor-utils]
+    state: present
+  - toggle: cis_remove_prelink
+    packages: [prelink]
+    state: absent
+    purge: true
+  - toggle: cis_disable_apport
+    packages: [apport]
+    state: absent
+    purge: true
+  - toggle: cis_remove_xserver
+    packages: [xserver-common]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_nis_client
+    packages: [nis]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_rsh_client
+    packages: [rsh-client]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_talk_client
+    packages: [talk, inetutils-talk]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_telnet_client
+    packages: [inetutils-telnet, telnet, telnet-ssl]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_ldap_client
+    packages: [ldap-utils]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_remove_ftp_client
+    packages: [ftp, tnftp, atftp, inetutils-ftp, ftp-ssl]
+    state: absent
+    purge: true
+    autoremove: true
+  - toggle: cis_use_single_time_daemon
+    packages: [chrony]
+    state: "{{ 'present' if cis_ntp_daemon == 'chrony' else 'absent' }}"
+    purge: "{{ cis_ntp_daemon != 'chrony' }}"
+    autoremove: "{{ cis_ntp_daemon != 'chrony' }}"
+  - toggle: cis_use_single_time_daemon
+    packages: [systemd-timesyncd]
+    state: "{{ 'present' if cis_ntp_daemon == 'systemd-timesyncd' else 'absent' }}"
+    purge: "{{ cis_ntp_daemon != 'systemd-timesyncd' }}"
+    autoremove: "{{ cis_ntp_daemon != 'systemd-timesyncd' }}"
+  - toggle: cis_use_single_time_daemon
+    packages: [ntp]
+    state: absent
+    purge: true
+    autoremove: true
+  # The chrony rules (2.3.3) need chrony, also when 2.3.1.1 is off. They are
+  # only on when cis_ntp_daemon is chrony.
+  - toggles: [cis_configure_chrony, cis_run_chrony_as_chrony_user, cis_enable_chrony]
+    packages: [chrony]
+    state: present
+
+__cis_debian_13_services:
+  # 1.6.11 and 1.6.12: update-notifier-common is an Ubuntu package. Debian 13
+  # does not have it, so a missing unit passes.
+  - toggle: cis_disable_update_notifier_motd_service
+    units: [update-notifier-motd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_update_notifier_motd_timer
+    units: [update-notifier-motd.timer]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_cron
+    units: [cron]
+    # 2.4.1.1 applies only when cron is installed. Debian 13 has no cron by
+    # default, so a missing cron passes.
+    missing: cron is not installed, the rule applies only when it is
+    missing_status: passed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_disable_bluetooth
+    units: [bluetooth.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_autofs
+    units: [autofs]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_avahi
+    units: [avahi-daemon.service, avahi-daemon.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dhcp_server
+    units: [isc-dhcp-server, isc-dhcp-server6, kea-dhcp4-server, kea-dhcp6-server, kea-dhcp-ddns-server]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_server
+    units: [apache2.service, apache2.socket, nginx]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dns_server
+    units: [named]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_ftp_server
+    units: [vsftpd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dnsmasq
+    units: [dnsmasq]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_ldap_server
+    units: [slapd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_mail_access_server
+    units: [dovecot.service, dovecot.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_nfs_server
+    units: [nfs-kernel-server]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_nis_server
+    units: [ypserv]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_print_server
+    units: [cups.service, cups.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rpcbind
+    units: [rpcbind.service, rpcbind.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rsync
+    units: [rsync]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_samba
+    units: [smbd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_snmp
+    units: [snmpd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_telnet_server
+    units: [inetutils-inetd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_tftp_server
+    units: [tftpd-hpa]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_proxy
+    units: [squid]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_xinetd
+    units: [xinetd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_timesyncd
+    units: [systemd-timesyncd]
+    missing: systemd-timesyncd is not installed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_timesyncd
+    units: [chrony]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_chrony
+    units: [chrony]
+    missing: chrony is not installed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_chrony
+    units: [systemd-timesyncd]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_journald
+    units: [systemd-journald.service]
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_disable_journal_remote
+    units: [systemd-journal-remote.socket, systemd-journal-remote.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_rsyslog
+    units: [rsyslog.service]
+    missing: rsyslog is not installed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_auditd
+    units: [auditd]
+    missing: auditd is not installed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_enable_aide_check
+    units: [dailyaidecheck.timer]
+    missing: aide is not installed
+    state: started
+    enabled: true
+    masked: false
+
+__cis_debian_13_sysctl:
+  - toggle: cis_set_protected_hardlinks
+    key: fs.protected_hardlinks
+    value: "1"
+  - toggle: cis_set_protected_symlinks
+    key: fs.protected_symlinks
+    value: "1"
+  - toggle: cis_restrict_ptrace
+    key: kernel.yama.ptrace_scope
+    value: "{{ cis_ptrace_scope }}"
+  - toggle: cis_set_suid_dumpable
+    key: fs.suid_dumpable
+    value: "0"
+  - toggle: cis_set_dmesg_restrict
+    key: kernel.dmesg_restrict
+    value: "1"
+  - toggle: cis_set_kptr_restrict
+    key: kernel.kptr_restrict
+    value: "1"
+  - toggle: cis_enable_aslr
+    key: kernel.randomize_va_space
+    value: "2"
+  - toggle: cis_restrict_unprivileged_unconfined
+    key: kernel.apparmor_restrict_unprivileged_unconfined
+    value: "1"
+
+__cis_debian_13_ntp_addrs: "{{ (cis_ntp_pools + cis_ntp_servers) | map(attribute='name') | join(' ') }}"
+
+__cis_debian_13_banner_files:
+  - {file: motd, toggle: cis_configure_motd}
+  - {file: issue, toggle: cis_configure_issue}
+  - {file: issue.net, toggle: cis_configure_issue_net}
+
+__cis_debian_13_banner_access:
+  - {file: motd, toggle: cis_set_motd_permissions}
+  - {file: issue, toggle: cis_set_issue_permissions}
+  - {file: issue.net, toggle: cis_set_issue_net_permissions}
+
+# Stop base-files updates from replacing the banners.
+__cis_debian_13_banner_diverts:
+  - {path: /etc/issue, toggle: cis_configure_issue}
+  - {path: /etc/issue.net, toggle: cis_configure_issue_net}
+
+__cis_debian_13_gdm_toggles:
+  - cis_configure_gdm_banner
+  - cis_lock_gdm_banner
+  - cis_disable_gdm_user_list
+  - cis_lock_gdm_user_list
+  - cis_configure_gdm_screen_lock
+  - cis_lock_gdm_screen_lock
+  - cis_disable_gdm_automount
+  - cis_lock_gdm_automount
+  - cis_enable_gdm_autorun_never
+  - cis_lock_gdm_autorun_never
+  - cis_disable_xdmcp
+  - cis_disable_xwayland
+
+# dconf lines for the GDM rules. A line is written when any of its toggles
+# is on. An item has insertafter or insertbefore. The benchmark puts 1.7.1 to
+# 1.7.5 in the local database and its locks (profile "user",
+# /etc/dconf/db/local.d). The gdm database is kept for the GDM login screen,
+# whose profile does not read the local database.
+__cis_debian_13_gdm_lines:
+  - path: /etc/dconf/profile/user
+    regexp: ^user-db:user
+    line: user-db:user
+    insertbefore: BOF
+    toggles:
+      - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
+      - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
+      - cis_configure_gdm_screen_lock
+      - cis_lock_gdm_screen_lock
+      - cis_disable_gdm_automount
+      - cis_lock_gdm_automount
+      - cis_enable_gdm_autorun_never
+      - cis_lock_gdm_autorun_never
+  - path: /etc/dconf/profile/user
+    regexp: ^system-db:local
+    line: system-db:local
+    insertafter: user-db:user
+    toggles:
+      - cis_configure_gdm_banner
+      - cis_lock_gdm_banner
+      - cis_disable_gdm_user_list
+      - cis_lock_gdm_user_list
+      - cis_configure_gdm_screen_lock
+      - cis_lock_gdm_screen_lock
+      - cis_disable_gdm_automount
+      - cis_lock_gdm_automount
+      - cis_enable_gdm_autorun_never
+      - cis_lock_gdm_autorun_never
+
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^banner-message-enable
+    line: banner-message-enable=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/local.d/60-banner-message
+    regexp: ^banner-message-text
+    line: banner-message-text={{ cis_gdm_banner_text | to_json }}
+    insertafter: banner-message-enable=true
+    toggles: [cis_configure_gdm_banner]
+
+  - path: /etc/dconf/db/local.d/locks/60-banner-message
+    regexp: ^/org/gnome/login-screen/banner-message-enable
+    line: /org/gnome/login-screen/banner-message-enable
+    insertafter: EOF
+    toggles: [cis_lock_gdm_banner]
+  - path: /etc/dconf/db/local.d/locks/60-banner-message
+    regexp: ^/org/gnome/login-screen/banner-message-text
+    line: /org/gnome/login-screen/banner-message-text
+    insertafter: /org/gnome/login-screen/banner-message-enable
+    toggles: [cis_lock_gdm_banner]
+
+  - path: /etc/dconf/db/local.d/60-login-screen
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_disable_gdm_user_list]
+  - path: /etc/dconf/db/local.d/60-login-screen
+    regexp: ^disable-user-list=
+    line: disable-user-list=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_disable_gdm_user_list]
+
+  - path: /etc/dconf/db/local.d/locks/60-login-screen
+    regexp: ^/org/gnome/login-screen/disable-user-list
+    line: /org/gnome/login-screen/disable-user-list
+    insertafter: EOF
+    toggles: [cis_lock_gdm_user_list]
+
+  - path: /etc/dconf/profile/gdm
+    regexp: ^user-db:user
+    line: user-db:user
+    insertafter: EOF
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
+  - path: /etc/dconf/profile/gdm
+    regexp: ^system-db:gdm
+    line: system-db:gdm
+    insertafter: user-db:user
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
+  # Debian 13's own gdm profile (/usr/share/dconf/profile/gdm) reads the
+  # greeter defaults from /var/lib/gdm3/greeter-dconf-defaults. gdm.service
+  # compiles that database at every start from /usr/share/gdm/dconf, which
+  # includes Debian's /etc/gdm3/greeter.dconf-defaults. The shipped
+  # /usr/share/gdm/greeter-dconf-defaults is an older compiled copy without
+  # Debian's settings, so the profile keeps Debian's path.
+  - path: /etc/dconf/profile/gdm
+    regexp: ^file-db:.*greeter-dconf-defaults$
+    line: file-db:/var/lib/gdm3/greeter-dconf-defaults
+    insertafter: system-db:gdm
+    toggles: [cis_configure_gdm_banner, cis_disable_gdm_user_list]
+
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-enable
+    line: banner-message-enable=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_configure_gdm_banner]
+  - path: /etc/dconf/db/gdm.d/01-banner-message
+    regexp: ^banner-message-text
+    line: banner-message-text={{ cis_gdm_banner_text | to_json }}
+    insertafter: banner-message-enable=true
+    toggles: [cis_configure_gdm_banner]
+
+  - path: /etc/dconf/db/gdm.d/00-login-screen
+    regexp: ^\[org\/gnome\/login-screen\]
+    line: '[org/gnome/login-screen]'
+    insertafter: EOF
+    toggles: [cis_disable_gdm_user_list]
+  - path: /etc/dconf/db/gdm.d/00-login-screen
+    regexp: ^disable-user-list=
+    line: disable-user-list=true
+    insertafter: '\[org\/gnome\/login-screen\]'
+    toggles: [cis_disable_gdm_user_list]
+
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^\[org\/gnome\/desktop\/session\]
+    line: '[org/gnome/desktop/session]'
+    insertafter: EOF
+    toggles: [cis_configure_gdm_screen_lock]
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^idle-delay=
+    line: idle-delay=uint32 180
+    insertafter: '\[org\/gnome\/desktop\/session]'
+    toggles: [cis_configure_gdm_screen_lock]
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^\[org\/gnome\/desktop\/screensaver]
+    line: '[org/gnome/desktop/screensaver]'
+    insertafter: idle-delay=uint32 180
+    toggles: [cis_configure_gdm_screen_lock]
+  - path: /etc/dconf/db/local.d/00-screensaver
+    regexp: ^lock-delay=
+    line: lock-delay=uint32 0
+    insertafter: '\[org\/gnome\/desktop\/screensaver]'
+    toggles: [cis_configure_gdm_screen_lock]
+
+  - path: /etc/dconf/db/local.d/locks/00-screensaver
+    regexp: ^/org/gnome/desktop/session/idle-delay
+    line: /org/gnome/desktop/session/idle-delay
+    insertafter: EOF
+    toggles: [cis_lock_gdm_screen_lock]
+  - path: /etc/dconf/db/local.d/locks/00-screensaver
+    regexp: ^/org/gnome/desktop/screensaver/lock-delay
+    line: /org/gnome/desktop/screensaver/lock-delay
+    insertafter: /org/gnome/desktop/session/idle-delay
+    toggles: [cis_lock_gdm_screen_lock]
+
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    toggles: [cis_disable_gdm_automount]
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^automount=
+    line: automount=false
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    toggles: [cis_disable_gdm_automount]
+  - path: /etc/dconf/db/local.d/00-media-automount
+    regexp: ^automount-open=
+    line: automount-open=false
+    insertafter: automount=false
+    toggles: [cis_disable_gdm_automount]
+
+  - path: /etc/dconf/db/local.d/locks/00-media-automount
+    regexp: ^/org/gnome/desktop/media-handling/automount$
+    line: /org/gnome/desktop/media-handling/automount
+    insertafter: EOF
+    toggles: [cis_lock_gdm_automount]
+  - path: /etc/dconf/db/local.d/locks/00-media-automount
+    regexp: ^/org/gnome/desktop/media-handling/automount-open
+    line: /org/gnome/desktop/media-handling/automount-open
+    insertafter: /org/gnome/desktop/media-handling/automount
+    toggles: [cis_lock_gdm_automount]
+
+  - path: /etc/dconf/db/local.d/00-media-autorun
+    regexp: ^\[org\/gnome\/desktop\/media-handling\]
+    line: '[org/gnome/desktop/media-handling]'
+    insertafter: EOF
+    toggles: [cis_enable_gdm_autorun_never]
+  - path: /etc/dconf/db/local.d/00-media-autorun
+    regexp: ^autorun-never=
+    line: autorun-never=true
+    insertafter: '\[org\/gnome\/desktop\/media-handling\]'
+    toggles: [cis_enable_gdm_autorun_never]
+
+  - path: /etc/dconf/db/local.d/locks/00-media-autorun
+    regexp: ^/org/gnome/desktop/media-handling/autorun-never
+    line: /org/gnome/desktop/media-handling/autorun-never
+    insertafter: EOF
+    toggles: [cis_lock_gdm_autorun_never]
+
+# Owner, group and mode rules. See cis_common file_access.yml.
+__cis_debian_13_apt_access:
+  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/trusted.gpg.d, files_inside: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_key_permissions, path: /etc/apt/keyrings, files_inside: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_key_permissions, path: /usr/share/keyrings, files_inside: true, mode: "u-x,go-wx"}
+  - {toggle: cis_set_apt_trusted_gpg_dir_permissions, path: /etc/apt/trusted.gpg.d, mode: "go-w"}
+  - {toggle: cis_set_apt_auth_conf_dir_permissions, path: /etc/apt/auth.conf.d, mode: "go-w"}
+  - {toggle: cis_set_apt_auth_conf_permissions, path: /etc/apt/auth.conf.d, files_inside: true, mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_keyrings_dir_permissions, path: /usr/share/keyrings, mode: "go-w"}
+  - {toggle: cis_set_apt_sources_dir_permissions, path: /etc/apt/sources.list.d, mode: "go-w"}
+  - {toggle: cis_set_apt_sources_permissions, path: /etc/apt/sources.list.d, files_inside: true, mode: "u-x,go-wx"}
+
+# APT settings (1.2.1.12 - 1.2.1.15), one file read last by apt.
+__cis_debian_13_apt_conf_file: /etc/apt/apt.conf.d/99-cis_hardening-repositories
+__cis_debian_13_apt_conf:
+  - {toggle: cis_disable_apt_insecure_repositories, key: "Acquire::AllowInsecureRepositories", value: '"0"'}
+  - {toggle: cis_disable_apt_weak_repositories, key: "Acquire::AllowWeakRepositories", value: '"0"'}
+  - {toggle: cis_disable_apt_insecure_downgrade, key: "Acquire::AllowDowngradeToInsecureRepositories", value: '"0"'}
+  - {toggle: cis_enable_apt_check_date, key: "Acquire::Check-Date", value: '"true"'}
+# APT source files whose http:// URIs 1.2.1.10 and 1.2.1.11 change to https://.
+__cis_debian_13_apt_https:
+  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt/sources.list], patterns: ["sources.list"],
+     regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.list"],
+     regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.sources"],
+     regexp: '^(\s*URIs:\s+(.*\s)?)http://'}
+
+__cis_debian_13_cron_access:
+  - {toggle: cis_set_crontab_permissions, path: /etc/crontab, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_hourly_permissions, path: /etc/cron.hourly, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_daily_permissions, path: /etc/cron.daily, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_weekly_permissions, path: /etc/cron.weekly, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_monthly_permissions, path: /etc/cron.monthly, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_yearly_permissions, path: /etc/cron.yearly, mode: "og-rwx", package: cron}
+  - {toggle: cis_set_cron_d_permissions, path: /etc/cron.d, mode: "og-rwx", package: cron}
+  - {toggle: cis_restrict_crontab, path: /etc/cron.allow, group: [crontab, root], mode: "u-x,g-wx,o-rwx", create: true, package: cron}
+  - {toggle: cis_restrict_crontab, path: /etc/cron.deny, group: [crontab, root], mode: "u-x,g-wx,o-rwx", package: cron}
+  - {toggle: cis_restrict_at, path: /etc/at.allow, group: [daemon, root], mode: "u-x,g-wx,o-rwx", create: true, package: at}
+  - {toggle: cis_restrict_at, path: /etc/at.deny, group: [daemon, root], mode: "u-x,g-wx,o-rwx", package: at}
+
+# PAM services that can show the MOTD (1.6.4, 1.6.9).
+__cis_debian_13_pam_motd_services: [sshd, login, su, gdm-password]
+
+# Network kernel modules (3.2). Wireless drivers (3.1.2) are found at run time.
+__cis_debian_13_network_kernel_modules:
+  - {toggle: cis_disable_atm, module: atm, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_can, module: can, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_dccp, module: dccp, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_rds, module: rds, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_sctp, module: sctp, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_tipc, module: tipc, fstypes: [], in_use_packages: []}
+
+# IPv4 kernel parameters (3.3.1).
+__cis_debian_13_ipv4_sysctl:
+  - {toggle: cis_disable_ip_forward, key: net.ipv4.ip_forward, value: "0"}
+  - {toggle: cis_disable_ipv4_all_forwarding, key: net.ipv4.conf.all.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv4_default_forwarding, key: net.ipv4.conf.default.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv4_all_send_redirects, key: net.ipv4.conf.all.send_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_send_redirects, key: net.ipv4.conf.default.send_redirects, value: "0"}
+  - {toggle: cis_ignore_bogus_icmp_responses, key: net.ipv4.icmp_ignore_bogus_error_responses, value: "1"}
+  - {toggle: cis_ignore_icmp_broadcasts, key: net.ipv4.icmp_echo_ignore_broadcasts, value: "1"}
+  - {toggle: cis_disable_ipv4_all_accept_redirects, key: net.ipv4.conf.all.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_accept_redirects, key: net.ipv4.conf.default.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_all_secure_redirects, key: net.ipv4.conf.all.secure_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_secure_redirects, key: net.ipv4.conf.default.secure_redirects, value: "0"}
+  - {toggle: cis_enable_ipv4_all_rp_filter, key: net.ipv4.conf.all.rp_filter, value: "1"}
+  - {toggle: cis_enable_ipv4_default_rp_filter, key: net.ipv4.conf.default.rp_filter, value: "1"}
+  - {toggle: cis_disable_ipv4_all_source_route, key: net.ipv4.conf.all.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv4_default_source_route, key: net.ipv4.conf.default.accept_source_route, value: "0"}
+  - {toggle: cis_enable_ipv4_all_log_martians, key: net.ipv4.conf.all.log_martians, value: "1"}
+  - {toggle: cis_enable_ipv4_default_log_martians, key: net.ipv4.conf.default.log_martians, value: "1"}
+  - {toggle: cis_enable_tcp_syncookies, key: net.ipv4.tcp_syncookies, value: "1"}
+  - {toggle: cis_disable_ipv4_route_localnet, key: net.ipv4.conf.all.route_localnet, value: "0"}
+
+# IPv6 kernel parameters (3.3.2). Skipped when IPv6 is disabled in the kernel.
+__cis_debian_13_ipv6_sysctl:
+  - {toggle: cis_disable_ipv6_all_forwarding, key: net.ipv6.conf.all.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv6_default_forwarding, key: net.ipv6.conf.default.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv6_all_accept_redirects, key: net.ipv6.conf.all.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv6_default_accept_redirects, key: net.ipv6.conf.default.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv6_all_source_route, key: net.ipv6.conf.all.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv6_default_source_route, key: net.ipv6.conf.default.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv6_all_accept_ra, key: net.ipv6.conf.all.accept_ra, value: "0"}
+  - {toggle: cis_disable_ipv6_default_accept_ra, key: net.ipv6.conf.default.accept_ra, value: "0"}
+
+# sshd options in the drop-in (5.1). The first value sshd reads wins, and the
+# 00- drop-in is read before the main file and other drop-ins.
+__cis_debian_13_sshd_file: /etc/ssh/sshd_config.d/00-cis_hardening.conf
+__cis_debian_13_sshd_options:
+  - {toggles: [cis_set_sshd_banner], option: Banner, value: "{{ cis_sshd_banner_file }}"}
+  - {toggles: [cis_set_sshd_ciphers], option: Ciphers, value: "{{ cis_sshd_ciphers }}"}
+  - {toggles: [cis_set_sshd_client_alive], option: ClientAliveInterval, value: "{{ cis_sshd_client_alive_interval }}"}
+  - {toggles: [cis_set_sshd_client_alive], option: ClientAliveCountMax, value: "{{ cis_sshd_client_alive_count_max }}"}
+  - {toggles: [cis_set_sshd_disable_forwarding], option: DisableForwarding, value: "yes"}
+  - {toggles: [cis_disable_sshd_gssapi], option: GSSAPIAuthentication, value: "no"}
+  - {toggles: [cis_disable_sshd_hostbased_auth], option: HostbasedAuthentication, value: "no"}
+  - {toggles: [cis_set_sshd_ignore_rhosts], option: IgnoreRhosts, value: "yes"}
+  - {toggles: [cis_set_sshd_kex_algorithms, cis_check_sshd_pq_kex], option: KexAlgorithms, value: "{{ cis_sshd_kex_algorithms }}"}
+  - {toggles: [cis_set_sshd_login_grace_time], option: LoginGraceTime, value: "{{ cis_sshd_login_grace_time }}"}
+  - {toggles: [cis_set_sshd_log_level], option: LogLevel, value: "{{ cis_sshd_log_level }}"}
+  - {toggles: [cis_set_sshd_macs], option: MACs, value: "{{ cis_sshd_macs }}"}
+  - {toggles: [cis_set_sshd_max_auth_tries], option: MaxAuthTries, value: "{{ cis_sshd_max_auth_tries }}"}
+  - {toggles: [cis_set_sshd_max_startups], option: MaxStartups, value: "{{ cis_sshd_max_startups }}"}
+  - {toggles: [cis_set_sshd_max_sessions], option: MaxSessions, value: "{{ cis_sshd_max_sessions }}"}
+  - {toggles: [cis_disable_sshd_empty_passwords], option: PermitEmptyPasswords, value: "no"}
+  - {toggles: [cis_disable_sshd_root_login], option: PermitRootLogin, value: "no"}
+  - {toggles: [cis_disable_sshd_user_environment], option: PermitUserEnvironment, value: "no"}
+  - {toggles: [cis_enable_sshd_use_pam], option: UsePAM, value: "yes"}
+
+__cis_debian_13_ssh_access:
+  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config, mode: "u-x,og-rwx", package: openssh-server}
+  - {toggle: cis_set_sshd_config_permissions, path: /etc/ssh/sshd_config.d, files_inside: true, mode: "u-x,og-rwx", package: openssh-server}
+  # 5.1.2: the drop-in directory itself, root:root 0700.
+  - {toggle: cis_set_sshd_config_d_access, path: /etc/ssh/sshd_config.d, mode: "go-rwx", package: openssh-server}
+  - {toggle: cis_set_ssh_private_key_permissions, path: /etc/ssh, files_inside: true, patterns: ["ssh_host_*_key"],
+     mode: "u-x,go-rwx", package: openssh-server}
+  - {toggle: cis_set_ssh_public_key_permissions, path: /etc/ssh, files_inside: true, patterns: ["ssh_host_*_key.pub"],
+     mode: "u-x,go-wx", package: openssh-server}
+
+# sudo defaults (5.2) in /etc/sudoers.d/cis_hardening. No dot in the name, or
+# sudo skips the file.
+__cis_debian_13_sudoers_file: /etc/sudoers.d/cis_hardening
+__cis_debian_13_sudo_defaults:
+  - {toggle: cis_set_sudo_use_pty, regexp: '^Defaults\s+use_pty', line: "Defaults use_pty"}
+  - {toggle: cis_set_sudo_logfile, regexp: '^Defaults\s+logfile=', line: 'Defaults logfile="{{ cis_sudo_logfile }}"'}
+  - {toggle: cis_set_sudo_timestamp_timeout, regexp: '^Defaults\s+timestamp_timeout=',
+     line: "Defaults timestamp_timeout={{ cis_sudo_timestamp_timeout }}"}
+
+# pam-auth-update profiles (5.3.2). The faillock and pwhistory profiles are
+# the ones the benchmark gives.
+__cis_debian_13_pam_profiles:
+  - name: faillock
+    toggles: [cis_enable_pam_faillock]
+    content: |
+      Name: Enable pam_faillock to deny access
+      Default: yes
+      Priority: 0
+      Auth-Type: Primary
+      Auth:
+              [default=die]                    pam_faillock.so authfail
+  - name: faillock_notify
+    toggles: [cis_enable_pam_faillock]
+    content: |
+      Name: Notify of failed login attempts and reset count upon success
+      Default: yes
+      Priority: 1024
+      Auth-Type: Primary
+      Auth:
+              requisite                        pam_faillock.so preauth
+      Account-Type: Primary
+      Account:
+              required                         pam_faillock.so
+  - name: pwhistory
+    toggles: [cis_enable_pam_pwhistory, cis_set_pwhistory_remember, cis_set_pwhistory_root, cis_set_pwhistory_use_authtok]
+    content: |
+      Name: pwhistory password history checking
+      Default: yes
+      Priority: 1024
+      Password-Type: Primary
+      Password:
+              requisite                        pam_pwhistory.so remember={{ cis_pwhistory_remember }} enforce_for_root use_authtok
+
+# Profiles to enable with pam-auth-update, and the toggle for each.
+__cis_debian_13_pam_enable:
+  - {profile: unix, toggle: cis_enable_pam_unix}
+  - {profile: faillock, toggle: cis_enable_pam_faillock}
+  - {profile: faillock_notify, toggle: cis_enable_pam_faillock}
+  - {profile: pwquality, toggle: cis_enable_pam_pwquality}
+  - {profile: pwhistory, toggle: cis_enable_pam_pwhistory}
+
+# /etc/security/faillock.conf (5.3.3.1).
+__cis_debian_13_faillock:
+  - {toggle: cis_set_faillock_deny, key: deny, line: "deny = {{ cis_faillock_deny }}"}
+  - {toggle: cis_set_faillock_unlock_time, key: unlock_time, line: "unlock_time = {{ cis_faillock_unlock_time }}"}
+  - {toggle: cis_set_faillock_root, key: even_deny_root, line: even_deny_root}
+  - {toggle: cis_set_faillock_root, key: root_unlock_time, line: "root_unlock_time = {{ cis_faillock_root_unlock_time }}"}
+
+# /etc/security/pwquality.conf.d/50-cis_hardening.conf (5.3.3.2).
+__cis_debian_13_pwquality_file: /etc/security/pwquality.conf.d/50-cis_hardening.conf
+__cis_debian_13_pwquality:
+  - {toggle: cis_set_pwquality_difok, key: difok, line: "difok = {{ cis_pwquality_difok }}"}
+  - {toggle: cis_set_pwquality_minlen, key: minlen, line: "minlen = {{ cis_pwquality_minlen }}"}
+  - {toggle: cis_set_pwquality_complexity, key: minclass, line: "minclass = {{ cis_pwquality_minclass }}"}
+  - {toggle: cis_set_pwquality_maxrepeat, key: maxrepeat, line: "maxrepeat = {{ cis_pwquality_maxrepeat }}"}
+  - {toggle: cis_set_pwquality_maxsequence, key: maxsequence, line: "maxsequence = {{ cis_pwquality_maxsequence }}"}
+  - {toggle: cis_set_pwquality_root, key: enforce_for_root, line: enforce_for_root}
+
+# /etc/login.defs (5.4.1, 5.4.3.3).
+__cis_debian_13_login_defs:
+  - {toggle: cis_set_pass_max_days, key: PASS_MAX_DAYS, value: "{{ cis_pass_max_days }}"}
+  - {toggle: cis_set_pass_min_days, key: PASS_MIN_DAYS, value: "{{ cis_pass_min_days }}"}
+  - {toggle: cis_set_pass_warn_age, key: PASS_WARN_AGE, value: "{{ cis_pass_warn_age }}"}
+  - {toggle: cis_set_encrypt_method, key: ENCRYPT_METHOD, value: "{{ cis_encrypt_method }}"}
+  - {toggle: cis_set_default_umask, key: UMASK, value: "{{ cis_default_umask }}"}
+
+# profile.d files (5.4.3.2, 5.4.3.3).
+__cis_debian_13_tmout_file: /etc/profile.d/50-cis_hardening-tmout.sh
+__cis_debian_13_umask_file: /etc/profile.d/50-cis_hardening-umask.sh
+# 5.4.2.5. zz so it runs after the profile.d scripts that change PATH.
+__cis_debian_13_root_path_file: /etc/profile.d/zz-cis_hardening-root-path.sh
+
+# Logging (6.1).
+__cis_debian_13_journald_file: /etc/systemd/journald.conf.d/60-cis_hardening.conf
+__cis_debian_13_journald:
+  - {toggle: cis_set_journald_forward_to_syslog, key: ForwardToSyslog, value: "yes"}
+  - {toggle: cis_set_journald_storage, key: Storage, value: persistent}
+  - {toggle: cis_set_journald_compress, key: Compress, value: "yes"}
+# 6.1.1.1.5: keys allowed in cis_journald_rotation, and the journald.conf
+# formats for their values (size or a systemd time span).
+__cis_debian_13_journald_rotation_keys:
+  - SystemMaxUse
+  - SystemKeepFree
+  - RuntimeMaxUse
+  - RuntimeKeepFree
+  - MaxFileSec
+__cis_debian_13_journald_size_regex: '(?i)^(0|[0-9]+(\.[0-9]+)?([KMGT]i?B?)?|[0-9]+(\.[0-9]+)?%)$'
+__cis_debian_13_journald_time_units:
+  - usec
+  - us
+  - µs
+  - msec
+  - ms
+  - seconds
+  - second
+  - secs
+  - sec
+  - s
+  - minutes
+  - minute
+  - mins
+  - min
+  - m
+  - hours
+  - hour
+  - hrs
+  - hr
+  - h
+  - days
+  - day
+  - d
+  - weeks
+  - week
+  - w
+  - months
+  - month
+  - years
+  - year
+  - y
+# 10- so it comes before the default rules in 50-default.conf.
+__cis_debian_13_rsyslog_file: /etc/rsyslog.d/10-cis_hardening.conf
+__cis_debian_13_rsyslog_forward_file: /etc/rsyslog.d/60-cis_hardening-forward.conf
+# 6.1.2.6: lines that make rsyslog listen for remote logs.
+__cis_debian_13_rsyslog_receive: >-
+  ^(\s*)(module\(load="imtcp"\)|input\(type="imtcp".*|\$ModLoad\s+imtcp|\$InputTCPServerRun.*)$
+
+# auditd (6.2).
+__cis_debian_13_grub_params:
+  - {toggle: cis_enable_audit_at_boot, key: audit, value: "1"}
+  - {toggle: cis_set_audit_backlog_limit, key: audit_backlog_limit, value: "{{ cis_audit_backlog_limit }}"}
+__cis_debian_13_auditd_conf:
+  - {toggle: cis_set_auditd_max_log_file, key: max_log_file, value: "{{ cis_auditd_max_log_file }}"}
+  - {toggle: cis_set_auditd_keep_logs, key: max_log_file_action, value: keep_logs}
+  - {toggle: cis_set_auditd_disk_full_action, key: disk_full_action, value: "{{ cis_auditd_disk_full_action }}"}
+  - {toggle: cis_set_auditd_disk_full_action, key: disk_error_action, value: "{{ cis_auditd_disk_error_action }}"}
+  - {toggle: cis_set_auditd_space_left_action, key: space_left_action, value: "{{ cis_auditd_space_left_action }}"}
+  - {toggle: cis_set_auditd_space_left_action, key: admin_space_left_action, value: "{{ cis_auditd_admin_space_left_action }}"}
+  - {toggle: cis_set_audit_log_group, key: log_group, value: adm}
+# Audit rules from the benchmark, one file each in /etc/audit/rules.d, in the
+# -a always,exit form that v1.1.0 gives (the old -w form is deprecated).
+# UID_MIN is filled in from /etc/login.defs. 6.2.3.10, 6.2.3.34 and 6.2.3.35
+# are done in the tasks. needs: the rule is written only when that directory
+# exists; a dir= rule on a missing directory stops auditd loading the rules.
+__cis_debian_13_audit_rules:
+  - toggle: cis_audit_sudoers
+    file: 50-scope.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/sudoers -F perm=wa -k scope
+  - toggle: cis_audit_sudoers
+    file: 50-scope-sudoers_d.rules
+    needs: /etc/sudoers.d
+    rules:
+      - -a always,exit -F arch=b64 -F dir=/etc/sudoers.d -F perm=wa -k scope
+  - toggle: cis_audit_user_emulation
+    file: 50-user_emulation.rules
+    rules:
+      - -a always,exit -F arch=b32 -C euid!=uid -F auid!=unset -S execve,execveat -k user_emulation
+      - -a always,exit -F arch=b64 -C euid!=uid -F auid!=unset -S execve,execveat -k user_emulation
+  - toggle: cis_audit_sudo_log
+    file: 50-sudo.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path={{ cis_sudo_logfile }} -F perm=wa -k sudo_log_file
+  - toggle: cis_audit_time_change
+    file: 50-time-change.rules
+    rules:
+      - -a always,exit -F arch=b64 -S adjtimex,settimeofday -k time-change
+      - -a always,exit -F arch=b32 -S adjtimex,settimeofday -k time-change
+      - -a always,exit -F arch=b64 -S clock_settime -F a0=0x0 -k time-change
+      - -a always,exit -F arch=b32 -S clock_settime -F a0=0x0 -k time-change
+      - -a always,exit -F arch=b64 -F path=/etc/localtime -F perm=wa -k time-change
+  - toggle: cis_audit_hostname
+    file: 50-system_locale.rules
+    rules:
+      - -a always,exit -F arch=b64 -S sethostname,setdomainname -k system-locale
+      - -a always,exit -F arch=b32 -S sethostname,setdomainname -k system-locale
+  - toggle: cis_audit_issue
+    file: 50-etc_issue_system_locale.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/issue -F perm=wa -k system-locale
+      - -a always,exit -F arch=b64 -F path=/etc/issue.net -F perm=wa -k system-locale
+  - toggle: cis_audit_hosts
+    file: 50-etc_host_system_locale.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/hosts -F perm=wa -k system-locale
+      - -a always,exit -F arch=b64 -F path=/etc/hostname -F perm=wa -k system-locale
+  # 6.2.3.8. A dir= rule on a missing directory is an error, so each directory has its own file
+  # and a missing directory passes.
+  - toggle: cis_audit_network
+    file: 50-etc_sysconfig_system_locale.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/network/interfaces -F perm=wa -k system-locale
+  - toggle: cis_audit_network
+    file: 50-etc_sysconfig_system_locale-interfaces_d.rules
+    needs: /etc/network/interfaces.d
+    rules:
+      - -a always,exit -F arch=b64 -F dir=/etc/network/interfaces.d -F perm=wa -k system-locale
+  - toggle: cis_audit_network
+    file: 50-etc_sysconfig_system_locale-netplan.rules
+    needs: /etc/netplan
+    rules:
+      - -a always,exit -F arch=b64 -F dir=/etc/netplan/ -F perm=wa -k system-locale
+  - toggle: cis_audit_networkmanager
+    file: 50-etc_NetworkManager_system_locale.rules
+    needs: /etc/NetworkManager
+    rules:
+      - -a always,exit -F arch=b64 -F dir=/etc/NetworkManager/ -F perm=wa -k system-locale
+  - toggle: cis_audit_access
+    file: 50-access.rules
+    rules:
+      - -a always,exit -F arch=b64 -S creat,open,openat,truncate,ftruncate -F exit=-EACCES -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b64 -S creat,open,openat,truncate,ftruncate -F exit=-EPERM -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EACCES -F auid>=UID_MIN -F auid!=unset -k access
+      - -a always,exit -F arch=b32 -S creat,open,openat,truncate,ftruncate -F exit=-EPERM -F auid>=UID_MIN -F auid!=unset -k access
+  - toggle: cis_audit_group
+    file: 50-identity-group.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/group -F perm=wa -k identity
+  - toggle: cis_audit_passwd
+    file: 50-identity-passwd.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/passwd -F perm=wa -k identity
+  - toggle: cis_audit_shadow
+    file: 50-identity-shadow.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/gshadow -F perm=wa -k identity
+      - -a always,exit -F arch=b64 -F path=/etc/shadow -F perm=wa -k identity
+  - toggle: cis_audit_opasswd
+    file: 50-identity-opasswd.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/security/opasswd -F perm=wa -k identity
+  - toggle: cis_audit_nsswitch
+    file: 50-identity-nsswitch.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/nsswitch.conf -F perm=wa -k identity
+  - toggle: cis_audit_pam
+    file: 50-identity-pam.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/etc/pam.conf -F perm=wa -k identity
+      - -a always,exit -F arch=b64 -F dir=/etc/pam.d -F perm=wa -k identity
+  - toggle: cis_audit_chmod
+    file: 50-perm_mod-chmod.rules
+    rules:
+      - -a always,exit -F arch=b32 -S chmod,fchmod,fchmodat,fchmodat2 -F auid>=UID_MIN -F auid!=unset -k perm_mod
+      - -a always,exit -F arch=b64 -S chmod,fchmod,fchmodat,fchmodat2 -F auid>=UID_MIN -F auid!=unset -k perm_mod
+  - toggle: cis_audit_chown
+    file: 50-perm_mod-chown.rules
+    rules:
+      - -a always,exit -F arch=b32 -S chown,fchown,lchown,fchownat -F auid>=UID_MIN -F auid!=unset -k perm_mod
+      - -a always,exit -F arch=b64 -S chown,fchown,lchown,fchownat -F auid>=UID_MIN -F auid!=unset -k perm_mod
+  - toggle: cis_audit_xattr
+    file: 50-perm_mod-xattr.rules
+    rules:
+      - -a always,exit -F arch=b32 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr -F auid>=UID_MIN -F auid!=unset -k perm_mod
+      - -a always,exit -F arch=b64 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr -F auid>=UID_MIN -F auid!=unset -k perm_mod
+  - toggle: cis_audit_mounts
+    file: 50-mounts.rules
+    rules:
+      - -a always,exit -F arch=b32 -S mount -F auid>=UID_MIN -F auid!=unset -k mounts
+      - -a always,exit -F arch=b64 -S mount -F auid>=UID_MIN -F auid!=unset -k mounts
+  - toggle: cis_audit_session
+    file: 50-session.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/var/run/utmp -F perm=wa -k session
+      - -a always,exit -F arch=b64 -F path=/var/log/wtmp -F perm=wa -k session
+      - -a always,exit -F arch=b64 -F path=/var/log/btmp -F perm=wa -k session
+  - toggle: cis_audit_logins
+    file: 50-login.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/var/log/lastlog -F perm=wa -k logins
+      - -a always,exit -F arch=b64 -F path=/var/run/faillock -F perm=wa -k logins
+  - toggle: cis_audit_unlink
+    file: 50-delete-unlink.rules
+    rules:
+      - -a always,exit -F arch=b32 -S unlink,unlinkat -F auid>=UID_MIN -F auid!=unset -k delete
+      - -a always,exit -F arch=b64 -S unlink,unlinkat -F auid>=UID_MIN -F auid!=unset -k delete
+  - toggle: cis_audit_rename
+    file: 50-delete-rename.rules
+    rules:
+      - -a always,exit -F arch=b32 -S rename,renameat,renameat2 -F auid>=UID_MIN -F auid!=unset -k delete
+      - -a always,exit -F arch=b64 -S rename,renameat,renameat2 -F auid>=UID_MIN -F auid!=unset -k delete
+  - toggle: cis_audit_mac_policy
+    file: 50-MAC-policy.rules
+    rules:
+      - -a always,exit -F arch=b64 -F dir=/etc/apparmor -F perm=wa -k MAC-policy
+      - -a always,exit -F arch=b64 -F dir=/etc/apparmor.d -F perm=wa -k MAC-policy
+  - toggle: cis_audit_chcon
+    file: 50-perm_chng-chcon.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/usr/bin/chcon -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_setfacl
+    file: 50-perm_chng-setfacl.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/usr/bin/setfacl -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_chacl
+    file: 50-perm_chng-chacl.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/usr/bin/chacl -F perm=x -F auid>=UID_MIN -F auid!=unset -k perm_chng
+  - toggle: cis_audit_usermod
+    file: 50-usermod.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/usr/sbin/usermod -F perm=x -F auid>=UID_MIN -F auid!=unset -k usermod
+  - toggle: cis_audit_kernel_modules
+    file: 50-kernel_modules.rules
+    rules:
+      - -a always,exit -F arch=b64 -F path=/usr/bin/kmod -F perm=x -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+  - toggle: cis_audit_init_module
+    file: 50-kernel_modules-init.rules
+    rules:
+      - -a always,exit -F arch=b32 -S init_module,finit_module -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+      - -a always,exit -F arch=b64 -S init_module,finit_module -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+  - toggle: cis_audit_delete_module
+    file: 50-kernel_modules-delete.rules
+    rules:
+      - -a always,exit -F arch=b32 -S delete_module -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+      - -a always,exit -F arch=b64 -S delete_module -F auid>=UID_MIN -F auid!=unset -k kernel_modules
+__cis_debian_13_audit_tools: [auditctl, aureport, ausearch, autrace, auditd, augenrules]
+# 6.2.4: without auditd, 6.2.4.4 to 6.2.4.2 fail, as the benchmark audit does
+# when auditd.conf is missing. 6.2.4.3 to 6.2.4.10 are skipped.
+__cis_debian_13_audit_access: >-
+  {%- set ns = namespace(out=[]) -%}
+  {#- attribute: the one thing the rule sets (the last word of its toggle: mode, owner or group) -#}
+  {%- for t in ['cis_set_audit_log_mode', 'cis_set_audit_log_owner', 'cis_set_audit_log_group'] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/var/log/audit', 'files_inside': true,
+        'group': ['adm', 'root'],
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd',
+        'package_missing': 'skipped' if t == 'cis_set_audit_log_group' else 'failed'}] -%}
+  {%- endfor -%}
+  {%- for t in ['cis_set_audit_conf_mode', 'cis_set_audit_conf_owner', 'cis_set_audit_conf_group'] -%}
+  {%- for d in ['/etc/audit', '/etc/audit/rules.d', '/etc/audit/plugins.d'] -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': d, 'files_inside': true, 'patterns': ['*.conf', '*.rules'],
+        'mode': 'u-x,g-wx,o-rwx', 'package': 'auditd', 'package_missing': 'skipped'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {%- for t in ['cis_set_audit_tools_mode', 'cis_set_audit_tools_owner', 'cis_set_audit_tools_group'] -%}
+  {%- for f in __cis_debian_13_audit_tools -%}
+  {%- set ns.out = ns.out + [{'toggle': t, 'attribute': t.split('_')[-1], 'path': '/usr/sbin/' ~ f, 'mode': 'go-w',
+        'package': 'auditd', 'package_missing': 'skipped'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.out + [{'toggle': 'cis_set_audit_log_dir_mode', 'path': '/var/log/audit', 'group': ['adm', 'root'],
+        'mode': 'g-w,o-rwx', 'package': 'auditd', 'package_missing': 'failed'}] }}
+
+# AIDE (6.3).
+__cis_debian_13_aide_conf: /etc/aide/aide.conf
+
+# System files (7.1).
+__cis_debian_13_system_access:
+  - {toggle: cis_set_passwd_permissions, path: /etc/passwd, mode: "u-x,go-wx"}
+  - {toggle: cis_set_passwd_backup_permissions, path: /etc/passwd-, mode: "u-x,go-wx"}
+  - {toggle: cis_set_group_permissions, path: /etc/group, mode: "u-x,go-wx"}
+  - {toggle: cis_set_group_backup_permissions, path: /etc/group-, mode: "u-x,go-wx"}
+  - {toggle: cis_set_shadow_permissions, path: /etc/shadow, group: [shadow, root], mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_shadow_backup_permissions, path: /etc/shadow-, group: [shadow, root], mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_gshadow_permissions, path: /etc/gshadow, group: [shadow, root], mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_gshadow_backup_permissions, path: /etc/gshadow-, group: [shadow, root], mode: "u-x,g-wx,o-rwx"}
+  - {toggle: cis_set_shells_permissions, path: /etc/shells, mode: "u-x,go-wx"}
+  - {toggle: cis_set_opasswd_permissions, path: /etc/security/opasswd, mode: "u-x,go-rwx"}
+  - {toggle: cis_set_opasswd_permissions, path: /etc/security/opasswd.old, mode: "u-x,go-rwx"}

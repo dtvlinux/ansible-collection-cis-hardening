@@ -1,0 +1,51 @@
+---
+- name: Set Postfix to listen on loopback only (2.1.22)
+  community.general.ini_file: # noqa risky-file-permissions
+    path: /etc/postfix/main.cf
+    option: inet_interfaces
+    value: loopback-only
+    backup: true
+    no_extra_spaces: true
+  register: __cis_mta_postfix
+  when:
+    - __cis_rule_state['cis_configure_mta_local_only'].enabled
+    - "'postfix' in ansible_facts.packages"
+  notify: Restart postfix
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set Exim4 to listen on loopback only (2.1.22)
+  ansible.builtin.lineinfile: # noqa risky-file-permissions
+    path: /etc/exim4/update-exim4.conf.conf
+    regexp: '^dc_local_interfaces='
+    line: "dc_local_interfaces='127.0.0.1 ; ::1'"
+    backup: true
+  register: __cis_mta_exim
+  when:
+    - __cis_rule_state['cis_configure_mta_local_only'].enabled
+    - "'exim4' in ansible_facts.packages"
+  notify: Rebuild and restart Exim4
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that no supported MTA is installed (2.1.22)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_configure_mta_local_only', 'status': 'passed',
+         'detail': 'postfix and exim4 are not installed'}] }}
+  when:
+    - "'postfix' not in ansible_facts.packages"
+    - "'exim4' not in ansible_facts.packages"
+
+- name: Record MTA results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_mta_postfix }}"
+        what: update /etc/postfix/main.cf
+        toggles: [cis_configure_mta_local_only]
+      - result: "{{ __cis_mta_exim }}"
+        what: update /etc/exim4/update-exim4.conf.conf
+        toggles: [cis_configure_mta_local_only]

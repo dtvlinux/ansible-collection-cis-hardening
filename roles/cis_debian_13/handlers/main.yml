@@ -1,0 +1,86 @@
+---
+# Handlers do nothing in audit mode.
+- name: Update GRUB
+  ansible.builtin.command:
+    cmd: update-grub
+  changed_when: false
+  when: not __cis_audit
+
+- name: Reload systemd-daemon
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  changed_when: false
+  when: not __cis_audit
+
+# The CIS umask rule (027) makes dconf create the compiled databases as 0640,
+# which the gdm user and every desktop user then cannot read. Compile with 022
+# and make sure the databases stay world readable.
+- name: Dconf update
+  ansible.builtin.shell:
+    cmd: |
+      set -e
+      umask 022
+      dconf update
+      find /etc/dconf/db -maxdepth 1 -type f -exec chmod 0644 {} +
+    executable: /bin/bash
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart postfix
+  ansible.builtin.systemd_service:
+    name: postfix
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+- name: Rebuild and restart Exim4
+  ansible.builtin.shell:
+    cmd: update-exim4.conf && systemctl restart exim4
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart time synchronization service
+  ansible.builtin.systemd_service:
+    name: "{{ cis_ntp_daemon }}"
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+- name: Reload sshd
+  ansible.builtin.shell:
+    cmd: sshd -t && systemctl try-reload-or-restart ssh
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart rsyslog
+  ansible.builtin.systemd_service:
+    name: rsyslog
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+# auditd rereads auditd.conf on SIGHUP.
+- name: Reload auditd
+  ansible.builtin.command:
+    cmd: pkill -HUP -x auditd
+  changed_when: false
+  failed_when: false
+  when: not __cis_audit
+
+# While the rules are immutable they only load at boot.
+- name: Load audit rules
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      auditctl -s | grep -q '^enabled 2' && exit 0
+      augenrules --load
+    executable: /bin/bash
+  changed_when: false
+  when: not __cis_audit

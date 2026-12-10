@@ -1,0 +1,83 @@
+---
+- name: Report that the GRUB password hash is not set (1.4.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_set_grub_password', 'status': 'manual',
+         'detail': 'cis_grub_password_hash is empty, set it to apply this rule'}] }}
+  when:
+    - __cis_rule_state['cis_set_grub_password'].enabled
+    - cis_grub_password_hash | length == 0
+
+- name: Set the bootloader password (1.4.1)
+  when:
+    - __cis_rule_state['cis_set_grub_password'].enabled
+    - cis_grub_password_hash | length > 0
+  block:
+    # grub package updates replace 10_linux. This hook puts --unrestricted back.
+    - name: Keep --unrestricted after grub updates (1.4.1)
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/99cis_hardening_grub_unrestricted
+        owner: root
+        group: root
+        mode: "0644"
+        content: DPkg::Post-Invoke { "sed -i '/--unrestricted/! s/--class os/--class os --unrestricted/' /etc/grub.d/10_linux || true"; };
+      register: __cis_grub_hook
+      when: cis_grub_unrestricted_boot | bool
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Let default boot entries start without the password (1.4.1)
+      ansible.builtin.replace:
+        path: /etc/grub.d/10_linux
+        regexp: '^CLASS="(?![^"]*--unrestricted)(.*--class os)"'
+        replace: 'CLASS="\1 --unrestricted"'
+      register: __cis_grub_unrestricted
+      notify: Update GRUB
+      when: cis_grub_unrestricted_boot | bool
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set the GRUB superuser and password (1.4.1)
+      ansible.builtin.template:
+        src: etc/grub.d/00_cis_hardening.j2
+        dest: /etc/grub.d/00_cis_hardening
+        owner: root
+        group: root
+        mode: "0755"
+      register: __cis_grub_password
+      when:
+        - __cis_grub_hook is not failed
+        - __cis_grub_unrestricted is not failed
+      notify: Update GRUB
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set access to the bootloader config (1.4.2)
+  ansible.builtin.file:
+    path: /boot/grub/grub.cfg
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_grub_cfg
+  when: __cis_rule_state['cis_set_grub_cfg_permissions'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record bootloader results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_grub_hook | default({'skipped': true}) }}"
+        what: add the apt hook for --unrestricted
+        toggles: [cis_set_grub_password]
+      - result: "{{ __cis_grub_unrestricted | default({'skipped': true}) }}"
+        what: update /etc/grub.d/10_linux
+        toggles: [cis_set_grub_password]
+      - result: "{{ __cis_grub_password | default({'skipped': true}) }}"
+        what: update /etc/grub.d/00_cis_hardening
+        toggles: [cis_set_grub_password]
+      - result: "{{ __cis_grub_cfg }}"
+        what: set /boot/grub/grub.cfg to root:root 0600
+        toggles: [cis_set_grub_cfg_permissions]

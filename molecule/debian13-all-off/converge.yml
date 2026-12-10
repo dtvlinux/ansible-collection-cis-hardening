@@ -1,0 +1,33 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Load the rule table
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/cis_debian_13/vars/main.yml"
+        name: all_off_role_vars
+
+    - name: Write every toggle off
+      ansible.builtin.copy:
+        dest: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/all-off-toggles.yml"
+        content: >-
+          {%- set ns = namespace(out={}) -%}
+          {%- for t in all_off_role_vars.__cis_debian_13_rules | map(attribute='toggle') | unique -%}
+          {%- set ns.out = ns.out | combine({t: false}) -%}
+          {%- endfor -%}
+          {{ ns.out | to_nice_yaml }}
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: Turn every rule off
+      ansible.builtin.include_vars:
+        file: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/all-off-toggles.yml"
+
+    - name: Apply the role with every rule off
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_debian_13
+      vars:
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/converge"

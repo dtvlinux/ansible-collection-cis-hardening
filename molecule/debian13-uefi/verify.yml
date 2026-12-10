@@ -1,0 +1,109 @@
+---
+# Level 2 Server, UEFI boot. Checks the host after converge, then reboots the
+# VM and checks that the settings hold after the boot.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Read the converge report (the last run was idempotence)
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the converge report
+      vars:
+        rows: "{{ dict(converge_report.rules | map(attribute='toggle') | zip(converge_report.rules)) }}"
+        no_result: >-
+          {{ converge_report.rules | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='id') | list }}
+        not_applied: >-
+          {{ ['cis_set_grub_password', 'cis_set_grub_cfg_permissions', 'cis_enable_audit_at_boot', 'cis_set_audit_backlog_limit',
+              'cis_enable_auditd', 'cis_set_audit_immutable', 'cis_disable_cramfs', 'cis_disable_usb_storage']
+             | reject('in', converge_report.rules | selectattr('status', 'equalto', 'passed') | map(attribute='toggle') | list) | list }}
+      ansible.builtin.assert:
+        that:
+          - converge_report.level == 2
+          - converge_report.profile == 'server'
+          - converge_report.mode == 'enforce'
+          - converge_report.summary.failed == 0
+          - converge_report.summary.changed == 0
+          - no_result | length == 0
+          - not_applied | length == 0
+          - rows.cis_disable_fat.status == 'skipped'
+          - rows.cis_disable_fat.detail is search('/boot/efi')
+        fail_msg: >-
+          summary={{ converge_report.summary }} no_result={{ no_result }} not_applied={{ not_applied }}
+          fat={{ rows.cis_disable_fat }}
+        success_msg: "Converge summary: {{ converge_report.summary }}"
+
+    - name: Read the firmware and the EFI system partition before the reboot
+      ansible.builtin.shell:
+        cmd: |
+          echo "efi=$(test -d /sys/firmware/efi && echo yes || echo no)"
+          echo "esp_fstype=$(findmnt -n -o FSTYPE /boot/efi || true)"
+          echo "esp_dir=$(test -d /boot/efi/EFI && echo yes || echo no)"
+        executable: /bin/bash
+      register: uefi_before
+      changed_when: false
+
+    - name: Check the VM booted with UEFI and has a vfat EFI system partition
+      vars:
+        before: "{{ dict(uefi_before.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - before.efi == 'yes'
+          - before.esp_fstype == 'vfat'
+          - before.esp_dir == 'yes'
+        fail_msg: "Firmware and ESP: {{ before }}"
+        success_msg: "UEFI boot, /boot/efi is {{ before.esp_fstype }}"
+
+    - name: Reboot and check the settings after the boot
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../shared/tasks/post_reboot.yml"
+      vars:
+        pr_role: cis_debian_13
+
+    - name: Read the firmware and the EFI system partition after the reboot
+      ansible.builtin.shell:
+        cmd: |
+          echo "efi=$(test -d /sys/firmware/efi && echo yes || echo no)"
+          echo "esp_dir=$(test -d /boot/efi/EFI && echo yes || echo no)"
+        executable: /bin/bash
+      register: uefi_after
+      changed_when: false
+
+    - name: Check the VM booted with UEFI again
+      vars:
+        after: "{{ dict(uefi_after.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - after.efi == 'yes'
+          - after.esp_dir == 'yes'
+        fail_msg: "Firmware and ESP after the reboot: {{ after }}"
+
+    - name: Audit the rebooted host
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_debian_13
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/post-reboot-audit"
+
+    - name: Read the post-reboot audit report
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/post-reboot-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the audit after the reboot finds nothing to fix
+      vars:
+        failed_rules: >-
+          {{ audit_report.rules | selectattr('status', 'equalto', 'failed')
+             | map(attribute='id') | list }}
+        fat: "{{ audit_report.rules | selectattr('toggle', 'equalto', 'cis_disable_fat') | first }}"
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - failed_rules | length == 0
+          - fat.status == 'skipped'
+          - fat.detail is search('/boot/efi')
+        fail_msg: "summary={{ audit_report.summary }} failed={{ failed_rules }} fat={{ fat }}"
+        success_msg: "Audit after the reboot: {{ audit_report.summary }}"
