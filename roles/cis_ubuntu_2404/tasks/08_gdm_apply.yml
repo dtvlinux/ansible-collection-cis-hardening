@@ -107,6 +107,31 @@
     - __cis_rule_state['cis_disable_xwayland'].enabled
     - not __cis_gdm_custom.stat.exists
 
+# dconf update runs only when a dconf file changed, so a compiled database that
+# an earlier run left at 0640 (under the CIS umask 027) stays unreadable for the
+# gdm user and desktop users. Check the compiled databases on every run and set
+# them to 0644. Audit mode only reports them.
+- name: Check the access of the compiled dconf databases (1.7.1 - 1.7.5)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      find /etc/dconf/db -maxdepth 1 -type f ! -perm 0644 -printf '%p %m\n' 2>/dev/null || true
+    executable: /bin/bash
+  register: __cis_dconf_db_modes
+  changed_when: false
+  check_mode: false
+
+- name: Set the compiled dconf databases to mode 0644 (1.7.1 - 1.7.5)
+  ansible.builtin.file:
+    path: "{{ item.split()[0] }}"
+    mode: "0644"
+  loop: "{{ __cis_dconf_db_modes.stdout_lines }}"
+  loop_control:
+    label: "{{ item }}"
+  register: __cis_dconf_db_fix
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
 - name: Record GDM results
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
@@ -115,6 +140,10 @@
     __cis_results:
       - result: "{{ __cis_gdm_lines }}"
         what: update dconf
+      - result: "{{ __cis_dconf_db_fix }}"
+        what: set the compiled dconf database to mode 0644
+        toggles: >-
+          {{ __cis_ubuntu_2404_gdm_toggles | reject('in', ['cis_disable_xdmcp', 'cis_disable_xwayland']) | list }}
       - result: "{{ __cis_gdm_xdmcp }}"
         what: remove Enable from [xdmcp]
         toggles: [cis_disable_xdmcp]
