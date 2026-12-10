@@ -236,9 +236,23 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ __cis_kernel_modules | selectattr('module', 'in', __cis_km_softdep_loadable.stdout_lines | default([])) | list }}"
+  loop: >-
+    {{ __cis_kernel_modules | selectattr('module', 'in', __cis_km_softdep_todo) | list }}
   loop_control:
     label: "alias {{ item.module }} off"
+  vars:
+    # Only the modules from the probe that have no "alias <module> off" line
+    # yet, so audit mode reports only what enforce would write.
+    __cis_km_softdep_todo: >-
+      {%- set text = (__cis_modprobe_content.content | b64decode) if __cis_modprobe_stat.stat.exists else '' -%}
+      {%- set lines = text.split('\n') -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for m in __cis_km_softdep_loadable.stdout_lines | default([]) -%}
+      {%- if ('alias ' ~ m ~ ' off') not in lines -%}
+      {%- set ns.out = ns.out + [m] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
   register: __cis_km_alias
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"

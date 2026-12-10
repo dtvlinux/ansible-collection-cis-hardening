@@ -387,9 +387,8 @@ __cis_debian_12_rules:
     id: "1.5.10"
     title: "Ensure core file size is configured"
     type: automated
-    # Level 1/1 follows CIS Ubuntu 24.04 v1.0.0 rule 1.5.3, Level 1 Server
-    # and Workstation. v2.0.0 lists 1.5.10 in its appendix without a body
-    # page, which appears to be an oversight.
+    # Level 1 Server and Level 1 Workstation, as in the body of the CIS
+    # Debian Linux 12 Benchmark v2.0.0.
     levels: {server: 1, workstation: 1}
   - toggle: cis_set_coredump_process_size_max
     id: "1.5.11"

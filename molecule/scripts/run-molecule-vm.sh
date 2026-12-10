@@ -225,7 +225,11 @@ ensure_image() {
   if [ "$RELEASE" = 24.04 ] && [ ! -f "$sums" ] && [ -f "$imgdir/SHA256SUMS" ] && [ -f "$imgdir/SHA256SUMS.gpg" ]; then
     sums="$imgdir/SHA256SUMS"
   fi
-  if [ ! -f "$sums" ] || { [ "$signed" = true ] && [ ! -f "$sums.gpg" ]; }; then
+  # The Debian image is bookworm/latest, so a re-downloaded image can be newer
+  # than the cached SHA512SUMS. Download the sums again whenever the image is
+  # (re)downloaded.
+  if [ ! -f "$sums" ] || { [ "$signed" = true ] && [ ! -f "$sums.gpg" ]; } \
+     || { [ "$SUMS_NAME" = SHA512SUMS ] && [ ! -f "$img" ]; }; then
     log "downloading $SUMS_NAME for $RELEASE"
     curl -fsSL -o "$sums" "$IMAGE_BASE_URL/$SUMS_NAME"
     if [ "$signed" = true ]; then

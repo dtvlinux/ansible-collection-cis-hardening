@@ -1,3 +1,16 @@
 ---
 minor_changes:
   - cis_debian_12 - new role that audits and applies the CIS Debian Linux 12 Benchmark v2.0.0 on Debian 12 (bookworm) hosts.
+  - >-
+    cis_debian_12 - CIS 1.7.7 (``cis_disable_xwayland``) now sets ``WaylandEnable=false`` in
+    ``/etc/gdm3/daemon.conf``, the GDM configuration file that Debian 12's gdm3 package ships and reads.
+    It looked for ``/etc/gdm3/custom.conf``, which Debian 12 does not have, and reported the rule as manual.
+  - >-
+    cis_debian_12 - the GDM login screen profile ``/etc/dconf/profile/gdm`` written for CIS 1.7.1 and 1.7.2
+    now keeps Debian's ``file-db:/var/lib/gdm3/greeter-dconf-defaults`` line. It pointed at
+    ``/usr/share/gdm/greeter-dconf-defaults``, an older compiled copy without Debian's own greeter
+    settings, such as Debian's login screen logo.
+  - >-
+    cis_debian_12 - ``dconf update`` runs with umask 022, and a task sets the compiled dconf databases in
+    ``/etc/dconf/db`` to mode 0644 on every run, so the GDM login screen (user ``Debian-gdm``) and desktop
+    users can read them even when the CIS umask (027) applies.
