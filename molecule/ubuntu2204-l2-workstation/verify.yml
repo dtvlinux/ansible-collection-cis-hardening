@@ -1,0 +1,56 @@
+---
+# After a Level 2 Workstation converge, an audit-only run must change
+# nothing, every rule that is on must have a result, and every rule that
+# is not passed must say why.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Audit the converged host
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2204
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the converge and audit reports
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/' ~ report_name) | from_json }}"
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/' ~ report_name) | from_json }}"
+      vars:
+        report_name: "cis_report_{{ inventory_hostname }}.json"
+
+    - name: Check the reports
+      vars:
+        no_result: >-
+          {{ (converge_report.rules + audit_report.rules)
+             | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='id') | list }}
+        no_detail: >-
+          {{ audit_report.rules | selectattr('status', 'in', ['failed', 'manual'])
+             | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}
+      ansible.builtin.assert:
+        that:
+          - converge_report.level == 2
+          - converge_report.profile == 'workstation'
+          - converge_report.mode == 'enforce'
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - no_result | length == 0
+          - no_detail | length == 0
+        fail_msg: "summary={{ audit_report.summary }} no_result={{ no_result }} no_detail={{ no_detail }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"
+
+    - name: Read the service states
+      ansible.builtin.service_facts:
+
+    - name: Check chrony and auditd run
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['chrony.service'].state | default('') == 'running'
+          - ansible_facts.services['auditd.service'].state | default('') == 'running'
+        fail_msg: >-
+          chrony: {{ ansible_facts.services['chrony.service'] | default('missing') }},
+          auditd: {{ ansible_facts.services['auditd.service'] | default('missing') }}
