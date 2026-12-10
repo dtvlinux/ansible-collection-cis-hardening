@@ -312,7 +312,7 @@ A rule that the report marks "manual" does not change the host. It asks you to c
 | `cis_ntp_daemon`, `cis_ntp_pools`, `cis_ntp_servers` | 2.3.2.1, 2.3.3.1 | `chrony`, Ubuntu pools, time.google.com | These public time sources are used. Set your own if the host must use internal time servers. |
 | `cis_ufw_allow_in` | 4.1.3 | `[]` (empty) | Once ufw is on with a default of deny, only the SSH ports are allowed in. Add every other port the host serves. |
 | `cis_ufw_allow_out` | 4.1.4 | DNS, DHCP, HTTP, NTP, HTTPS | Used only by 4.1.4 (Level 2). Any other outgoing traffic is blocked. |
-| `cis_sshd_allow_users`, `cis_sshd_allow_groups` | 5.1.4 | `[]` (empty) | The role does not restrict who can log in over SSH, and 5.1.4 shows as manual. When you set either list, only those users or groups can log in over SSH. Include the account Ansible connects as, or the run stops before any change. |
+| `cis_sshd_allow_users`, `cis_sshd_allow_groups` | 5.1.5 | `[]` (empty) | The role does not restrict who can log in over SSH, and 5.1.5 shows as manual. When you set either list, only those users or groups can log in over SSH. Include the account Ansible connects as, or the run stops before any change. |
 | `cis_sudo_passwordless_exempt_users`, `cis_sudo_passwordless_exempt_groups` | 5.2.4, 5.2.5 | `[]` (empty) | The role removes the `NOPASSWD` tag (a sudo setting that lets a user skip the password prompt) and the `!authenticate` option from the sudo configuration. 5.2.5 is a Level 1 rule, so the default level applies it. 5.2.4 is Level 2. The removal also applies to the account Ansible connects as. If that account would lose passwordless sudo, the run stops before any change. An account with no usable password, such as a key-only account, cannot use sudo after the change. The report names each one. List the users or groups that must keep passwordless sudo, for example the Ansible account and your key-only admin accounts. |
 | `cis_su_group` | 5.2.7 | `sugroup` | The role creates this group empty. Only members of the group can use `su`, the command that switches to another user, so in practice only root can. Ansible runs that use `become_method: su` stop working. Use `sudo` instead. |
 | `cis_pwquality_minclass` | 5.3.3.2.3 | `4` | Passwords need all four kinds of character. 5.3.3.2.3 is a manual rule in the benchmark, so the report asks you to confirm the value. |
@@ -350,18 +350,18 @@ The role never changes the rules below. It only reports on them, and their repor
 | `cis_grub_password_hash` | `""` (empty) | The hashed GRUB password. Make one with `grub-mkpasswd-pbkdf2`. While empty, the role does not change GRUB and 1.4.1 shows as manual. |
 | `cis_grub_unrestricted_boot` | `true` | Lets the normal boot entries start without the GRUB password. Only the GRUB editor and command line ask for it. Set `false` to ask for the password at every boot, which stops unattended reboots. |
 | `cis_ptrace_scope` | `1` | `1`, `2` or `3`. Controls which processes may attach a debugger to or inspect another process (1.5.3). At `1`, a process can inspect only its own child processes. At `2`, only administrators can attach a debugger to a process. At `3`, nobody can. |
-| `cis_sshd_ciphers` | the benchmark's weak ciphers removed | The encryption methods sshd must not offer. A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy (5.1.6). |
-| `cis_sshd_kex_algorithms` | the benchmark's weak key exchange algorithms removed | The key exchange methods sshd must not offer (5.1.12). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
-| `cis_sshd_macs` | the benchmark's weak message authentication codes removed | The message authentication codes (MACs) sshd must not offer (5.1.15). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
-| `cis_sshd_client_alive_interval` | `15` | Seconds between sshd's checks that an idle SSH client is still there (5.1.7). Must be above 0. |
-| `cis_sshd_client_alive_count_max` | `3` | How many unanswered checks sshd allows before it ends the session (5.1.7). With the defaults, a session whose client stops answering ends after about 45 seconds. Must be above 0. |
-| `cis_sshd_login_grace_time` | `60` | Seconds a user has to finish logging in before sshd disconnects (5.1.13). 60 or less. |
-| `cis_sshd_log_level` | `VERBOSE` | How much sshd logs. `VERBOSE` also records the fingerprint of the key used to log in. `VERBOSE` or `INFO` (5.1.14). |
-| `cis_sshd_max_auth_tries` | `4` | Login attempts allowed per SSH connection (5.1.16). 4 or less. A user with many keys in their SSH agent can run out of tries before the right key is offered. |
-| `cis_sshd_max_startups` | `10:30:60` | Limits connections that have not logged in yet (5.1.17). When 10 are waiting, sshd refuses 30 percent of new ones, rising to all of them at 60. |
-| `cis_sshd_max_sessions` | `10` | Open sessions allowed per SSH connection (5.1.18). 10 or less. |
-| `cis_sshd_allow_users` | `[]` (empty) | Users allowed to log in over SSH (5.1.4). While this and `cis_sshd_allow_groups` are both empty, the rule shows as manual. |
-| `cis_sshd_allow_groups` | `[]` (empty) | Groups allowed to log in over SSH (5.1.4). |
+| `cis_sshd_ciphers` | the benchmark's weak ciphers removed | The encryption methods sshd must not offer. A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy (5.1.7). |
+| `cis_sshd_kex_algorithms` | the benchmark's weak key exchange algorithms removed | The key exchange methods sshd must not offer (5.1.13). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
+| `cis_sshd_macs` | the benchmark's weak message authentication codes removed | The message authentication codes (MACs) sshd must not offer (5.1.17). A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy. |
+| `cis_sshd_client_alive_interval` | `15` | Seconds between sshd's checks that an idle SSH client is still there (5.1.8). Must be above 0. |
+| `cis_sshd_client_alive_count_max` | `3` | How many unanswered checks sshd allows before it ends the session (5.1.8). With the defaults, a session whose client stops answering ends after about 45 seconds. Must be above 0. |
+| `cis_sshd_login_grace_time` | `60` | Seconds a user has to finish logging in before sshd disconnects (5.1.15). 60 or less. |
+| `cis_sshd_log_level` | `VERBOSE` | How much sshd logs. `VERBOSE` also records the fingerprint of the key used to log in. `VERBOSE` or `INFO` (5.1.16). |
+| `cis_sshd_max_auth_tries` | `4` | Login attempts allowed per SSH connection (5.1.18). 4 or less. A user with many keys in their SSH agent can run out of tries before the right key is offered. |
+| `cis_sshd_max_startups` | `10:30:60` | Limits connections that have not logged in yet (5.1.20). When 10 are waiting, sshd refuses 30 percent of new ones, rising to all of them at 60. |
+| `cis_sshd_max_sessions` | `10` | Open sessions allowed per SSH connection (5.1.19). 10 or less. |
+| `cis_sshd_allow_users` | `[]` (empty) | Users allowed to log in over SSH (5.1.5). While this and `cis_sshd_allow_groups` are both empty, the rule shows as manual. |
+| `cis_sshd_allow_groups` | `[]` (empty) | Groups allowed to log in over SSH (5.1.5). |
 | `cis_sudo_logfile` | `/var/log/sudo.log` | The file where sudo records every command it runs (5.2.3). With sudo-rs, rsyslog writes all authpriv messages there. |
 | `cis_unneeded_network_modules` | `[]` (empty) | Network protocol kernel modules your site does not need, for example `esp4` (3.2.7). Empty means the rule shows as manual. |
 | `cis_sudo_timestamp_timeout` | `15` | Minutes sudo remembers a password before it asks again (5.2.6). 15 or less. |
@@ -983,6 +983,8 @@ All auditd rules are Level 2.
 - `cis_set_audit_immutable` (6.2.3.35) adds `-e 2` to the audit rules. After that, audit rules cannot change until the next boot, so later rule changes are reported as needing a reboot. Turn it on last.
 - `cis_set_auditd_keep_logs` (6.2.2.2) never deletes old audit logs.
 - `cis_audit_privileged` (6.2.3.10) writes an audit rule for each setuid and setgid program it finds on local file systems that are not mounted `nosuid` or `noexec`. Setuid and setgid programs run with the rights of their owner or group instead of the user's. Run the role again after you install software that adds one.
+- `cis_install_auditd` (6.2.1.1) also asks for `audispd-plugins`. The Ubuntu 26.04 archive has no such package, so the role installs it only when APT can find it. Otherwise the rule shows as manual.
+- `cis_set_audit_continue_on_errors` (6.2.3.34) writes `-c` to `/etc/audit/rules.d/01-initialize.rules`, so one bad audit rule does not stop the rest from loading.
 - `cis_check_audit_rules_loaded` (6.2.3.36) shows as manual. The report shows the result of `augenrules --check`.
 
 Audit log disk space: four variables decide what auditd does when the disk for its logs runs low or fills up. The defaults are the least disruptive values the benchmark accepts.
@@ -991,7 +993,7 @@ Audit log disk space: four variables decide what auditd does when the disk for i
 |---|---|---|
 | `cis_auditd_disk_full_action` | `single` | Single-user mode when the audit disk is full. `halt` (shut the host down) is also allowed. |
 | `cis_auditd_disk_error_action` | `syslog` | A warning to syslog when the audit disk reports an error. `single` and `halt` are also allowed. |
-| `cis_auditd_space_left_action` | `email` | An email to root, and a syslog entry, when space is getting low. Needs a working mail transfer agent (MTA), which sends mail from the host. Without one it only logs. Rule 2.1.2 sets the mail server to accept connections only from the host itself. `exec`, `single` and `halt` are also allowed. |
+| `cis_auditd_space_left_action` | `email` | An email to root, and a syslog entry, when space is getting low. Needs a working mail transfer agent (MTA), which sends mail from the host. Without one it only logs. Rule 2.1.22 sets the mail server to accept connections only from the host itself. `exec`, `single` and `halt` are also allowed. |
 | `cis_auditd_admin_space_left_action` | `single` | Single-user mode when space is very low. `halt` is also allowed. |
 
 Single-user mode is a minimal maintenance mode with no network login. Because old audit logs are never deleted, a full `/var/log/audit` takes the host to single-user mode, or shuts it down with `halt`. Give `/var/log/audit` its own disk or partition before you keep `single` or choose `halt`. The report warns when `disk_full_action` or `admin_space_left_action` is `single` and `/var/log/audit` is not a separate mount. You can choose another allowed value, or turn the rules off.
