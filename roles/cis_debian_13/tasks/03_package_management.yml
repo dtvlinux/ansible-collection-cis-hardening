@@ -231,7 +231,10 @@
   register: __cis_apt_dump
   changed_when: false
   check_mode: false
-  when: __cis_debian_13_apt_conf | map(attribute='toggle') | select('in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key')) | list | length > 0
+  when: >-
+    __cis_debian_13_apt_conf | map(attribute='toggle')
+    | select('in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key'))
+    | list | length > 0
 
 - name: Record APT repository options that apt does not use (1.2.1.12 - 1.2.1.15)
   ansible.builtin.set_fact:

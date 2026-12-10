@@ -569,7 +569,8 @@
           echo "check=$(augenrules --check 2>&1 | tail -1)"
           echo "kmod=$(auditctl -l | grep -c -- '-k kernel_modules')"
           echo "cont=$(cat /etc/audit/rules.d/01-initialize.rules)"
-          echo "aptconf=$(apt-config dump | grep -cE '^Acquire::(AllowInsecureRepositories|AllowWeakRepositories|AllowDowngradeToInsecureRepositories) \"0\";|^Acquire::Check-Date \"true\";')"
+          apt_re='^Acquire::(Allow(Insecure|Weak|DowngradeToInsecure)Repositories) "0";|^Acquire::Check-Date "true";'
+          echo "aptconf=$(apt-config dump | grep -cE "$apt_re")"
           echo "localnet=$(sysctl -n net.ipv4.conf.all.route_localnet)"
           echo "sudorule=$(auditctl -l | grep -c -- '-F path=/usr/bin/sudo -F perm=x')"
           echo "logdir=$(stat -c %a /var/log/audit)"
