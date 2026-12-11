@@ -498,6 +498,7 @@
           - converge_report.rules | length == converge_csv.splitlines() | length - 1
           - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).status == 'passed'
+          - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_logfile') | first).warning is search('not root:adm')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_package_updates') | first).status in ['passed', 'manual']
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_grub_password') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_dev_shm_partition') | first).status == 'passed'

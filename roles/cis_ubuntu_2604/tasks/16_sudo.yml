@@ -116,6 +116,17 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+    - name: Warn that the sudo log owner differs from the benchmark remediation (5.2.3)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {{ __cis_warnings | combine({'cis_set_sudo_logfile': cis_sudo_logfile ~ ' is owned by ' ~ cis_sudo_logfile_owner
+             ~ ', not root:adm as in the benchmark remediation, because the rsyslog on Ubuntu runs as syslog and could not write a file owned by root'}) }}
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' in ansible_facts.packages"
+        - cis_sudo_logfile_owner != 'root'
+
     # Rotate the sudo log weekly and keep four weeks, like the other logs.
     - name: Rotate the sudo log (5.2.3)
       ansible.builtin.copy:
