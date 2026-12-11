@@ -1,0 +1,163 @@
+---
+# Local users and groups (7.2). The files are read as text so duplicate
+# names show up.
+- name: Read passwd, group and shadow (7.2.1 - 7.2.8)
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: [/etc/passwd, /etc/group, /etc/shadow]
+  register: __cis_ug_files
+  check_mode: false
+
+- name: Work out user and group findings (7.2.1 - 7.2.8)
+  ansible.builtin.set_fact:
+    __cis_ug: >-
+      {%- set pw = (__cis_ug_files.results[0].content | b64decode).splitlines() | select | map('split', ':') | list -%}
+      {%- set gr = (__cis_ug_files.results[1].content | b64decode).splitlines() | select | map('split', ':') | list -%}
+      {%- set sh = (__cis_ug_files.results[2].content | b64decode).splitlines() | select | map('split', ':') | list -%}
+      {%- set gids = gr | map(attribute=2) | list -%}
+      {%- set shadow = gr | selectattr(0, 'equalto', 'shadow') | first | default(['shadow', 'x', '', '']) -%}
+      {%- set ns = namespace(dup_uid=[], dup_gid=[], dup_user=[], dup_group=[]) -%}
+      {%- for k in pw | map(attribute=2) | unique if pw | map(attribute=2) | select('equalto', k) | list | length > 1 -%}
+      {%- set ns.dup_uid = ns.dup_uid + ['UID ' ~ k ~ ': ' ~ pw | selectattr(2, 'equalto', k) | map(attribute=0) | join(',')] -%}
+      {%- endfor -%}
+      {%- for k in gids | unique if gids | select('equalto', k) | list | length > 1 -%}
+      {%- set ns.dup_gid = ns.dup_gid + ['GID ' ~ k ~ ': ' ~ gr | selectattr(2, 'equalto', k) | map(attribute=0) | join(',')] -%}
+      {%- endfor -%}
+      {%- for k in pw | map(attribute=0) | unique if pw | map(attribute=0) | select('equalto', k) | list | length > 1 -%}
+      {%- set ns.dup_user = ns.dup_user + [k] -%}
+      {%- endfor -%}
+      {%- for k in gr | map(attribute=0) | unique if gr | map(attribute=0) | select('equalto', k) | list | length > 1 -%}
+      {%- set ns.dup_group = ns.dup_group + [k] -%}
+      {%- endfor -%}
+      {{ {'unshadowed': pw | rejectattr(1, 'equalto', 'x') | map(attribute=0) | list,
+          'empty': sh | selectattr(1, 'equalto', '') | map(attribute=0) | list,
+          'nogroup': pw | rejectattr(3, 'in', gids) | map('join', ':') | map('regex_replace', '^([^:]*):[^:]*:[^:]*:([^:]*).*$', '\1 (GID \2)') | list,
+          'shadow_members': shadow[3] | default('') | split(',') | select | list,
+          'shadow_primary': pw | selectattr(3, 'equalto', shadow[2]) | map(attribute=0) | list,
+          'dup_uid': ns.dup_uid, 'dup_gid': ns.dup_gid, 'dup_user': ns.dup_user, 'dup_group': ns.dup_group} }}
+
+- name: Move passwords to /etc/shadow (7.2.1)
+  ansible.builtin.command:
+    cmd: pwconv
+  register: __cis_pwconv
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_check_shadowed_passwords'].enabled
+    - __cis_ug.unshadowed | length > 0
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# An account with no password is locked until someone sets one.
+- name: Lock accounts without a password (7.2.2)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    password_lock: true
+  loop: "{{ __cis_ug.empty }}"
+  register: __cis_lock_empty
+  when: __cis_rule_state['cis_check_empty_passwords'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Remove the members of the shadow group (7.2.4)
+  ansible.builtin.replace:
+    path: /etc/group
+    regexp: '^(shadow:[^:]*:[^:]*:)[^:\n]+$'
+    replace: '\1'
+  register: __cis_shadow_members
+  when:
+    - __cis_rule_state['cis_check_shadow_group'].enabled
+    - __cis_ug.shadow_members | length > 0
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check home directories of users who can log in (7.2.9)
+  ansible.builtin.script:
+    cmd: cis_user_homes.sh homes {{ 'check' if __cis_audit else 'fix' }}
+  register: __cis_homes
+  changed_when: __cis_homes.stdout_lines | select('match', 'FIX ') | list | length > 0
+  check_mode: false
+  when: __cis_rule_state['cis_set_home_directories'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check dot files of users who can log in (7.2.10)
+  ansible.builtin.script:
+    cmd: cis_user_homes.sh dotfiles {{ 'check' if __cis_audit else 'fix' }}
+  register: __cis_dotfiles
+  changed_when: __cis_dotfiles.stdout_lines | select('match', 'FIX ') | list | length > 0
+  check_mode: false
+  when: __cis_rule_state['cis_set_dot_files'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check dot directories of users who can log in (7.2.11)
+  ansible.builtin.script:
+    cmd: cis_user_homes.sh dotdirs {{ 'check' if __cis_audit else 'fix' }}
+  register: __cis_dotdirs
+  changed_when: __cis_dotdirs.stdout_lines | select('match', 'FIX ') | list | length > 0
+  check_mode: false
+  when: __cis_rule_state['cis_set_user_dot_dir_access'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record user and group checks (7.2)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- set checks = [
+            ('cis_check_passwd_groups', __cis_ug.nogroup, 'GID not in /etc/group: '),
+            ('cis_check_shadow_group', __cis_ug.shadow_primary, 'shadow is the primary group of: '),
+            ('cis_check_duplicate_uids', __cis_ug.dup_uid, 'duplicate '),
+            ('cis_check_duplicate_gids', __cis_ug.dup_gid, 'duplicate '),
+            ('cis_check_duplicate_user_names', __cis_ug.dup_user, 'duplicate user names: '),
+            ('cis_check_duplicate_group_names', __cis_ug.dup_group, 'duplicate group names: ')] -%}
+      {%- for t, hits, text in checks if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if hits else 'passed',
+            'detail': (text ~ hits | join('; ')) if hits else 'none found'}] -%}
+      {%- endfor -%}
+      {%- for t, res in [('cis_set_home_directories', __cis_homes), ('cis_set_dot_files', __cis_dotfiles),
+                         ('cis_set_user_dot_dir_access', __cis_dotdirs)] -%}
+      {%- if res.stdout_lines is defined and not res.failed | default(false) -%}
+      {%- set fix = res.stdout_lines | select('match', 'FIX ') | map('regex_replace', '^FIX ', '') | list -%}
+      {%- set review = res.stdout_lines | select('match', 'REVIEW ') | map('regex_replace', '^REVIEW ', '') | list -%}
+      {%- if fix -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if __cis_audit else 'changed',
+            'detail': ('not compliant: ' if __cis_audit else 'fixed: ') ~ fix[:20] | join('; ')}] -%}
+      {%- endif -%}
+      {%- if review -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'needs a look: ' ~ review[:20] | join('; ')}] -%}
+      {%- endif -%}
+      {%- if not fix and not review -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to fix'}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for t, key in [('cis_check_shadowed_passwords', 'unshadowed'), ('cis_check_empty_passwords', 'empty'),
+                         ('cis_check_shadow_group', 'shadow_members')] -%}
+      {%- if __cis_rule_state[t].enabled and __cis_ug[key] | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'none found'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record user and group results (7.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_pwconv }}"
+        what: run pwconv for {{ __cis_ug.unshadowed | join(', ') }}
+        toggles: [cis_check_shadowed_passwords]
+      - result: "{{ __cis_lock_empty }}"
+        what: lock the account
+        toggles: [cis_check_empty_passwords]
+      - result: "{{ __cis_shadow_members }}"
+        what: remove {{ __cis_ug.shadow_members | join(', ') }} from the shadow group
+        toggles: [cis_check_shadow_group]
+      - result: "{{ __cis_homes if __cis_homes is failed else {} }}"
+        what: check home directories
+        toggles: [cis_set_home_directories]
+      - result: "{{ __cis_dotfiles if __cis_dotfiles is failed else {} }}"
+        what: check dot files
+        toggles: [cis_set_dot_files]
+      - result: "{{ __cis_dotdirs if __cis_dotdirs is failed else {} }}"
+        what: check dot directories
+        toggles: [cis_set_user_dot_dir_access]

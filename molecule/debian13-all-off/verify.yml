@@ -1,0 +1,47 @@
+---
+# With every toggle false the role changes nothing and skips every rule.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Set the VM clock from the controller
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
+    - name: Read the converge report
+      ansible.builtin.set_fact:
+        off_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check every rule was skipped because it was turned off
+      vars:
+        not_off: "{{ off_report.rules | rejectattr('status', 'equalto', 'skipped') | map(attribute='id') | list
+                     + off_report.rules | rejectattr('detail', 'match', 'turned off by ') | map(attribute='id') | list }}"
+      ansible.builtin.assert:
+        that:
+          - off_report.mode == 'enforce'
+          - off_report.summary.changed == 0
+          - off_report.summary.skipped == off_report.rules | length
+          - not_off | length == 0
+        fail_msg: "summary={{ off_report.summary }} not off={{ not_off | unique }}"
+
+    - name: Look for files the role writes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/modprobe.d/cis_hardening.conf
+        - /etc/sysctl.d/99-cis_hardening.conf
+        - /etc/ssh/sshd_config.d/00-cis_hardening.conf
+        - /etc/systemd/journald.conf.d/60-cis_hardening.conf
+      register: off_files
+
+    - name: Check the role wrote none of them
+      ansible.builtin.assert:
+        that:
+          - off_files.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: "written: {{ off_files.results | selectattr('stat.exists') | map(attribute='item') | list }}"

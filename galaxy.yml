@@ -9,8 +9,9 @@ description: >-
   Ansible roles that check Linux hosts against the CIS (Center for Internet Security) Benchmark and optionally apply it.
   This release has roles for Ubuntu 26.04 LTS (CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0),
   Ubuntu 24.04 LTS (CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0),
-  Ubuntu 22.04 LTS (CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0)
-  and Debian 12 (CIS Debian Linux 12 Benchmark v2.0.0).
+  Ubuntu 22.04 LTS (CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0),
+  Debian 12 (CIS Debian Linux 12 Benchmark v2.0.0)
+  and Debian 13 (CIS Debian Linux 13 Benchmark v1.1.0).
 license:
   - GPL-3.0-or-later
 tags:

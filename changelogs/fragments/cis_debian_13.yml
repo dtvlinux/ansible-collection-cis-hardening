@@ -1,0 +1,8 @@
+---
+minor_changes:
+  - >-
+    cis_debian_13 - new role that audits and applies the CIS Debian Linux 13 Benchmark v1.1.0 on Debian 13 (trixie)
+    hosts, including hosts that use only sudo-rs.
+  - >-
+    sudoers_passwordless - new ``visudo`` option that sets the sudo syntax checker, for example ``visudo-rs`` on a
+    host that uses sudo-rs.

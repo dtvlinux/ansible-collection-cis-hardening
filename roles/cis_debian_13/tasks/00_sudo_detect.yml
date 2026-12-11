@@ -1,0 +1,58 @@
+---
+# Works out which sudo the host uses, for 5.2.1 - 5.2.7.
+#
+# Debian 13 has two sudo packages. sudo is the classic sudo. sudo-rs is a
+# rewrite in Rust that installs sudo-rs and visudo-rs, and can be made the
+# sudo command with /usr/lib/cargo/bin/sudo. sudo-rs is in use when:
+#   - sudo-rs is installed and classic sudo is not, or
+#   - /usr/bin/sudo is a link to sudo-rs.
+# sudo-rs reads /etc/sudoers-rs when that file exists, otherwise /etc/sudoers.
+- name: Find the sudo commands (5.2)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/bin/sudo
+    - /usr/bin/visudo-rs
+    - /usr/lib/cargo/bin/visudo
+    - /etc/sudoers-rs
+  register: __cis_sudo_paths
+  check_mode: false
+
+- name: Work out which sudo is in use (5.2)
+  vars:
+    __stat: "{{ dict(__cis_sudo_paths.results | map(attribute='item') | zip(__cis_sudo_paths.results | map(attribute='stat'))) }}"
+    __classic: "{{ 'sudo' in ansible_facts.packages }}"
+    __rs_pkg: "{{ 'sudo-rs' in ansible_facts.packages }}"
+    __rs_active: >-
+      {{ __rs_pkg and (not __classic
+         or (__stat['/usr/bin/sudo'].lnk_source | default('')) is search('cargo|sudo-rs')) }}
+  ansible.builtin.set_fact:
+    __cis_sudo_rs_installed: "{{ __rs_pkg }}"
+    __cis_sudo_rs: "{{ __rs_active }}"
+    __cis_sudo_present: "{{ __classic or __rs_pkg }}"
+    # The syntax checker for the sudo in use. A host without visudo-rs gets
+    # visudo, which then fails with a clear message.
+    __cis_visudo: >-
+      {{ (['/usr/bin/visudo-rs', '/usr/lib/cargo/bin/visudo'] | select('in', __stat | dict2items
+          | selectattr('value.exists') | map(attribute='key') | list) | first | default('visudo'))
+         if __rs_active else 'visudo' }}
+    __cis_sudoers_main: "{{ '/etc/sudoers-rs' if __rs_active and __stat['/etc/sudoers-rs'].exists else '/etc/sudoers' }}"
+
+# The role puts its sudo defaults in /etc/sudoers.d/cis_hardening. That file
+# is only read when the main sudoers file includes /etc/sudoers.d. When it does
+# not (for example an /etc/sudoers-rs written without @includedir), the
+# defaults go in the main file instead, so 5.2.2 and 5.2.6 report what sudo
+# really uses.
+- name: Read the main sudoers file (5.2)
+  ansible.builtin.slurp:
+    src: "{{ __cis_sudoers_main }}"
+  register: __cis_sudoers_main_text
+  failed_when: false
+  check_mode: false
+  when: __cis_sudo_present
+
+- name: Work out whether the main sudoers file reads /etc/sudoers.d (5.2)
+  ansible.builtin.set_fact:
+    __cis_sudoers_d_included: >-
+      {{ __cis_sudoers_main_text.content is not defined
+         or (__cis_sudoers_main_text.content | b64decode) is search('(?m)^[ \t]*[@#]includedir[ \t]+/etc/sudoers\.d/?[ \t]*$') }}
