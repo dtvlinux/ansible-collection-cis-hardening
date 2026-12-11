@@ -19,7 +19,7 @@
           - --cpus
           - "{{ item.cpus | default(2) | string }}"
           - --release
-          - "{{ item.release | default('24.04') }}"
+          - "{{ item.release | default('26.04') }}"
           - --disk
           - "{{ item.disk | default(20) | string }}"
           - --timeout

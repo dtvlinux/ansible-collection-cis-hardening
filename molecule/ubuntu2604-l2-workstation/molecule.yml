@@ -1,6 +1,7 @@
 ---
 # Level 2 Workstation on Ubuntu 26.04 (BIOS), every rule at that level on.
-# gdm3 is not installed, so the GDM rules report it.
+# gdm3 is not installed, so the GDM rules report it. prepare.yml adds an
+# /etc/sudoers-rs without @includedir and an APT proxy.
 role_name_check: 0
 dependency:
   name: galaxy
@@ -62,6 +63,7 @@ scenario:
   name: ubuntu2604-l2-workstation
   test_sequence:
     - create
+    - prepare
     - converge
     - idempotence
     - verify

@@ -1,0 +1,64 @@
+---
+# Add an /etc/sudoers-rs that does not include /etc/sudoers.d, so sudo-rs
+# reads it instead of /etc/sudoers and the role must write its sudo defaults
+# there (5.2.2, 5.2.6). Also make apt use a proxy through Proxy-Auto-Detect
+# and add an http source, so the https rules (1.2.1.10, 1.2.1.11) must leave
+# the sources alone.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Set the VM clock from the controller
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
+    - name: Add an /etc/sudoers-rs that does not include /etc/sudoers.d
+      ansible.builtin.copy:
+        dest: /etc/sudoers-rs
+        # secure_path as in Ubuntu's /etc/sudoers, so root commands in /usr/sbin are found.
+        content: |
+          Defaults env_reset
+          Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+          root ALL=(ALL:ALL) ALL
+          molecule ALL=(ALL:ALL) NOPASSWD: ALL
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo-rs -cf %s
+
+    - name: Add a proxy detect script that always answers DIRECT
+      ansible.builtin.copy:
+        dest: /usr/local/bin/cis-test-proxy-detect
+        content: |
+          #!/bin/sh
+          echo DIRECT
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Make apt use the proxy detect script
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/01cis-test-proxy
+        content: |
+          Acquire::http::Proxy-Auto-Detect "/usr/local/bin/cis-test-proxy-detect";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: |
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu
+          Suites: resolute
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"

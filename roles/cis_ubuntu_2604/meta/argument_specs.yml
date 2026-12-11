@@ -263,6 +263,21 @@ argument_specs:
         default: /var/log/sudo.log
         description:
           - 'The file where sudo records every command it runs (5.2.3).'
+      cis_sudo_logfile_owner:
+        type: str
+        default: syslog
+        description:
+          - 'Owner of the sudo log with sudo-rs and rsyslog (5.2.3). The benchmark asks for root, but rsyslog runs as syslog on Ubuntu and cannot write a file that root owns with mode 0640.'
+      cis_sudo_logfile_group:
+        type: str
+        default: adm
+        description:
+          - 'Group of the sudo log with sudo-rs and rsyslog (5.2.3).'
+      cis_sudo_logfile_mode:
+        type: str
+        default: "0640"
+        description:
+          - 'Mode of the sudo log with sudo-rs and rsyslog (5.2.3).'
       cis_sudo_timestamp_timeout:
         type: int
         default: 15

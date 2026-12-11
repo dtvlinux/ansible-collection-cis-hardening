@@ -98,6 +98,12 @@ cis_sshd_allow_groups: []
 # sudo (5.2).
 # The file where sudo records every command it runs.
 cis_sudo_logfile: /var/log/sudo.log
+# Owner, group and mode of the sudo log with sudo-rs and rsyslog (5.2.3). The
+# defaults suit Ubuntu, where rsyslog runs as the syslog user. The benchmark
+# asks for root, adm and 0640, which rsyslog cannot write on Ubuntu.
+cis_sudo_logfile_owner: syslog
+cis_sudo_logfile_group: adm
+cis_sudo_logfile_mode: "0640"
 # Minutes sudo remembers a password before it asks again. 15 or less.
 cis_sudo_timestamp_timeout: 15
 # 5.2.4 and 5.2.5: sudo can be set to skip the password prompt for a user (the

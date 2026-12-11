@@ -3,10 +3,15 @@
 # Usage: cis_user_homes.sh homes|dotfiles|dotdirs check|fix   (7.2.9, 7.2.10, 7.2.11)
 #        cis_user_homes.sh list                        (print the home directories)
 # FIX lines are fixed with fix. REVIEW lines need a person to look.
+# SKIP lines name homes on a network file system, which dotfiles and dotdirs
+# leave alone, as the benchmark does (check those on the file server).
 set -u
 what="${1:-}" action="${2:-check}"
 
 shells="$(grep -E '^/' /etc/shells | grep -v '/nologin$' | sort -u)"
+
+# The network file system types the benchmark skips for 7.2.10 and 7.2.11.
+network_fs='^(nfs|nfs4|cifs|smbfs|smb3|fuse\.sshfs|afs|ncpfs|glusterfs|ceph)$'
 
 # Remove the mode bits in $2 (octal) from $1 when set. Prints FIX lines.
 tighten() {
@@ -23,6 +28,13 @@ getent passwd | while IFS=: read -r user _ _ gid _ home shell; do
   if [ ! -d "$home" ]; then
     [ "$what" = homes ] && echo "REVIEW $user: home $home does not exist"
     continue
+  fi
+  if [ "$what" = dotfiles ] || [ "$what" = dotdirs ]; then
+    fstype="$(findmnt -no FSTYPE --target "$home" 2>/dev/null)"
+    if [[ "$fstype" =~ $network_fs ]]; then
+      echo "SKIP $home: $fstype"
+      continue
+    fi
   fi
   case "$what" in
     homes)

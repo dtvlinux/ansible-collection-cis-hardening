@@ -13,6 +13,24 @@
   tasks:
     # 7.1.11 must not add the sticky bit to the first home, so 7.2.9 can set
     # 0750. The second home already has the sticky bit, and 7.2.9 clears it.
+    # 1.2.1.11: a disabled deb822 source with several http URIs, one of them
+    # on a continuation line. Converge must change all of them in one run.
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: |
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu
+          # mirror note http://example.invalid/kept
+           http://security.ubuntu.com/ubuntu
+          Suites: resolute
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Create interactive test users with world writable homes
       ansible.builtin.user:
         name: "{{ item.name }}"

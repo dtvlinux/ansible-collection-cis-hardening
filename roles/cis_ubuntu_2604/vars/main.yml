@@ -2496,6 +2496,11 @@ __cis_ubuntu_2604_gdm_lines:
 
 # Owner, group and mode rules. See cis_common file_access.yml.
 # APT options (1.2.1.12 - 1.2.1.15).
+__cis_ubuntu_2604_apt_https:
+  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt], patterns: ["sources.list"], kind: list}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.list"], kind: list}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.sources"], kind: sources}
+
 __cis_ubuntu_2604_apt_options:
   - {toggle: cis_disable_apt_insecure_repositories, key: "Acquire::AllowInsecureRepositories", value: "0"}
   - {toggle: cis_disable_apt_weak_repositories, key: "Acquire::AllowWeakRepositories", value: "0"}

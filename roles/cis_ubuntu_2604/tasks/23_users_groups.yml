@@ -117,15 +117,17 @@
       {%- if res.stdout_lines is defined and not res.failed | default(false) -%}
       {%- set fix = res.stdout_lines | select('match', 'FIX ') | map('regex_replace', '^FIX ', '') | list -%}
       {%- set review = res.stdout_lines | select('match', 'REVIEW ') | map('regex_replace', '^REVIEW ', '') | list -%}
+      {%- set skip = res.stdout_lines | select('match', 'SKIP ') | map('regex_replace', '^SKIP ', '') | list -%}
+      {%- set skipped = ('; skipped homes on a network file system: ' ~ skip[:20] | join('; ')) if skip else '' -%}
       {%- if fix -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if __cis_audit else 'changed',
-            'detail': ('not compliant: ' if __cis_audit else 'fixed: ') ~ fix[:20] | join('; ')}] -%}
+            'detail': ('not compliant: ' if __cis_audit else 'fixed: ') ~ fix[:20] | join('; ') ~ skipped}] -%}
       {%- endif -%}
       {%- if review -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'needs a look: ' ~ review[:20] | join('; ')}] -%}
       {%- endif -%}
       {%- if not fix and not review -%}
-      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to fix'}] -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'nothing to fix' ~ skipped}] -%}
       {%- endif -%}
       {%- endif -%}
       {%- endfor -%}

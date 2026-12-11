@@ -54,3 +54,41 @@
         fail_msg: >-
           systemd-timesyncd: {{ ansible_facts.services['systemd-timesyncd.service'] | default('missing') }},
           auditd: {{ ansible_facts.services['auditd.service'] | default('missing') }}
+
+    - name: Read the test APT source (1.2.1.11)
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/cis-test.sources
+      register: test_source
+
+    - name: Check the proxy guard left the sources alone (1.2.1.10, 1.2.1.11)
+      vars:
+        rows: "{{ (converge_report.rules + audit_report.rules) | selectattr('id', 'in', ['1.2.1.10', '1.2.1.11']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - "'URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu\n' in (test_source.content | b64decode)"
+          - rows | length == 4
+          - rows | map(attribute='status') | unique | list == ['manual']
+          - rows | map(attribute='detail') | select('search', 'Proxy-Auto-Detect') | list | length == 4
+        fail_msg: "{{ rows | to_json }}"
+
+    - name: Read the sudo state
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "main=$(grep -E '^Defaults (use_pty|timestamp_timeout)' /etc/sudoers-rs | LC_ALL=C sort | paste -sd,)"
+          echo "dropin=$(test -e /etc/sudoers.d/cis_hardening && echo present)"
+          echo "check=$(visudo-rs -c -f /etc/sudoers-rs >/dev/null 2>&1 && echo ok)"
+        executable: /bin/bash
+      register: sudo_state
+      changed_when: false
+
+    - name: Check the sudo defaults went to /etc/sudoers-rs (5.2.2, 5.2.6)
+      vars:
+        warn: "{{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first }}"
+      ansible.builtin.assert:
+        that:
+          - "'main=Defaults timestamp_timeout=15,Defaults use_pty' in sudo_state.stdout_lines"
+          - "'dropin=' in sudo_state.stdout_lines"
+          - "'check=ok' in sudo_state.stdout_lines"
+          - (warn.warning | default('')) is search('/etc/sudoers-rs does not include /etc/sudoers.d')
+        fail_msg: "{{ sudo_state.stdout_lines }} {{ warn }}"

@@ -1,34 +1,25 @@
 ---
-# sudo (5.2.2, 5.2.3, 5.2.6, 5.2.7). Settings go in /etc/sudoers.d/cis_hardening
-# and every change is checked with visudo before it is saved.
+# sudo (5.2.2, 5.2.3, 5.2.6, 5.2.7). Settings go in /etc/sudoers.d/cis_hardening,
+# or in the main sudoers file when it does not include /etc/sudoers.d, and
+# every change is checked with visudo before it is saved.
 # 5.2.4 and 5.2.5 are in 16_sudo_passwordless.yml and run last in the role,
 # after the handlers.
 - name: Sudo settings (5.2.2, 5.2.3, 5.2.6, 5.2.7)
   block:
-    # Ubuntu 26.04 uses sudo-rs by default. It has no logfile setting and
-    # visudo-rs rejects it, so 5.2.3 sends authpriv to the log file with
+    # 00_sudo_detect.yml works out __cis_sudo_rs and __cis_visudo. Ubuntu
+    # 26.04 uses sudo-rs by default. It has no logfile setting and visudo-rs
+    # rejects it, so with sudo-rs 5.2.3 sends authpriv to the log file with
     # rsyslog instead (the benchmark's method for sudo-rs).
-    - name: Find which sudo is in use (5.2.3)
-      ansible.builtin.stat:
-        path: /usr/bin/sudo
-      register: __cis_sudo_bin
-      check_mode: false
-
-    - name: Work out if sudo-rs is in use (5.2.3)
-      ansible.builtin.set_fact:
-        __cis_sudo_rs: "{{ (__cis_sudo_bin.stat.lnk_source | default('')) is search('cargo|sudo-rs') }}"
-        __cis_sudo_present: "{{ 'sudo' in ansible_facts.packages or 'sudo-rs' in ansible_facts.packages }}"
-
     - name: Set sudo defaults (5.2.2, 5.2.3, 5.2.6)
       ansible.builtin.lineinfile:
-        path: "{{ __cis_ubuntu_2604_sudoers_file }}"
+        path: "{{ __cis_ubuntu_2604_sudoers_file if __cis_sudoers_d_included else __cis_sudoers_main }}"
         regexp: "{{ item.regexp }}"
         line: "{{ item.line }}"
         create: true
         owner: root
         group: root
         mode: "0440"
-        validate: visudo -cf %s
+        validate: "{{ __cis_visudo }} -cf %s"
       loop: "{{ __cis_ubuntu_2604_sudo_defaults }}"
       loop_control:
         label: "{{ item.line }}"
@@ -40,12 +31,26 @@
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+    - name: Warn that the main sudoers file does not include /etc/sudoers.d (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {%- set ns = namespace(out=__cis_warnings) -%}
+          {%- for i in __cis_ubuntu_2604_sudo_defaults if __cis_rule_state[i.toggle].enabled
+                and not (__cis_sudo_rs and i.toggle == 'cis_set_sudo_logfile') -%}
+          {%- set ns.out = ns.out | combine({i.toggle: __cis_sudoers_main ~ ' does not include /etc/sudoers.d, so the setting'
+                ~ ' is written to ' ~ __cis_sudoers_main ~ ' and drop-ins in /etc/sudoers.d are not used'}) -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when:
+        - __cis_sudo_present
+        - not __cis_sudoers_d_included
+
     - name: Find sudoers lines that weaken sudo (5.2.2, 5.2.6)
       ansible.builtin.shell:
         cmd: >-
           set -o pipefail;
           grep -HPn -- '^\h*[^#\n].*(!use_pty|timestamp_timeout=)'
-          /etc/sudoers /etc/sudoers.d/* 2>/dev/null; [ $? -le 1 ]
+          {{ __cis_sudoers_main }} {{ '/etc/sudoers.d/*' if __cis_sudoers_d_included else '' }} 2>/dev/null; [ $? -le 1 ]
         executable: /bin/bash
       register: __cis_sudo_lines
       changed_when: false
@@ -87,6 +92,60 @@
         - "'rsyslog' in ansible_facts.packages"
       register: __cis_sudo_rsyslog
       notify: Restart rsyslog
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    # The benchmark asks for root:adm 0640. Ubuntu's rsyslog runs as the
+    # syslog user, so it cannot write to a file owned by root with mode 0640.
+    # The file is owned by syslog, like /var/log/auth.log, with group adm and
+    # mode 0640 as the benchmark asks.
+    - name: Create the sudo log for rsyslog (5.2.3)
+      ansible.builtin.file:
+        path: "{{ cis_sudo_logfile }}"
+        state: touch
+        owner: "{{ cis_sudo_logfile_owner }}"
+        group: "{{ cis_sudo_logfile_group }}"
+        mode: "{{ cis_sudo_logfile_mode }}"
+        modification_time: preserve
+        access_time: preserve
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' in ansible_facts.packages"
+      register: __cis_sudo_logfile_perms
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    # Rotate the sudo log weekly and keep four weeks, like the other logs.
+    - name: Rotate the sudo log (5.2.3)
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/cis_hardening-sudo
+        content: |
+          {{ cis_sudo_logfile }} {
+              rotate 4
+              weekly
+              missingok
+              notifempty
+              compress
+              delaycompress
+          {% if __cis_sudo_rs and 'rsyslog' in ansible_facts.packages %}
+              create {{ cis_sudo_logfile_mode }} {{ cis_sudo_logfile_owner }} {{ cis_sudo_logfile_group }}
+              postrotate
+                  /usr/lib/rsyslog/rsyslog-rotate
+              endscript
+          {% else %}
+              create 0600 root root
+          {% endif %}
+          }
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_present
+        - not __cis_sudo_rs or 'rsyslog' in ansible_facts.packages
+        - "'logrotate' in ansible_facts.packages"
+      register: __cis_sudo_logrotate
       check_mode: "{{ __cis_audit }}"
       ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -149,6 +208,12 @@
             what: update {{ __cis_ubuntu_2604_sudoers_file }}
           - result: "{{ __cis_sudo_rsyslog }}"
             what: send authpriv to {{ cis_sudo_logfile }} with rsyslog (sudo-rs)
+            toggles: [cis_set_sudo_logfile]
+          - result: "{{ __cis_sudo_logfile_perms }}"
+            what: set {{ cis_sudo_logfile }} to {{ cis_sudo_logfile_owner }}:{{ cis_sudo_logfile_group }} {{ cis_sudo_logfile_mode }}
+            toggles: [cis_set_sudo_logfile]
+          - result: "{{ __cis_sudo_logrotate }}"
+            what: rotate {{ cis_sudo_logfile }} with logrotate
             toggles: [cis_set_sudo_logfile]
           - result: "{{ __cis_su_group }}"
             what: create group {{ cis_su_group }}
