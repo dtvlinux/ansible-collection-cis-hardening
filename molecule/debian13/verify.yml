@@ -525,7 +525,7 @@
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).status == 'passed'
           - >-
             (converge_report.rules | selectattr('toggle', 'equalto', 'cis_check_apt_signed_by') | first).detail
-            is search('Signed-By is set on all [0-9]+ source entr[a-z]+ in 1 file \\(1 other file has no entries\\)')
+            is search('Signed-By is set on all [0-9]+ source entr[a-z]+ in 1 file \\(2 other files have no entries\\)')
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_file_create_mode') | first).status == 'passed'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_rsyslog_remote_host') | first).status == 'manual'
           - (converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_logfile_access') | first).status == 'passed'
