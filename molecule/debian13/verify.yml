@@ -7,6 +7,13 @@
   vars:
     report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
   tasks:
+    - name: Set the VM clock from the controller
+      # The box can be suspended while a test runs, which leaves the VM clock
+      # behind and makes apt reject the signed repository metadata.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
     - name: Read the CIS kernel-module modprobe config
       ansible.builtin.slurp:
         src: /etc/modprobe.d/cis_hardening.conf

@@ -8,6 +8,13 @@
   vars:
     report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
   tasks:
+    - name: Set the VM clock from the controller
+      # The box can be suspended while a test runs, which leaves the VM clock
+      # behind and makes apt reject the signed repository metadata.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
     - name: Read the converge report (the last run was idempotence)
       ansible.builtin.set_fact:
         converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"

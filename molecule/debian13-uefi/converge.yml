@@ -4,6 +4,13 @@
   become: true
   gather_facts: true
   tasks:
+    - name: Set the VM clock from the controller
+      # The box can be suspended while a test runs, which leaves the VM clock
+      # behind and makes apt reject the signed repository metadata.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
     - name: Apply the CIS Debian 13 hardening role
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_debian_13
