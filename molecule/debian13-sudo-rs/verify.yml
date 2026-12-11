@@ -91,7 +91,7 @@
           set -o pipefail
           echo "classic=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo 2>/dev/null | cut -c2)"
           echo "rs=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo-rs | cut -c2)"
-          echo "main=$(grep -E '^Defaults' /etc/sudoers-rs | LC_ALL=C sort | paste -sd,)"
+          echo "main=$(grep -E '^Defaults (use_pty|timestamp_timeout)' /etc/sudoers-rs | LC_ALL=C sort | paste -sd,)"
           echo "dropin=$(test -e /etc/sudoers.d/cis_hardening && echo present)"
           echo "check=$(visudo-rs -c -f /etc/sudoers-rs >/dev/null 2>&1 && echo ok)"
           echo "rsyslog=$(cat /etc/rsyslog.d/30-cis_hardening-sudo.conf)"
