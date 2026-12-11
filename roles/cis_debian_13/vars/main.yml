@@ -2527,7 +2527,7 @@ __cis_debian_13_apt_conf:
   - {toggle: cis_enable_apt_check_date, key: "Acquire::Check-Date", value: '"true"'}
 # APT source files whose http:// URIs 1.2.1.10 and 1.2.1.11 change to https://.
 __cis_debian_13_apt_https:
-  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt/sources.list], patterns: ["sources.list"],
+  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt], patterns: ["sources.list"],
      regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
   - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.list"],
      regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
