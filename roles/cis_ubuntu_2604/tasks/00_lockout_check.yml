@@ -1,0 +1,155 @@
+---
+# Runs before any change. Works out whether a rule that is turned on would lock
+# out the account Ansible connects as (__cis_connect_user, found in preflight):
+#   5.4.2.7  nologin on a system account (UID below UID_MIN) that has a shell
+#   5.1.22   PermitRootLogin no, when Ansible connects as root
+#   5.1.5    AllowUsers or AllowGroups that do not cover the account
+#   5.2.4    NOPASSWD removed from sudoers entries that give, or may give, the account sudo
+#   5.2.5    !authenticate removed from sudoers Defaults that apply to the account
+# The run stops with a message when one would. With
+# cis_allow_connection_lockout the rules are applied anyway and the report
+# carries a warning. In audit mode nothing stops and the report carries the
+# warning.
+- name: Read the connecting account (lockout check)
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ __cis_connect_user }}"
+  register: __cis_lc_passwd
+  failed_when: false
+  check_mode: false
+
+- name: Read valid shells and UID_MIN (lockout check)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      awk -F/ '$NF != "nologin" && /^\// {print}' /etc/shells;
+      awk '/^\s*UID_MIN/ {print "UID_MIN=" $2}' /etc/login.defs
+    executable: /bin/bash
+  register: __cis_lc_shells
+  changed_when: false
+  check_mode: false
+
+# The sudoers rules run last in the role, but the entries they would remove are
+# worked out here, with the module in check mode, so a run can stop before any
+# change. Ansible's become needs the passwordless sudo that these rules remove.
+- name: Find the sudoers entries 5.2.4 and 5.2.5 would remove (lockout check)
+  dtvlinux.cis_hardening.sudoers_passwordless:
+    remove_nopasswd: "{{ __cis_rule_state['cis_check_sudo_nopasswd'].enabled }}"
+    remove_authenticate: "{{ __cis_rule_state['cis_check_sudo_authenticate'].enabled }}"
+    exempt_users: "{{ cis_sudo_passwordless_exempt_users }}"
+    exempt_groups: "{{ cis_sudo_passwordless_exempt_groups }}"
+    path: "{{ __cis_sudoers_main }}"
+    visudo: "{{ __cis_visudo }}"
+    account: "{{ __cis_connect_user }}"
+  register: __cis_lc_sudo
+  check_mode: true
+  when: __cis_rule_state['cis_check_sudo_nopasswd'].enabled or __cis_rule_state['cis_check_sudo_authenticate'].enabled
+
+# Access entries can be names or patterns with * and ?. A user@host entry is
+# matched on the user part.
+- name: Work out what would lock out the connecting account
+  ansible.builtin.set_fact:
+    __cis_lockout: >-
+      {%- set u = __cis_connect_user -%}
+      {%- set pw = (__cis_lc_passwd.ansible_facts | default({})).getent_passwd | default({}, true) -%}
+      {%- set info = (pw[u] if pw is mapping and u in pw else []) -%}
+      {%- set uid = (info[1] | int(-1)) if info | length > 5 else -1 -%}
+      {%- set shell = info[5] if info | length > 5 else '' -%}
+      {%- set uid_min = (__cis_lc_shells.stdout_lines | select('match', '^UID_MIN=') | first | default('UID_MIN=1000'))[8:] | int -%}
+      {%- set shells = __cis_lc_shells.stdout_lines | reject('match', '^UID_MIN=') | list -%}
+      {%- set sshd = 'openssh-server' in ansible_facts.packages -%}
+      {%- set ns = namespace(out={}, ok_users=false, ok_groups=false) -%}
+      {%- for e in cis_sshd_allow_users | map('regex_replace', '@.*$', '') | reject('match', '^!') -%}
+      {%- if u is match('^' ~ (e | regex_escape | replace('\\*', '.*') | replace('\\?', '.')) ~ '$') -%}
+      {%- set ns.ok_users = true -%}{%- endif -%}
+      {%- endfor -%}
+      {%- for e in cis_sshd_allow_groups | reject('match', '^!') -%}
+      {%- for g in __cis_connect_groups -%}
+      {%- if g is match('^' ~ (e | regex_escape | replace('\\*', '.*') | replace('\\?', '.')) ~ '$') -%}
+      {%- set ns.ok_groups = true -%}{%- endif -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {%- if __cis_rule_state['cis_set_system_account_shells'].enabled
+            and u not in ['root', 'halt', 'sync', 'shutdown', 'nfsnobody']
+            and info | length > 0 and (uid < uid_min or uid == 65534) and shell in shells -%}
+      {%- set ns.out = ns.out | combine({'cis_set_system_account_shells':
+            u ~ ' has UID ' ~ uid ~ ', below UID_MIN ' ~ uid_min ~ ', and would get the nologin shell'}) -%}
+      {%- endif -%}
+      {%- if sshd and __cis_rule_state['cis_disable_sshd_root_login'].enabled and u == 'root' -%}
+      {%- set ns.out = ns.out | combine({'cis_disable_sshd_root_login': 'Ansible connects as root and PermitRootLogin would be set to no'}) -%}
+      {%- endif -%}
+      {%- if sshd and __cis_rule_state['cis_configure_sshd_access'].enabled -%}
+      {%- if cis_sshd_allow_users | length > 0 and not ns.ok_users -%}
+      {%- set ns.out = ns.out | combine({'cis_configure_sshd_access': 'AllowUsers (cis_sshd_allow_users) does not include ' ~ u}) -%}
+      {%- elif cis_sshd_allow_groups | length > 0 and not ns.ok_groups -%}
+      {%- set ns.out = ns.out | combine({'cis_configure_sshd_access':
+            'AllowGroups (cis_sshd_allow_groups) does not include a group of ' ~ u ~ ' (' ~ __cis_connect_groups | join(', ') ~ ')'}) -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- for t, tag in [('cis_check_sudo_nopasswd', 'NOPASSWD'), ('cis_check_sudo_authenticate', '!authenticate')]
+            if __cis_rule_state[t].enabled and u != 'root' -%}
+      {%- set hits = (__cis_lc_sudo.entries | default([])) | selectattr('tag', 'equalto', tag)
+            | selectattr('action', 'equalto', 'removed') | selectattr('applies_to_account') | list -%}
+      {%- if hits | length > 0 -%}
+      {%- set where = [] -%}
+      {%- for h in hits -%}
+      {%- set dummy = where.append((h.who | regex_replace('^all users$', 'the Defaults line for all users')) ~ ' (' ~ h.location ~ ')'
+            ~ (', a netgroup or non-Unix group that may include ' ~ u if h.possible_match | default(false) else '')) -%}
+      {%- endfor -%}
+      {%- set fixed = hits | rejectattr('exemptable', 'equalto', true) | map(attribute='who') | unique
+            | map('regex_replace', '^all users$', 'the Defaults line for all users') | list -%}
+      {%- set only_account = (hits | selectattr('exemptable', 'equalto', true) | map(attribute='who') | unique | list) == [u] -%}
+      {%- set exempt_hint = ('add ' ~ u ~ ' to cis_sudo_passwordless_exempt_users') if only_account else
+            'exempt every user and group the entry names, in cis_sudo_passwordless_exempt_users and cis_sudo_passwordless_exempt_groups' -%}
+      {%- set advice = [] -%}
+      {%- if fixed -%}
+      {%- set dummy = advice.append(fixed | join(', ') ~ ' cannot be exempted, so set ' ~ t ~ ' to false or edit '
+            ~ ('the entries' if fixed | length > 1 else 'the entry') ~ ' by hand') -%}
+      {%- endif -%}
+      {%- if hits | selectattr('exemptable', 'equalto', true) | list -%}
+      {%- set dummy = advice.append(('for the others, ' if fixed else '') ~ exempt_hint) -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out | combine({t: tag ~ ' would be removed from ' ~ where | join(', ') ~ ', so ' ~ u ~ ' would lose passwordless sudo. '
+            ~ (advice | join('; ')) [:1] | upper ~ (advice | join('; ')) [1:]}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Stop before any change when a rule would lock out the connecting account
+  ansible.builtin.fail:
+    msg: >-
+      A rule that is turned on would lock out {{ __cis_connect_user }}, the account Ansible connects as.
+      {% for t, why in __cis_lockout.items() %}
+      {{ (__cis_ubuntu_2604_rules | selectattr('toggle', 'equalto', t) | first).id }} {{ t }}: {{ why }}.
+      {% endfor %}
+      Nothing was changed.
+      {% if __cis_lockout.keys() | reject('in', ['cis_check_sudo_nopasswd', 'cis_check_sudo_authenticate']) | list | length > 0 %}
+      Connect with a non-root account that can use sudo and has a user ID at or
+      above UID_MIN (the lowest normal user ID, set in /etc/login.defs, usually 1000),
+      or add the account to cis_sshd_allow_users or cis_sshd_allow_groups.
+      {% endif %}
+      To apply the rules anyway, set cis_allow_connection_lockout to true.
+  when:
+    - __cis_lockout | length > 0
+    - not __cis_audit
+    - not cis_allow_connection_lockout | bool
+
+- name: Warn about rules that would lock out the connecting account
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set ns = namespace(out=__cis_warnings) -%}
+      {%- for t, why in __cis_lockout.items() -%}
+      {%- set ns.out = ns.out | combine({t: 'would lock out the account Ansible connects as: ' ~ why
+            ~ ('; applied because cis_allow_connection_lockout is true' if cis_allow_connection_lockout | bool and not __cis_audit else '')}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: __cis_lockout | length > 0
+
+- name: Show the lockout warning
+  ansible.builtin.debug:
+    msg: >-
+      Warning: {{ __cis_lockout.keys() | join(', ') }} would lock out {{ __cis_connect_user }},
+      the account Ansible connects as.
+  when:
+    - __cis_lockout | length > 0
+    - cis_allow_connection_lockout | bool or __cis_audit

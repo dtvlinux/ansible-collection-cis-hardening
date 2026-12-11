@@ -1,0 +1,94 @@
+---
+# After a Level 2 Workstation converge, an audit-only run must change
+# nothing, every rule that is on must have a result, and every rule that
+# is not passed must say why.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Audit the converged host
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the converge and audit reports
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/' ~ report_name) | from_json }}"
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/' ~ report_name) | from_json }}"
+      vars:
+        report_name: "cis_report_{{ inventory_hostname }}.json"
+
+    - name: Check the reports
+      vars:
+        no_result: >-
+          {{ (converge_report.rules + audit_report.rules)
+             | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='id') | list }}
+        no_detail: >-
+          {{ audit_report.rules | selectattr('status', 'in', ['failed', 'manual'])
+             | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}
+      ansible.builtin.assert:
+        that:
+          - converge_report.level == 2
+          - converge_report.profile == 'workstation'
+          - converge_report.mode == 'enforce'
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - no_result | length == 0
+          - no_detail | length == 0
+        fail_msg: "summary={{ audit_report.summary }} no_result={{ no_result }} no_detail={{ no_detail }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"
+
+    - name: Read the service states
+      ansible.builtin.service_facts:
+
+    - name: Check systemd-timesyncd and auditd run
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['systemd-timesyncd.service'].state | default('') == 'running'
+          - ansible_facts.services['auditd.service'].state | default('') == 'running'
+        fail_msg: >-
+          systemd-timesyncd: {{ ansible_facts.services['systemd-timesyncd.service'] | default('missing') }},
+          auditd: {{ ansible_facts.services['auditd.service'] | default('missing') }}
+
+    - name: Read the test APT source (1.2.1.11)
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/cis-test.sources
+      register: test_source
+
+    - name: Check the proxy guard left the sources alone (1.2.1.10, 1.2.1.11)
+      vars:
+        rows: "{{ (converge_report.rules + audit_report.rules) | selectattr('id', 'in', ['1.2.1.10', '1.2.1.11']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - "'URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu\n' in (test_source.content | b64decode)"
+          - rows | length == 4
+          - rows | map(attribute='status') | unique | list == ['manual']
+          - rows | map(attribute='detail') | select('search', 'Proxy-Auto-Detect.*ProxyAutoDetect') | list | length == 4
+        fail_msg: "{{ rows | to_json }}"
+
+    - name: Read the sudo state
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "main=$(grep -E '^Defaults (use_pty|timestamp_timeout)' /etc/sudoers-rs | LC_ALL=C sort | paste -sd,)"
+          echo "dropin=$(test -e /etc/sudoers.d/cis_hardening && echo present)"
+          echo "check=$(visudo-rs -c -f /etc/sudoers-rs >/dev/null 2>&1 && echo ok)"
+        executable: /bin/bash
+      register: sudo_state
+      changed_when: false
+
+    - name: Check the sudo defaults went to /etc/sudoers-rs (5.2.2, 5.2.6)
+      vars:
+        warn: "{{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_set_sudo_use_pty') | first }}"
+      ansible.builtin.assert:
+        that:
+          - "'main=Defaults timestamp_timeout=15,Defaults use_pty' in sudo_state.stdout_lines"
+          - "'dropin=' in sudo_state.stdout_lines"
+          - "'check=ok' in sudo_state.stdout_lines"
+          - (warn.warning | default('')) is search('/etc/sudoers-rs does not include /etc/sudoers.d')
+        fail_msg: "{{ sudo_state.stdout_lines }} {{ warn }}"

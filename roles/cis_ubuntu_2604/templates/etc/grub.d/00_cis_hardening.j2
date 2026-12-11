@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+
+cat << EOF
+set superusers="{{ cis_grub_password_user }}"
+password_pbkdf2 {{ cis_grub_password_user }} {{ cis_grub_password_hash }}
+EOF

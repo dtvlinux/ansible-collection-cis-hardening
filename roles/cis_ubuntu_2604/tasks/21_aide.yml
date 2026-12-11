@@ -1,0 +1,72 @@
+---
+# AIDE (6.3). The package is installed in 03_package_management.yml and the
+# daily check timer is set in 09_services.yml.
+# /sbin is a link to /usr/sbin on 26.04.
+- name: Check the audit tools with AIDE (6.3.3)
+  ansible.builtin.lineinfile:
+    path: "{{ __cis_ubuntu_2604_aide_conf }}"
+    regexp: '^\s*/usr/sbin/{{ item }}\s'
+    line: /usr/sbin/{{ item }} p+i+n+u+g+s+b+acl+xattrs+sha512
+  loop: "{{ __cis_ubuntu_2604_audit_tools }}"
+  register: __cis_aide_tools
+  when:
+    - __cis_rule_state['cis_set_aide_audit_tools'].enabled
+    - "'aide' in ansible_facts.packages"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Build the AIDE database (6.3.1)
+  ansible.builtin.command:
+    cmd: aideinit -y -f
+    creates: /var/lib/aide/aide.db
+  register: __cis_aide_init
+  when:
+    - __cis_rule_state['cis_install_aide'].enabled
+    - cis_aide_init | bool
+    - "'aide' in ansible_facts.packages"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# aideinit writes /var/log/aide/aideinit.log and aideinit.errors with mode 0644.
+# The log file access rule (6.1.3.1) runs before the AIDE database is built, so
+# it cannot see them. Run its fix again here, so the first run leaves no file
+# for a second run to change.
+- name: Fix the access of the log files that the AIDE build wrote (6.1.3.1)
+  ansible.builtin.script:
+    cmd: cis_logfile_access.sh fix
+  register: __cis_aide_logfile_access
+  changed_when: __cis_aide_logfile_access.stdout_lines | length > 0
+  when:
+    - not __cis_audit
+    - __cis_aide_init is changed
+    - __cis_rule_state['cis_set_logfile_access'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record the log files that the AIDE build wrote (6.1.3.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_set_logfile_access', 'status': 'changed',
+         'detail': 'fixed after the AIDE build: ' ~ __cis_aide_logfile_access.stdout_lines[:20] | join('; ')}] }}
+  when:
+    - __cis_aide_logfile_access.stdout_lines | default([]) | length > 0
+
+- name: Record AIDE checks (6.3)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_set_aide_audit_tools', 'status': 'failed', 'detail': 'aide is not installed'}] }}
+  when:
+    - __cis_rule_state['cis_set_aide_audit_tools'].enabled
+    - "'aide' not in ansible_facts.packages"
+
+- name: Record AIDE results (6.3)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_aide_init }}"
+        what: build the AIDE database
+        toggles: [cis_install_aide]
+      - result: "{{ __cis_aide_tools }}"
+        what: update {{ __cis_ubuntu_2604_aide_conf }}
+        toggles: [cis_set_aide_audit_tools]

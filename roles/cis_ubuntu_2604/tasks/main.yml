@@ -1,0 +1,132 @@
+---
+- name: CIS Ubuntu 26.04
+  tags: cis_ubuntu_2604
+  block:
+    - name: Preflight
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: preflight.yml
+      vars:
+        __cis_os: "{{ __cis_ubuntu_2604_os }}"
+        __cis_rules: "{{ __cis_ubuntu_2604_rules }}"
+      tags: always
+
+    - name: Find which sudo the host uses
+      ansible.builtin.import_tasks: 00_sudo_detect.yml
+      tags: always
+
+    - name: Check the rules would not lock out the connecting account
+      ansible.builtin.import_tasks: 00_lockout_check.yml
+      tags: always
+
+    - name: Filesystem kernel modules (1.1.1)
+      ansible.builtin.import_tasks: 01_kernel_modules.yml
+      tags: cis_ubuntu_2604_kernel_modules
+
+    - name: Filesystem partitions (1.1.2)
+      ansible.builtin.import_tasks: 02_partitions.yml
+      tags: cis_ubuntu_2604_disk_partitions
+
+    - name: Package management (1.2)
+      ansible.builtin.import_tasks: 03_package_management.yml
+      tags: cis_ubuntu_2604_package_management
+
+    - name: AppArmor (1.3)
+      ansible.builtin.import_tasks: 04_apparmor.yml
+      tags: cis_ubuntu_2604_apparmor
+
+    - name: Bootloader (1.4)
+      ansible.builtin.import_tasks: 05_bootloader.yml
+      tags: cis_ubuntu_2604_bootloader
+
+    - name: Process hardening (1.5)
+      ansible.builtin.import_tasks: 06_process_hardening.yml
+      tags: cis_ubuntu_2604_process_hardening
+
+    - name: Warning banners (1.6)
+      ansible.builtin.import_tasks: 07_banners.yml
+      tags: cis_ubuntu_2604_banners
+
+    - name: GNOME Display Manager (1.7)
+      ansible.builtin.import_tasks: 08_gdm.yml
+      tags: cis_ubuntu_2604_gnome
+
+    - name: Services (2.1)
+      ansible.builtin.import_tasks: 09_services.yml
+      tags: cis_ubuntu_2604_services
+
+    - name: Mail transfer agent (2.1.22)
+      ansible.builtin.import_tasks: 10_mta.yml
+      tags: cis_ubuntu_2604_mta
+
+    - name: Time synchronization (2.3)
+      ansible.builtin.import_tasks: 11_time_sync.yml
+      tags: cis_ubuntu_2604_ntp
+
+    - name: Job schedulers (2.4)
+      ansible.builtin.import_tasks: 12_cron.yml
+      tags: cis_ubuntu_2604_cron
+
+    - name: Network (3.1 to 3.3)
+      ansible.builtin.import_tasks: 13_network.yml
+      tags: cis_ubuntu_2604_network
+
+    - name: Firewall (4.1)
+      ansible.builtin.import_tasks: 14_firewall.yml
+      tags: cis_ubuntu_2604_firewall
+
+    - name: SSH server (5.1)
+      ansible.builtin.import_tasks: 15_ssh.yml
+      tags: cis_ubuntu_2604_ssh
+
+    - name: Sudo (5.2)
+      ansible.builtin.import_tasks: 16_sudo.yml
+      tags: cis_ubuntu_2604_sudo
+
+    - name: PAM (5.3)
+      ansible.builtin.import_tasks: 17_pam.yml
+      tags: cis_ubuntu_2604_pam
+
+    - name: User accounts and environment (5.4)
+      ansible.builtin.import_tasks: 18_accounts.yml
+      tags: cis_ubuntu_2604_accounts
+
+    - name: Logging (6.1)
+      ansible.builtin.import_tasks: 19_logging.yml
+      tags: cis_ubuntu_2604_logging
+
+    - name: Audit daemon (6.2)
+      ansible.builtin.import_tasks: 20_auditd.yml
+      tags: cis_ubuntu_2604_auditd
+
+    - name: AIDE (6.3)
+      ansible.builtin.import_tasks: 21_aide.yml
+      tags: cis_ubuntu_2604_aide
+
+    - name: System files (7.1)
+      ansible.builtin.import_tasks: 22_system_files.yml
+      tags: cis_ubuntu_2604_system_files
+
+    - name: Users and groups (7.2)
+      ansible.builtin.import_tasks: 23_users_groups.yml
+      tags: cis_ubuntu_2604_users_groups
+
+    - name: Run handlers
+      ansible.builtin.meta: flush_handlers
+      tags: always
+
+    # 5.2.4 and 5.2.5 run last, as they can remove the passwordless sudo
+    # that Ansible's become uses.
+    - name: Sudo without a password (5.2.4, 5.2.5)
+      ansible.builtin.import_tasks: 16_sudo_passwordless.yml
+      tags: cis_ubuntu_2604_sudo
+
+  always:
+    - name: Report
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: report.yml
+      vars:
+        __cis_os: "{{ __cis_ubuntu_2604_os }}"
+        __cis_rules: "{{ __cis_ubuntu_2604_rules }}"
+      tags: always

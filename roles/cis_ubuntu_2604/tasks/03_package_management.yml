@@ -1,0 +1,338 @@
+---
+# 1.2.1.10 - 1.2.1.15 run before the APT cache update, so it already uses
+# HTTPS. A mirror without HTTPS stops working; see the README.
+#
+# 1.2.1.10, 1.2.1.11: http:// repositories are changed to https://. The mirror
+# must serve https, or apt cannot fetch from it. When apt goes through an http
+# proxy (Acquire::http::Proxy, or Proxy-Auto-Detect in either spelling) or an apt-cacher-ng cache
+# (port 3142), https would bypass or break it, so nothing is changed and the
+# rules show as manual.
+- name: Read the APT proxy settings (1.2.1.10, 1.2.1.11)
+  ansible.builtin.command:
+    cmd: apt-config dump
+  register: __cis_apt_proxy_dump
+  changed_when: false
+  check_mode: false
+  when: >-
+    __cis_rule_state['cis_use_https_apt_sources'].enabled
+    or __cis_rule_state['cis_use_https_apt_sources_d'].enabled
+
+- name: Find APT source files (1.2.1.10, 1.2.1.11)
+  ansible.builtin.find:
+    paths: "{{ item.paths }}"
+    patterns: "{{ item.patterns }}"
+  loop: "{{ __cis_ubuntu_2604_apt_https }}"
+  loop_control:
+    label: "{{ item.patterns | join(', ') }}"
+  register: __cis_apt_src_files
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: false
+
+- name: Read APT source files (1.2.1.10, 1.2.1.11)
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
+  loop: >-
+    {%- set ns = namespace(out=[]) -%}
+    {%- for r in __cis_apt_src_files.results | default([]) if r.files is defined -%}
+    {%- for f in r.files -%}
+    {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'kind': r.item.kind, 'path': f.path,
+          'mode': f.mode, 'owner': f.pw_name, 'group': f.gr_name}] -%}
+    {%- endfor -%}
+    {%- endfor -%}
+    {{ ns.out }}
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_apt_src_text
+
+# One-line sources (deb lines) have one URI per line. deb822 sources can list
+# several URIs in one URIs field, on one line or on continuation lines that
+# start with a space, so every http:// in that field is changed in one pass.
+# A comment line (# in column 0) inside the field is kept as it is and does not
+# end the field.
+- name: Work out the https changes (1.2.1.10, 1.2.1.11)
+  ansible.builtin.set_fact:
+    __cis_apt_https_plan: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for r in __cis_apt_src_text.results | default([]) if r.content is defined -%}
+      {%- set old = r.content | b64decode -%}
+      {%- set lines = namespace(out=[], in_uris=false) -%}
+      {%- for l in old.split('\n') -%}
+      {%- if r.item.kind == 'list' -%}
+      {%- set l = l | regex_replace('^(\\s*deb(-src)?\\s+(\\[[^\\]]*\\]\\s+)?)http://', '\\1https://') -%}
+      {%- else -%}
+      {%- if l is match('#') -%}
+      {%- elif l is match('(?i)URIs:') -%}
+      {%- set lines.in_uris = true -%}
+      {%- elif l is not match('[ \\t]') -%}
+      {%- set lines.in_uris = false -%}
+      {%- endif -%}
+      {%- if lines.in_uris and l is not match('#') -%}
+      {%- set l = l | regex_replace('(?<=[\\s:])http://', 'https://') -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- set lines.out = lines.out + [l] -%}
+      {%- endfor -%}
+      {%- set ns.out = ns.out + [r.item | combine({'content': lines.out | join('\n'), 'old': old})] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_apt_https_proxy: >-
+      {%- set proxy = __cis_apt_proxy_dump.stdout_lines | default([])
+            | select('match', '^Acquire::http::Proxy(-?Auto-?Detect|::\\S+)? "(?!DIRECT"|false"|")') | map('regex_replace', ';$', '') | list -%}
+      {{ proxy | join(', ') }}
+
+- name: Find apt-cacher-ng sources (1.2.1.10, 1.2.1.11)
+  ansible.builtin.set_fact:
+    __cis_apt_https_proxy: >-
+      {%- set hits = __cis_apt_https_plan | selectattr('old', 'search', 'http://[^\\s/]+:3142(/|\\s|$)') | map(attribute='path') | list -%}
+      {{ (([__cis_apt_https_proxy] if __cis_apt_https_proxy else []) + (['apt-cacher-ng (port 3142) in ' ~ hits | join(', ')] if hits else [])) | join('; ') }}
+
+- name: Change http repositories to https (1.2.1.10, 1.2.1.11)
+  ansible.builtin.copy:
+    dest: "{{ item.path }}"
+    content: "{{ item.content }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ [] if __cis_apt_https_proxy else __cis_apt_https_plan }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_apt_https
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record APT sources that have no files or use a proxy (1.2.1.10, 1.2.1.11)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for r in __cis_apt_src_files.results | default([]) if r.files is defined and r.files | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'passed', 'detail': 'no ' ~ r.item.patterns | join(', ') ~ ' files'}] -%}
+      {%- endfor -%}
+      {%- if __cis_apt_https_proxy -%}
+      {%- for t in __cis_apt_src_files.results | default([]) | selectattr('files', 'defined') | map(attribute='item.toggle') | unique -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'manual',
+            'detail': 'APT uses a proxy (' ~ __cis_apt_https_proxy ~ '), so http:// sources were not changed.'
+                      ~ ' Check that the proxy passes https, then change them by hand'}] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Set APT repository security options (1.2.1.12 - 1.2.1.15)
+  ansible.builtin.lineinfile:
+    path: /etc/apt/apt.conf.d/99cis_hardening
+    regexp: '^\s*{{ item.key | regex_escape }}\s'
+    line: '{{ item.key }} "{{ item.value }}";'
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_ubuntu_2604_apt_options }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_apt_options
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# A later file in /etc/apt/apt.conf.d can override the role's file.
+- name: Read the APT configuration in use (1.2.1.12 - 1.2.1.15)
+  ansible.builtin.command:
+    cmd: apt-config dump
+  register: __cis_apt_config
+  changed_when: false
+  check_mode: false
+
+- name: Record APT options that another file overrides (1.2.1.12 - 1.2.1.15)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for o in __cis_ubuntu_2604_apt_options if __cis_rule_state[o.toggle].enabled and not __cis_audit -%}
+      {%- if (o.key ~ ' "' ~ o.value ~ '";') not in __cis_apt_config.stdout_lines -%}
+      {%- set ns.out = ns.out + [{'toggle': o.toggle, 'status': 'failed',
+            'detail': 'apt-config dump does not show ' ~ o.key ~ ' "' ~ o.value ~ '", another file in /etc/apt/apt.conf.d overrides it'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record APT repository results (1.2.1.10 - 1.2.1.15)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_apt_https }}"
+        what: change http:// to https://
+      - result: "{{ __cis_apt_options }}"
+        what: set the option in /etc/apt/apt.conf.d/99cis_hardening
+
+- name: Update the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+  register: __cis_apt_cache
+  changed_when: false
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# The apt module has no dry-run list of upgrades.
+- name: List pending updates (1.2.2.1)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: apt-get -s -o Debug::NoLocking=true upgrade
+  register: __cis_apt_upgrade
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_check_package_updates'].enabled
+
+- name: Record package manager checks
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- if __cis_rule_state['cis_check_package_updates'].enabled -%}
+      {%- set pending = __cis_apt_upgrade.stdout | default('') | regex_findall('(?m)^Inst (\\S+)') -%}
+      {%- set stale = ' The update list may be stale; audit mode does not refresh the APT cache.' if __cis_audit else '' -%}
+      {%- if __cis_apt_upgrade is failed -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'failed',
+            'detail': 'apt-get -s upgrade failed: ' ~ __cis_apt_upgrade.stderr | default('')}] -%}
+      {%- elif pending -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'manual',
+            'detail': (pending | length) ~ ' package update(s) pending: ' ~ pending[:20] | join(', ')
+            ~ (', ...' if pending | length > 20 else '') ~ stale}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed', 'detail': stale.strip()}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Undo prelink before it is removed (1.5.6)
+  ansible.builtin.command:
+    cmd: prelink -ua
+  register: __cis_prelink_undo
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_remove_prelink'].enabled
+    - "'prelink' in ansible_facts.packages"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record prelink results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_prelink_undo }}"
+        what: run prelink -ua
+        toggles: [cis_remove_prelink]
+
+- name: Install and remove packages
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages: "{{ __cis_ubuntu_2604_packages }}"
+
+- name: Find the APT source files (1.2.1.1)
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: ["*.list", "*.sources"]
+  register: __cis_apt_sources
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+  check_mode: false
+
+- name: Read the APT source files (1.2.1.1)
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ ['/etc/apt/sources.list'] + __cis_apt_sources.files | default([]) | map(attribute='path') | list }}"
+  register: __cis_apt_source_text
+  failed_when: false
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+  check_mode: false
+
+# Every active source entry is checked: a deb or deb-src line in a .list
+# file, or a deb822 stanza in a .sources file that has a Types: field and
+# is not Enabled: no. Each entry without Signed-By is listed in the detail
+# (the first 20, then a count) so the report can be acted on without
+# logging in to the host. Comment lines are removed before the check.
+- name: Record the APT sources without Signed-By (1.2.1.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(bad=[], unread=[], files=0, empty=0, entries=0) -%}
+      {%- for res in __cis_apt_source_text.results | default([]) -%}
+      {%- if res.content is not defined -%}
+      {%- if res.item != '/etc/apt/sources.list' or res.msg | default('') is not search('not found') -%}
+      {%- set ns.unread = ns.unread + [res.item] -%}
+      {%- endif -%}
+      {%- else -%}
+      {%- set before = ns.entries -%}
+      {%- set text = res.content | b64decode | regex_replace('(?m)^[ \t]*#.*\n?', '') | regex_replace('(?m)^[ \t]+$', '') -%}
+      {%- if res.item.endswith('.sources') -%}
+      {%- for stanza in text.split('\n\n') if stanza is search('(?im)^types:') and stanza is not search('(?im)^enabled:[ \t]*(?:no|false|0|off)[ \t]*$') -%}
+      {%- set ns.entries = ns.entries + 1 -%}
+      {%- if stanza is not search('(?im)^signed-by:') -%}
+      {%- set uris = stanza | regex_search('(?im)^uris:[ \t]*(.*)$', '\\1') | default([''], true) | first -%}
+      {%- set suites = stanza | regex_search('(?im)^suites:[ \t]*(.*)$', '\\1') | default([''], true) | first -%}
+      {%- set ns.bad = ns.bad + [res.item ~ ' (' ~ (uris ~ ' ' ~ suites) | trim ~ ')'] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- else -%}
+      {%- set ns.entries = ns.entries + text | regex_findall('(?im)^[ \t]*deb(?:-src)?[ \t]+') | length -%}
+      {%- for line in text | regex_findall('(?im)^[ \t]*(deb(?:-src)?[ \t]+(?![^\n]*signed-by=)[^\n]*)$') -%}
+      {%- set ns.bad = ns.bad + [res.item ~ ' (' ~ line | trim | truncate(120) ~ ')'] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {#- A file with only comments, such as the stub sources.list, has no entries. -#}
+      {%- if ns.entries > before -%}{%- set ns.files = ns.files + 1 -%}{%- else -%}{%- set ns.empty = ns.empty + 1 -%}{%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- set entries = ns.entries ~ (' source entry' if ns.entries == 1 else ' source entries') -%}
+      {%- set files = ns.files ~ (' file' if ns.files == 1 else ' files') -%}
+      {%- set unread = (' Could not read: ' ~ ns.unread | join(', ') ~ '.') if ns.unread else '' -%}
+      {%- set empty = (' (' ~ ns.empty ~ (' other file has' if ns.empty == 1 else ' other files have') ~ ' no entries)') if ns.empty else '' -%}
+      {%- if ns.bad -%}
+      {%- set row = {'status': 'manual',
+            'detail': (ns.bad | length) ~ ' of ' ~ entries ~ ' in ' ~ files ~ empty
+            ~ ' have no Signed-By: ' ~ ns.bad[:20] | join(', ')
+            ~ (', ...' if ns.bad | length > 20 else '')
+            ~ '. Add Signed-By with the keyring for each repository, or remove the source if it is not needed.'
+            ~ unread} -%}
+      {%- elif ns.unread -%}
+      {%- set row = {'status': 'manual',
+            'detail': 'all ' ~ entries ~ ' in ' ~ files ~ ' have Signed-By' ~ empty ~ '.' ~ unread} -%}
+      {%- elif ns.entries == 0 -%}
+      {%- set row = {'status': 'passed', 'detail': 'no active source entries in the '
+            ~ ns.empty ~ (' source file read' if ns.empty == 1 else ' source files read')} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed',
+            'detail': 'Signed-By is set on all ' ~ entries ~ ' in ' ~ files ~ empty} -%}
+      {%- endif -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_apt_signed_by'} | combine(row)] }}
+  when: __cis_rule_state['cis_check_apt_signed_by'].enabled
+
+- name: Turn off weak dependencies (1.2.1.2)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/60-no-weak-dependencies
+    content: |
+      APT::Install-Recommends "0";
+      APT::Install-Suggests "0";
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_apt_weak
+  when: __cis_rule_state['cis_disable_apt_weak_dependencies'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record weak dependency results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_apt_weak }}"
+        what: update /etc/apt/apt.conf.d/60-no-weak-dependencies
+        toggles: [cis_disable_apt_weak_dependencies]
+
+- name: APT file access (1.2.1.3 - 1.2.1.9)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_ubuntu_2604_apt_access }}"

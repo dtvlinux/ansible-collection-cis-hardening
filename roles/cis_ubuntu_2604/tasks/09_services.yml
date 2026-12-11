@@ -1,0 +1,27 @@
+---
+- name: Server services (2.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: services.yml
+  vars:
+    __cis_services: "{{ __cis_ubuntu_2604_services }}"
+
+# 2.1.23 needs a person to check it. The report lists what is listening.
+- name: List listening ports (2.1.23)
+  community.general.listen_ports_facts:
+  register: __cis_listen_ports
+  check_mode: false
+  when: __cis_rule_state['cis_check_listening_services'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record listening ports (2.1.23)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ports = (ansible_facts.tcp_listen | default([]) + ansible_facts.udp_listen | default([])) -%}
+      {%- set listening = ports | map(attribute='name') | zip(ports | map(attribute='protocol'), ports | map(attribute='port'))
+            | map('join', '/') | unique | sort -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_listening_services',
+                        'status': 'failed' if __cis_listen_ports is failed else 'manual',
+                        'detail': (__cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
+                                  else 'review the listening services: ' ~ (listening | join(', ') if listening else 'none')}] }}
+  when: __cis_rule_state['cis_check_listening_services'].enabled

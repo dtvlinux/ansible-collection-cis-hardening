@@ -1,0 +1,235 @@
+---
+# sudo (5.2.2, 5.2.3, 5.2.6, 5.2.7). Settings go in /etc/sudoers.d/cis_hardening,
+# or in the main sudoers file when it does not include /etc/sudoers.d, and
+# every change is checked with visudo before it is saved.
+# 5.2.4 and 5.2.5 are in 16_sudo_passwordless.yml and run last in the role,
+# after the handlers.
+- name: Sudo settings (5.2.2, 5.2.3, 5.2.6, 5.2.7)
+  block:
+    # 00_sudo_detect.yml works out __cis_sudo_rs and __cis_visudo. Ubuntu
+    # 26.04 uses sudo-rs by default. It has no logfile setting and visudo-rs
+    # rejects it, so with sudo-rs 5.2.3 sends authpriv to the log file with
+    # rsyslog instead (the benchmark's method for sudo-rs).
+    - name: Set sudo defaults (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.lineinfile:
+        path: "{{ __cis_ubuntu_2604_sudoers_file if __cis_sudoers_d_included else __cis_sudoers_main }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        create: true
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "{{ __cis_visudo }} -cf %s"
+      loop: "{{ __cis_ubuntu_2604_sudo_defaults }}"
+      loop_control:
+        label: "{{ item.line }}"
+      when:
+        - __cis_rule_state[item.toggle].enabled
+        - __cis_sudo_present
+        - not (__cis_sudo_rs and item.toggle == 'cis_set_sudo_logfile')
+      register: __cis_sudo_defaults
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Warn that the main sudoers file does not include /etc/sudoers.d (5.2.2, 5.2.3, 5.2.6)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {%- set ns = namespace(out=__cis_warnings) -%}
+          {%- for i in __cis_ubuntu_2604_sudo_defaults if __cis_rule_state[i.toggle].enabled
+                and not (__cis_sudo_rs and i.toggle == 'cis_set_sudo_logfile') -%}
+          {%- set ns.out = ns.out | combine({i.toggle: __cis_sudoers_main ~ ' does not include /etc/sudoers.d, so the setting'
+                ~ ' is written to ' ~ __cis_sudoers_main ~ ' and drop-ins in /etc/sudoers.d are not used'}) -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when:
+        - __cis_sudo_present
+        - not __cis_sudoers_d_included
+
+    - name: Find sudoers lines that weaken sudo (5.2.2, 5.2.6)
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          grep -HPn -- '^\h*[^#\n].*(!use_pty|timestamp_timeout=)'
+          {{ __cis_sudoers_main }} {{ '/etc/sudoers.d/*' if __cis_sudoers_d_included else '' }} 2>/dev/null; [ $? -le 1 ]
+        executable: /bin/bash
+      register: __cis_sudo_lines
+      changed_when: false
+      check_mode: false
+      when: __cis_sudo_present
+
+    - name: Record sudoers checks (5.2.2, 5.2.6)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set lines = __cis_sudo_lines.stdout_lines | default([]) -%}
+          {%- set nopty = lines | select('search', '!use_pty') | list -%}
+          {%- set ns = namespace(out=__cis_rows, long=[]) -%}
+          {%- for l in lines if 'timestamp_timeout=' in l -%}
+          {%- set v = (l | regex_search('timestamp_timeout=(-?[0-9]+)', '\\1') | first | default('0')) | int -%}
+          {%- if v < 0 or v > cis_sudo_timestamp_timeout | int -%}
+          {%- set ns.long = ns.long + [l] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- set checks = [
+                ('cis_set_sudo_use_pty', nopty, 'failed', 'remove !use_pty: '),
+                ('cis_set_sudo_timestamp_timeout', ns.long, 'failed', 'timestamp_timeout too long: ')] -%}
+          {%- for t, hits, bad, text in checks if __cis_rule_state[t].enabled -%}
+          {%- set ns.out = ns.out + [{'toggle': t, 'status': bad if hits else 'passed',
+                'detail': (text ~ hits | join('; ')) if hits else 'no conflicting sudoers lines'}] -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: __cis_sudo_present
+
+    - name: Send authpriv to the sudo log with rsyslog for sudo-rs (5.2.3)
+      ansible.builtin.copy:
+        dest: /etc/rsyslog.d/30-cis_hardening-sudo.conf
+        content: "authpriv.* {{ cis_sudo_logfile }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' in ansible_facts.packages"
+      register: __cis_sudo_rsyslog
+      notify: Restart rsyslog
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    # The benchmark asks for root:adm 0640. Ubuntu's rsyslog runs as the
+    # syslog user, so it cannot write to a file owned by root with mode 0640.
+    # The file is owned by syslog, like /var/log/auth.log, with group adm and
+    # mode 0640 as the benchmark asks.
+    - name: Create the sudo log for rsyslog (5.2.3)
+      ansible.builtin.file:
+        path: "{{ cis_sudo_logfile }}"
+        state: touch
+        owner: "{{ cis_sudo_logfile_owner }}"
+        group: "{{ cis_sudo_logfile_group }}"
+        mode: "{{ cis_sudo_logfile_mode }}"
+        modification_time: preserve
+        access_time: preserve
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' in ansible_facts.packages"
+      register: __cis_sudo_logfile_perms
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Warn that the sudo log owner differs from the benchmark remediation (5.2.3)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {{ __cis_warnings | combine({'cis_set_sudo_logfile': cis_sudo_logfile ~ ' is owned by ' ~ cis_sudo_logfile_owner
+             ~ ', not root:adm as in the benchmark remediation, because the rsyslog on Ubuntu runs as syslog and could not write a file owned by root'}) }}
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' in ansible_facts.packages"
+        - cis_sudo_logfile_owner != 'root'
+
+    # Rotate the sudo log weekly and keep four weeks, like the other logs.
+    - name: Rotate the sudo log (5.2.3)
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/cis_hardening-sudo
+        content: |
+          {{ cis_sudo_logfile }} {
+              su root syslog
+              rotate 4
+              weekly
+              missingok
+              notifempty
+              compress
+              delaycompress
+          {% if __cis_sudo_rs and 'rsyslog' in ansible_facts.packages %}
+              create {{ cis_sudo_logfile_mode }} {{ cis_sudo_logfile_owner }} {{ cis_sudo_logfile_group }}
+              postrotate
+                  /usr/lib/rsyslog/rsyslog-rotate
+              endscript
+          {% else %}
+              create 0600 root root
+          {% endif %}
+          }
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_present
+        - not __cis_sudo_rs or 'rsyslog' in ansible_facts.packages
+        - "'logrotate' in ansible_facts.packages"
+      register: __cis_sudo_logrotate
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Record sudo-rs logging without rsyslog (5.2.3)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{'toggle': 'cis_set_sudo_logfile', 'status': 'passed',
+                            'detail': 'sudo-rs logs to the journal (rsyslog is not installed)'}] }}
+      when:
+        - __cis_rule_state['cis_set_sudo_logfile'].enabled
+        - __cis_sudo_rs
+        - "'rsyslog' not in ansible_facts.packages"
+
+    # 5.2.7: only members of an empty group may use su.
+    - name: Create the su group (5.2.7)
+      ansible.builtin.group:
+        name: "{{ cis_su_group }}"
+        state: present
+        system: true
+      register: __cis_su_group
+      when: __cis_rule_state['cis_restrict_su'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Restrict su with pam_wheel (5.2.7)
+      ansible.builtin.lineinfile:
+        path: /etc/pam.d/su
+        regexp: '^\s*auth\s+(required|requisite)\s+pam_wheel\.so'
+        line: "auth       required   pam_wheel.so use_uid group={{ cis_su_group }}"
+        insertafter: '^\s*auth\s+sufficient\s+pam_rootok\.so'
+      register: __cis_su_pam
+      when: __cis_rule_state['cis_restrict_su'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Read the su group members (5.2.7)
+      ansible.builtin.getent:
+        database: group
+        key: "{{ cis_su_group }}"
+        fail_key: false
+      check_mode: false
+      when: __cis_rule_state['cis_restrict_su'].enabled
+
+    - name: Record su group members (5.2.7)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{'toggle': 'cis_restrict_su', 'status': 'failed',
+                            'detail': cis_su_group ~ ' should be empty, it has: ' ~ ansible_facts.getent_group[cis_su_group][2]}] }}
+      when:
+        - __cis_rule_state['cis_restrict_su'].enabled
+        - (ansible_facts.getent_group[cis_su_group] | default(['', '', '']))[2] | default('') | length > 0
+
+    - name: Record sudo results (5.2)
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: record.yml
+      vars:
+        __cis_results:
+          - result: "{{ __cis_sudo_defaults }}"
+            what: update {{ __cis_ubuntu_2604_sudoers_file }}
+          - result: "{{ __cis_sudo_rsyslog }}"
+            what: send authpriv to {{ cis_sudo_logfile }} with rsyslog (sudo-rs)
+            toggles: [cis_set_sudo_logfile]
+          - result: "{{ __cis_sudo_logfile_perms }}"
+            what: set {{ cis_sudo_logfile }} to {{ cis_sudo_logfile_owner }}:{{ cis_sudo_logfile_group }} {{ cis_sudo_logfile_mode }}
+            toggles: [cis_set_sudo_logfile]
+          - result: "{{ __cis_sudo_logrotate }}"
+            what: rotate {{ cis_sudo_logfile }} with logrotate
+            toggles: [cis_set_sudo_logfile]
+          - result: "{{ __cis_su_group }}"
+            what: create group {{ cis_su_group }}
+            toggles: [cis_restrict_su]
+          - result: "{{ __cis_su_pam }}"
+            what: update /etc/pam.d/su
+            toggles: [cis_restrict_su]

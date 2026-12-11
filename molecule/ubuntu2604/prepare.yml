@@ -1,0 +1,145 @@
+---
+# Audit the fresh VM before converge. It should find failures and change
+# nothing.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    home_tests:
+      - {name: cishome, mode: "0777"}
+      - {name: cishome2, mode: "1777"}
+    report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
+  tasks:
+    # 7.1.11 must not add the sticky bit to the first home, so 7.2.9 can set
+    # 0750. The second home already has the sticky bit, and 7.2.9 clears it.
+    # 1.2.1.11: a disabled deb822 source with several http URIs, one of them
+    # on a continuation line. Converge must change all of them in one run.
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: |
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu
+          # mirror note http://example.invalid/kept
+           http://security.ubuntu.com/ubuntu
+          Suites: resolute
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create interactive test users with world writable homes
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        shell: /bin/bash
+        create_home: true
+      loop: "{{ home_tests }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Set the test users' homes to 0777 and 1777
+      ansible.builtin.file:
+        path: "/home/{{ item.name }}"
+        mode: "{{ item.mode }}"
+      loop: "{{ home_tests }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Record the APT lists before the audit
+      ansible.builtin.command:
+        cmd: find /var/lib/apt/lists -type f -printf '%p %s %T@\n'
+      register: apt_lists_before
+      changed_when: false
+
+    - name: Audit the fresh VM
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_ubuntu_2604
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_dir }}"
+
+    - name: Record the APT lists after the audit
+      ansible.builtin.command:
+        cmd: find /var/lib/apt/lists -type f -printf '%p %s %T@\n'
+      register: apt_lists_after
+      changed_when: false
+
+    - name: Check the audit did not refresh the APT lists
+      ansible.builtin.assert:
+        that:
+          - apt_lists_before.stdout == apt_lists_after.stdout
+        fail_msg: APT lists changed during the audit run
+
+    - name: Read the audit report
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_dir ~ '/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the audit found failures and changed nothing
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.failed > 0
+          - audit_report.summary.changed == 0
+        fail_msg: "Unexpected audit summary: {{ audit_report.summary }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"
+
+    # auditd and aide are not installed on the fresh VM.
+    - name: Check the audit rows for packages that are not installed yet
+      vars:
+        row: "{{ dict(audit_report.rules | map(attribute='toggle') | zip(audit_report.rules)) }}"
+      ansible.builtin.assert:
+        that:
+          - row.cis_install_auditd.detail is search('would install auditd')
+          - row.cis_enable_auditd.status == 'failed'
+          - row.cis_enable_auditd.detail is search('auditd is not installed')
+          - row.cis_set_audit_log_dir_mode.status == 'failed'
+          - row.cis_set_audit_log_dir_mode.detail is search('auditd is not installed')
+          - row.cis_set_audit_log_group.status == 'skipped'
+          - row.cis_set_audit_log_group.detail is search('auditd is not installed')
+          - row.cis_set_audit_tools_mode.status == 'skipped'
+          - row.cis_set_audit_tools_mode.detail is search('auditd is not installed')
+          - row.cis_check_audit_rules_loaded.status == 'manual'
+          - row.cis_check_audit_rules_loaded.detail is search('auditd is not installed')
+          - row.cis_enable_aide_check.status == 'failed'
+          - row.cis_enable_aide_check.detail is search('aide is not installed')
+          - row.cis_enable_pwquality_dictcheck.status == 'passed'
+          - row.cis_enable_pwquality_enforcing.status == 'passed'
+        fail_msg: >-
+          {{ ['cis_install_auditd', 'cis_enable_auditd', 'cis_set_audit_log_dir_mode', 'cis_set_audit_log_group',
+              'cis_set_audit_tools_mode', 'cis_check_audit_rules_loaded', 'cis_enable_aide_check',
+              'cis_enable_pwquality_dictcheck', 'cis_enable_pwquality_enforcing'] | map('extract', row) | list | to_json }}
+
+    - name: Look for files the role would write
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/modprobe.d/cis_hardening.conf
+        - /etc/sysctl.d/99-cis_hardening.conf
+      register: audit_files
+
+    - name: Check the audit wrote nothing
+      ansible.builtin.assert:
+        that:
+          - audit_files.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: "Audit mode wrote {{ audit_files.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+        success_msg: Audit mode left the host unchanged
+
+    - name: Put a known /dev/shm line in fstab
+      ansible.posix.mount:
+        path: /dev/shm
+        src: tmpfs
+        fstype: tmpfs
+        opts: defaults
+        dump: 1
+        passno: 2
+        state: present
+
+    # 5.1.2 and 5.1.3: loosen one public host key, so verify can show that the
+    # role sets the public keys (and not only the private keys).
+    - name: Make one SSH public host key writable by everyone
+      ansible.builtin.file:
+        path: /etc/ssh/ssh_host_ed25519_key.pub
+        mode: "0666"

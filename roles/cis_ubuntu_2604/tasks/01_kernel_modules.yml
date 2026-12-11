@@ -1,0 +1,8 @@
+---
+- name: Filesystem kernel modules
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: kernel_modules.yml
+  vars:
+    __cis_kernel_modules: "{{ __cis_ubuntu_2604_kernel_modules }}"
+    __cis_modprobe_file: "{{ __cis_ubuntu_2604_modprobe_file }}"
