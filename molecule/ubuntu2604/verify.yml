@@ -818,7 +818,7 @@
         - name: Check the run stopped with the rule and the fix in the message
           ansible.builtin.assert:
             that:
-              - ansible_failed_result.msg is search('5.1.4 cis_configure_sshd_access')
+              - ansible_failed_result.msg is search('5.1.5 cis_configure_sshd_access')
               - ansible_failed_result.msg is search('Nothing was changed')
               - ansible_failed_result.msg is search('cis_allow_connection_lockout')
             fail_msg: "{{ ansible_failed_result.msg }}"
