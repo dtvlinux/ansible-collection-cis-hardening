@@ -6,7 +6,7 @@ Terms such as ufw, PAM and single-user mode are explained in the [glossary](#glo
 
 CIS is the Center for Internet Security, a non-profit that publishes security settings guides. A benchmark is one of those guides, written for one operating system. Each item in it is a rule with an ID such as 5.1.20. Hardening means changing a system's settings to make it harder to attack.
 
-This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 and a role for the CIS Debian Linux 12 Benchmark v2.0.0.
+This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, a role for the CIS Debian Linux 12 Benchmark v2.0.0 and a role for the CIS Debian Linux 13 Benchmark v1.1.0.
 
 A guide to this collection is on [dtvlinux.com](https://dtvlinux.com/automation/ansible/cis-hardening/).
 
@@ -19,6 +19,7 @@ This is a hobby project. Support is best effort only, through the [contact page]
 | Ubuntu 24.04 LTS (noble) | CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0 | `cis_ubuntu_2404` |
 | Ubuntu 22.04 LTS (jammy) | CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 | `cis_ubuntu_2204` |
 | Debian 12 (bookworm) | CIS Debian Linux 12 Benchmark v2.0.0 | `cis_debian_12` |
+| Debian 13 (trixie) | CIS Debian Linux 13 Benchmark v1.1.0 | `cis_debian_13` |
 
 ## What it does and why
 
@@ -38,13 +39,13 @@ Some rules change how you log in to the host, for example SSH, sudo, the firewal
 ## Requirements
 
 - A control node: the computer you run Ansible from. It needs ansible-core 2.17 or later.
-- One or more managed hosts running Ubuntu 24.04 LTS, Ubuntu 22.04 LTS or Debian 12. Each role stops at the start on any other system.
+- One or more managed hosts running Ubuntu 24.04 LTS, Ubuntu 22.04 LTS, Debian 12 or Debian 13. Each role stops at the start on any other system.
 - An SSH login on each managed host for an account that can use sudo. The play sets `become: true`, which makes Ansible run its tasks as root through sudo.
 - The `ansible.posix` (1.5.4 or later) and `community.general` (8.0.0 or later) collections. `ansible-galaxy` installs them with this collection.
 
 ## Quick start
 
-This example audits one host first and then applies the rules. You need an Ubuntu 24.04 LTS host that you can log in to over SSH with an account that can use sudo. Use a test host the first time. For an Ubuntu 22.04 LTS host, use the role `dtvlinux.cis_hardening.cis_ubuntu_2204` in step 3, and for a Debian 12 host use `dtvlinux.cis_hardening.cis_debian_12`.
+This example audits one host first and then applies the rules. You need an Ubuntu 24.04 LTS host that you can log in to over SSH with an account that can use sudo. Use a test host the first time. For an Ubuntu 22.04 LTS host, use the role `dtvlinux.cis_hardening.cis_ubuntu_2204` in step 3, for a Debian 12 host use `dtvlinux.cis_hardening.cis_debian_12`, and for a Debian 13 host use `dtvlinux.cis_hardening.cis_debian_13`.
 
 ### 1. Install the collection on your control node
 
@@ -172,6 +173,7 @@ See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_gui
 - `cis_ubuntu_2404`: the role that checks and hardens Ubuntu 24.04 LTS hosts against the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/) lists every variable.
 - `cis_ubuntu_2204`: the role that checks and hardens Ubuntu 22.04 LTS hosts against the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2204/) lists every variable.
 - `cis_debian_12`: the role that checks and hardens Debian 12 hosts against the CIS Debian Linux 12 Benchmark v2.0.0. Its toggles have the same names as the `cis_ubuntu_2404` toggles, because the two benchmarks have the same rules. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_12/) lists every variable.
+- `cis_debian_13`: the role that checks and hardens Debian 13 hosts against the CIS Debian Linux 13 Benchmark v1.1.0. Rules that are the same as in the Debian 12 benchmark keep the `cis_debian_12` toggle names, so your variables carry over. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_13/) lists every variable.
 - `cis_common`: code that the operating system roles share. You do not run it yourself.
 - `apparmor_mode`: a module that sets every AppArmor profile in `/etc/apparmor.d/` to enforce mode or complain mode. The Ubuntu and Debian roles use it. See the [module documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/module/apparmor_mode/).
 - `sudoers_passwordless`: a module that finds sudo settings which let a user run commands without typing a password (the `NOPASSWD` tag and the `!authenticate` option) and removes them. Users and groups you list are skipped. The module checks each changed file with `visudo`, the sudo syntax checker, and restores the files if a change fails. The Ubuntu and Debian roles use it for rules 5.2.4 and 5.2.5.
@@ -186,14 +188,14 @@ The role documentation has the full list. These five are the ones most people se
 - `cis_report_dir` (default empty): a folder on the control node where the role writes the report as JSON and CSV files, one pair per host. When empty, the report appears only in the play output. A relative path starts from the folder that holds the playbook. For example `reports` in `playbooks/harden.yml` writes to `playbooks/reports`. Use an absolute path to write somewhere else.
 - `cis_skip_rules_in_use` (default `true`): some rules block a kernel module (a driver or filesystem type). Blocking a module that the host still uses can break software or stop the host booting. For example, snapd uses squashfs. When `true`, the role skips those rules and the report shows them as skipped with the reason. When `false`, the role applies them and the report shows a warning. The role always skips the `fat` module when the host uses it for its boot partition, because blocking it can stop the host booting.
 
-Every rule has a toggle: a variable that turns that rule on or off. The name says what the rule does, for example `cis_disable_cramfs` or `cis_remove_telnet_client`. If you do not set a toggle, `cis_level` and `cis_profile` decide whether the rule runs. Set it to `true` to always run the rule, or to `false` to never run it. The role documentation for [cis_ubuntu_2404](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/), [cis_debian_12](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_12/) and [cis_ubuntu_2204](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2204/) lists every toggle with its CIS ID and level.
+Every rule has a toggle: a variable that turns that rule on or off. The name says what the rule does, for example `cis_disable_cramfs` or `cis_remove_telnet_client`. If you do not set a toggle, `cis_level` and `cis_profile` decide whether the rule runs. Set it to `true` to always run the rule, or to `false` to never run it. The role documentation for [cis_ubuntu_2404](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2404/), [cis_debian_12](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_12/), [cis_debian_13](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_13/) and [cis_ubuntu_2204](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2204/) lists every toggle with its CIS ID and level.
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
 | CIS | Center for Internet Security, the non-profit that publishes the benchmark. |
-| Benchmark | A CIS security settings guide for one operating system. This collection follows the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 and the CIS Debian Linux 12 Benchmark v2.0.0. |
+| Benchmark | A CIS security settings guide for one operating system. This collection follows the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, the CIS Debian Linux 12 Benchmark v2.0.0 and the CIS Debian Linux 13 Benchmark v1.1.0. |
 | Rule | One item in the benchmark, with an ID such as 5.1.20. |
 | Level 1 and Level 2 | Level 1 is the baseline. Level 2 adds stricter rules that can reduce functionality and includes all of Level 1. |
 | Profile | Server or Workstation. Some rules differ for each. |

@@ -63,6 +63,13 @@ options:
       - The main sudoers file.
     type: path
     default: /etc/sudoers
+  visudo:
+    description:
+      - The sudo syntax checker to run, as a command name found on the PATH or a full path.
+      - Use C(visudo-rs) or C(/usr/lib/cargo/bin/visudo) on a host that uses sudo-rs, which has no C(visudo).
+    type: str
+    default: visudo
+    version_added: "1.1.0"
 attributes:
   check_mode:
     support: full
@@ -82,7 +89,7 @@ notes:
   - C(visudo -cf) on one file warns about an alias that is defined in another file but does not reject it,
     so a drop-in that uses an alias from the main file passes the per-file check. The whole configuration check catches real errors.
   - A user specification or Defaults line that was split with a trailing backslash becomes one line when it is edited.
-  - Requires C(visudo) when files are changed.
+  - Requires the syntax checker in I(visudo) when files are changed.
 '''
 
 EXAMPLES = r'''
@@ -580,8 +587,17 @@ class SudoersPasswordless:
             message += '. These could not be put back: ' + ', '.join(failed)
         self.module.fail_json(msg=message)
 
+    def visudo_path(self):
+        """The syntax checker from the visudo option: a full path is used as it is, a name is looked up on the PATH."""
+        name = self.module.params.get('visudo') or 'visudo'
+        if os.path.isabs(name):
+            if not os.access(name, os.X_OK):
+                self.module.fail_json(msg='The sudo syntax checker %s does not exist or cannot be run, nothing was changed' % name)
+            return name
+        return self.module.get_bin_path(name, True)
+
     def write_changes(self, changes, originals):
-        visudo = self.module.get_bin_path('visudo', True)
+        visudo = self.visudo_path()
         staged = {}
         try:
             for path, new_text in changes.items():
@@ -644,6 +660,7 @@ def main():
             exempt_groups=dict(type='list', elements='str', default=[]),
             account=dict(type='str'),
             path=dict(type='path', default='/etc/sudoers'),
+            visudo=dict(type='str', default='visudo'),
         ),
         supports_check_mode=True,
     )

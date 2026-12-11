@@ -1,0 +1,20 @@
+---
+# GNOME Display Manager (1.7). The apply tasks are in 08_gdm_apply.yml and are
+# included only when gdm3 is installed, so a server without GDM does not print
+# those tasks as skipped.
+- name: Report that GDM is not installed
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle in __cis_debian_13_gdm_toggles -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'passed', 'detail': 'gdm3 is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: "'gdm3' not in ansible_facts.packages"
+
+- name: GDM rules
+  ansible.builtin.include_tasks:
+    file: 08_gdm_apply.yml
+    apply:
+      tags: cis_debian_13_gnome
+  when: "'gdm3' in ansible_facts.packages"

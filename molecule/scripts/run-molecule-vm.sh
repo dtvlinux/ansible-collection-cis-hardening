@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
+# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04, Debian 12 or Debian 13).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-#                               [--firmware bios|uefi] [--release 24.04|22.04|debian12]
+#                               [--firmware bios|uefi] [--release 24.04|22.04|debian12|debian13]
 #                               [--disk 20]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -13,12 +13,13 @@
 #   keys/       SSH keypair
 #   runs/NAME/  overlay, seed, pid, socket, logs
 #
-# Release: the cloud image, Ubuntu 24.04 (default), Ubuntu 22.04 or debian12.
-# --release or MOLECULE_VM_RELEASE sets it. debian12 is the official Debian 12
-# (bookworm) "generic" cloud image, which has the full Debian kernel. Debian
-# publishes a SHA512SUMS file for it but no signature, so only the checksum is
-# checked. Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over
-# HTTP instead of HTTPS, for networks where apt cannot make TLS connections.
+# Release: the cloud image, Ubuntu 24.04 (default), Ubuntu 22.04, debian12 or
+# debian13. --release or MOLECULE_VM_RELEASE sets it. debian12 and debian13 are
+# the official Debian 12 (bookworm) and Debian 13 (trixie) "generic" cloud
+# images, which have the full Debian kernel. Debian publishes a SHA512SUMS
+# file for them but no signature, so only the checksum is checked.
+# Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over HTTP
+# instead of HTTPS, for networks where apt cannot make TLS connections.
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).
@@ -68,11 +69,11 @@ read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
-Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04 or Debian 12).
+Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, Ubuntu 22.04, Debian 12 or Debian 13).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-                              [--firmware bios|uefi] [--release 24.04|22.04|debian12]
+                              [--firmware bios|uefi] [--release 24.04|22.04|debian12|debian13]
                               [--disk 20]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -180,7 +181,12 @@ parse_args() {
       IMAGE_BASE_URL="https://cloud.debian.org/images/cloud/bookworm/latest"
       SUMS_NAME=SHA512SUMS
       ;;
-    *) die "--release must be 24.04, 22.04 or debian12 (got: $RELEASE)" ;;
+    debian13)
+      IMAGE_NAME="debian-13-generic-amd64.qcow2"
+      IMAGE_BASE_URL="https://cloud.debian.org/images/cloud/trixie/latest"
+      SUMS_NAME=SHA512SUMS
+      ;;
+    *) die "--release must be 24.04, 22.04, debian12 or debian13 (got: $RELEASE)" ;;
   esac
 }
 
@@ -225,7 +231,7 @@ ensure_image() {
   if [ "$RELEASE" = 24.04 ] && [ ! -f "$sums" ] && [ -f "$imgdir/SHA256SUMS" ] && [ -f "$imgdir/SHA256SUMS.gpg" ]; then
     sums="$imgdir/SHA256SUMS"
   fi
-  # The Debian image is bookworm/latest, so a re-downloaded image can be newer
+  # The Debian images are bookworm/latest and trixie/latest, so a re-downloaded image can be newer
   # than the cached SHA512SUMS. Download the sums again whenever the image is
   # (re)downloaded.
   if [ ! -f "$sums" ] || { [ "$signed" = true ] && [ ! -f "$sums.gpg" ]; } \
@@ -293,7 +299,7 @@ USERDATA
   # MOLECULE_APT_HTTP=1: fetch Debian packages over plain HTTP. Some networks
   # (for example a proxy that breaks apt's TLS handshake) need this. apt still
   # checks the archive signatures, so the packages are verified either way.
-  if [ "${MOLECULE_APT_HTTP:-0}" = 1 ] && [ "$RELEASE" = debian12 ]; then
+  if [ "${MOLECULE_APT_HTTP:-0}" = 1 ] && [[ "$RELEASE" == debian1[23] ]]; then
     # runcmd runs after cloud-init writes the APT mirror files.
     cat >> "$rdir/user-data" <<'APTHTTP'
   - sed -i 's|https://|http://|' /etc/apt/mirrors/debian.list /etc/apt/mirrors/debian-security.list

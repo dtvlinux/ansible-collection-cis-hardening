@@ -361,3 +361,21 @@ def test_failed_replace_puts_files_back(tmp_path, monkeypatch):
 def test_users_without_password_through_a_user_alias(tmp_path):
     entries = plan(tmp_path, 'User_Alias ADM = alice, bob\nADM ALL=(ALL) NOPASSWD: ALL\n')[1]
     assert entries[0]['users_without_password'] == ['alice']
+
+
+def test_visudo_option_name(tmp_path):
+    (tmp_path / 'sudoers').write_text('alice ALL=(ALL) NOPASSWD: ALL\n')
+    module = FakeModule(tmp_path)
+    module.params['visudo'] = 'visudo-rs'
+    with pytest.raises(Exited):
+        sp.SudoersPasswordless(module).run()
+    assert ['/usr/sbin/visudo-rs', '-c', '-f', str(tmp_path / 'sudoers')] in module.commands
+
+
+def test_visudo_option_missing_full_path(tmp_path):
+    (tmp_path / 'sudoers').write_text('alice ALL=(ALL) NOPASSWD: ALL\n')
+    module = FakeModule(tmp_path)
+    module.params['visudo'] = str(tmp_path / 'no-such-visudo')
+    with pytest.raises(Failed, match='cannot be run'):
+        sp.SudoersPasswordless(module).run()
+    assert (tmp_path / 'sudoers').read_text() == 'alice ALL=(ALL) NOPASSWD: ALL\n'

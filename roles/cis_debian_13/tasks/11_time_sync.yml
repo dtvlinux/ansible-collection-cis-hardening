@@ -1,0 +1,145 @@
+---
+# 2.3.1.1 (one time daemon) is done in the package section. The enable rules
+# (2.3.2.2, 2.3.3.3) are done in the services section.
+- name: Configure systemd-timesyncd (2.3.2.1)
+  when: __cis_rule_state['cis_configure_timesyncd'].enabled
+  block:
+    - name: Create the systemd-timesyncd drop-in directory (2.3.2.1)
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      register: __cis_timesyncd_dir
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set the systemd-timesyncd time servers (2.3.2.1)
+      community.general.ini_file:
+        path: /etc/systemd/timesyncd.conf.d/60-cis_hardening.conf
+        section: Time
+        option: NTP
+        value: "{{ __cis_debian_13_ntp_addrs }}"
+        mode: "0644"
+        create: true
+        owner: root
+        group: root
+      register: __cis_timesyncd_conf
+      notify: Restart time synchronization service
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that chrony is not installed (2.3.3)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_configure_chrony', 'status': 'failed', 'detail': 'chrony is not installed'},
+                       {'toggle': 'cis_run_chrony_as_chrony_user', 'status': 'failed', 'detail': 'chrony is not installed'}] }}
+  when:
+    - cis_ntp_daemon == 'chrony'
+    - "'chrony' not in ansible_facts.packages"
+
+- name: Configure chrony (2.3.3)
+  when:
+    - cis_ntp_daemon == 'chrony'
+    - "'chrony' in ansible_facts.packages"
+  block:
+    - name: Create the chrony sources.d directory (2.3.3.1)
+      ansible.builtin.file:
+        path: /etc/chrony/sources.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      register: __cis_chrony_sources_dir
+      when: __cis_rule_state['cis_configure_chrony'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Read sources.d from chrony.conf (2.3.3.1)
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: '^sourcedir /etc/chrony/sources.d'
+        line: 'sourcedir /etc/chrony/sources.d'
+        insertafter: '^confdir /etc/chrony/conf.d'
+      register: __cis_chrony_sourcedir
+      when: __cis_rule_state['cis_configure_chrony'].enabled
+      notify: Restart time synchronization service
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Comment out the default pool and server lines (2.3.3.1)
+      ansible.builtin.replace:
+        path: /etc/chrony/chrony.conf
+        regexp: '^(pool|server)\s'
+        replace: '# \g<0>'
+      register: __cis_chrony_defaults
+      when: __cis_rule_state['cis_configure_chrony'].enabled
+      notify: Restart time synchronization service
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Set the chrony time servers (2.3.3.1)
+      ansible.builtin.template:
+        src: etc/chrony/sources.d/60-cis_hardening.conf.j2
+        dest: /etc/chrony/sources.d/60-cis_hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: __cis_chrony_sources
+      when: __cis_rule_state['cis_configure_chrony'].enabled
+      notify: Restart time synchronization service
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Create the chrony conf.d directory (2.3.3.2)
+      ansible.builtin.file:
+        path: /etc/chrony/conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      register: __cis_chrony_conf_dir
+      when: __cis_rule_state['cis_run_chrony_as_chrony_user'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Run chrony as _chrony (2.3.3.2)
+      ansible.builtin.copy:
+        dest: /etc/chrony/conf.d/60-cis_hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: user _chrony
+      register: __cis_chrony_user
+      when: __cis_rule_state['cis_run_chrony_as_chrony_user'].enabled
+      notify: Restart time synchronization service
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Let the _chrony group read chrony.keys (2.3.3.2)
+      ansible.builtin.file:
+        path: /etc/chrony/chrony.keys
+        owner: root
+        group: _chrony
+        mode: "0640"
+      register: __cis_chrony_keys
+      when: __cis_rule_state['cis_run_chrony_as_chrony_user'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record time synchronization results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - {result: "{{ __cis_timesyncd_dir | default({}) }}", what: create /etc/systemd/timesyncd.conf.d, toggles: [cis_configure_timesyncd]}
+      - {result: "{{ __cis_timesyncd_conf | default({}) }}", what: update the timesyncd drop-in, toggles: [cis_configure_timesyncd]}
+      - {result: "{{ __cis_chrony_sources_dir | default({}) }}", what: create /etc/chrony/sources.d, toggles: [cis_configure_chrony]}
+      - {result: "{{ __cis_chrony_sourcedir | default({}) }}", what: update chrony.conf sourcedir, toggles: [cis_configure_chrony]}
+      - {result: "{{ __cis_chrony_defaults | default({}) }}", what: comment out default sources, toggles: [cis_configure_chrony]}
+      - {result: "{{ __cis_chrony_sources | default({}) }}", what: update the chrony sources, toggles: [cis_configure_chrony]}
+      - {result: "{{ __cis_chrony_conf_dir | default({}) }}", what: create /etc/chrony/conf.d, toggles: [cis_run_chrony_as_chrony_user]}
+      - {result: "{{ __cis_chrony_user | default({}) }}", what: set user _chrony, toggles: [cis_run_chrony_as_chrony_user]}
+      - {result: "{{ __cis_chrony_keys | default({}) }}", what: set chrony.keys access, toggles: [cis_run_chrony_as_chrony_user]}

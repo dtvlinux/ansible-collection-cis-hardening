@@ -1,0 +1,238 @@
+---
+# PAM (5.3). Profiles live in /usr/share/pam-configs and pam-auth-update
+# writes /etc/pam.d/common-*. The checks at the end read common-* to report.
+- name: Write the pam-auth-update profiles (5.3.2.2, 5.3.2.4, 5.3.3.3)
+  ansible.builtin.copy:
+    dest: /usr/share/pam-configs/{{ item.name }}
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_debian_13_pam_profiles }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.toggles | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+  register: __cis_pam_profiles
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Remove nullok and remember from the unix profile (5.3.3.4.1, 5.3.3.4.2)
+  ansible.builtin.replace:
+    path: /usr/share/pam-configs/unix
+    regexp: '(pam_unix\.so\b[^\n]*?)\s+{{ item.arg }}\b'
+    replace: '\1'
+  loop:
+    - {toggle: cis_remove_pam_unix_nullok, arg: nullok}
+    - {toggle: cis_remove_pam_unix_remember, arg: 'remember=\d+'}
+  loop_control:
+    label: "{{ item.toggle }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pam_unix_profile
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the PAM common files (5.3.2)
+  ansible.builtin.slurp:
+    src: /etc/pam.d/common-{{ item }}
+  loop: [auth, account, password, session]
+  register: __cis_pam_common_before
+  check_mode: false
+
+- name: Work out the profiles to enable (5.3.2)
+  ansible.builtin.set_fact:
+    __cis_pam_wanted: >-
+      {{ __cis_debian_13_pam_enable | selectattr('toggle', 'in', __cis_on) | map(attribute='profile') | list }}
+    __cis_pam_text: >-
+      {{ __cis_pam_common_before.results | map(attribute='content') | map('b64decode') | join('\n') }}
+  vars:
+    __cis_on: "{{ __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+
+- name: Run pam-auth-update (5.3.2)
+  ansible.builtin.command:
+    argv: "{{ ['pam-auth-update', '--enable'] + __cis_pam_wanted }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  register: __cis_pam_update
+  changed_when: true
+  when:
+    - not __cis_audit
+    - __cis_pam_wanted | length > 0
+    - (__cis_pam_profiles is changed) or (__cis_pam_unix_profile is changed)
+      or ('pam_faillock.so' not in __cis_pam_text and 'faillock' in __cis_pam_wanted)
+      or ('pam_pwquality.so' not in __cis_pam_text and 'pwquality' in __cis_pam_wanted)
+      or ('pam_pwhistory.so' not in __cis_pam_text and 'pwhistory' in __cis_pam_wanted)
+      or ('pam_unix.so' not in __cis_pam_text and 'unix' in __cis_pam_wanted)
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set faillock options (5.3.3.1)
+  ansible.builtin.lineinfile:
+    path: /etc/security/faillock.conf
+    regexp: '^\s*#?\s*{{ item.key }}\b'
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_debian_13_faillock }}"
+  loop_control:
+    label: "{{ item.line }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_faillock_conf
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set pwquality options (5.3.3.2)
+  ansible.builtin.lineinfile:
+    path: "{{ __cis_debian_13_pwquality_file }}"
+    regexp: '^\s*{{ item.key }}\b'
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_debian_13_pwquality }}"
+  loop_control:
+    label: "{{ item.line }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pwquality_conf
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# The directory is missing until libpam-pwquality is installed, and find
+# warns about a missing path.
+- name: Check for /etc/security/pwquality.conf.d (5.3.3.2)
+  ansible.builtin.stat:
+    path: /etc/security/pwquality.conf.d
+  register: __cis_pwquality_dir
+  check_mode: false
+
+- name: Find other pwquality files (5.3.3.2)
+  ansible.builtin.find:
+    paths: /etc/security/pwquality.conf.d
+    patterns: "*.conf"
+    excludes: "{{ __cis_debian_13_pwquality_file | basename }}"
+  register: __cis_pwquality_files
+  when: __cis_pwquality_dir.stat.isdir | default(false)
+  check_mode: false
+
+- name: Check for /etc/security/pwquality.conf (5.3.3.2)
+  ansible.builtin.stat:
+    path: /etc/security/pwquality.conf
+  register: __cis_pwquality_main
+  check_mode: false
+
+# Lines elsewhere would fight with ours, so comment them out. The main file
+# is left out when it does not exist yet, for example before libpam-pwquality
+# is installed.
+- name: Comment out other pwquality settings (5.3.3.2)
+  ansible.builtin.replace:
+    path: "{{ item.0 }}"
+    regexp: '^(\s*{{ item.1.key }}\b{{ item.1.match | default("") }}.*)$'
+    replace: '# \1'
+  loop: >-
+    {{ ((['/etc/security/pwquality.conf'] if __cis_pwquality_main.stat.exists else [])
+       + __cis_pwquality_files.files | default([]) | map(attribute='path') | list)
+       | product(__cis_debian_13_pwquality
+                 + [{'toggle': 'cis_enable_pwquality_dictcheck', 'key': 'dictcheck', 'match': '\s*=\s*0\b'},
+                    {'toggle': 'cis_enable_pwquality_enforcing', 'key': 'enforcing', 'match': '\s*=\s*0\b'}]
+                 + (['dcredit', 'ucredit', 'lcredit', 'ocredit'] | map('community.general.dict_kv', 'key')
+                    | map('combine', {'toggle': 'cis_set_pwquality_complexity'}) | list)) | list }}
+  loop_control:
+    label: "{{ item.0 | basename }} {{ item.1.key }}"
+  when: __cis_rule_state[item.1.toggle].enabled
+  register: __cis_pwquality_other
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the PAM common files and profiles after the changes (5.3)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      grep -H -- '' /etc/pam.d/common-auth /etc/pam.d/common-account /etc/pam.d/common-password
+      /etc/pam.d/common-session | grep -v ':\s*#'; true;
+      grep -HP -- '\bpam_pwquality\.so\b' /usr/share/pam-configs/* | grep -v ':\s*#'; true
+    executable: /bin/bash
+  register: __cis_pam_after
+  changed_when: false
+  check_mode: false
+
+- name: Record PAM checks (5.3)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set lines = __cis_pam_after.stdout_lines | default([]) -%}
+      {%- set f = namespace(auth=[], account=[], password=[], session=[], cfg=[]) -%}
+      {%- for l in lines -%}
+      {%- if l.startswith('/etc/pam.d/common-auth:') -%}{%- set f.auth = f.auth + [l] -%}
+      {%- elif l.startswith('/etc/pam.d/common-account:') -%}{%- set f.account = f.account + [l] -%}
+      {%- elif l.startswith('/etc/pam.d/common-password:') -%}{%- set f.password = f.password + [l] -%}
+      {%- elif l.startswith('/etc/pam.d/common-session:') -%}{%- set f.session = f.session + [l] -%}
+      {%- else -%}{%- set f.cfg = f.cfg + [l] -%}{%- endif -%}
+      {%- endfor -%}
+      {%- set unix_pw = f.password | select('search', 'pam_unix\\.so') | list -%}
+      {%- set unix_all = (f.auth + f.account + f.password + f.session) | select('search', 'pam_unix\\.so') | list -%}
+      {%- set hist = f.password | select('search', 'pam_pwhistory\\.so') | list -%}
+      {%- set hist_n = (hist | first | default('') | regex_search('remember=([0-9]+)', '\\1') | default(['0'], true) | first) | int -%}
+      {%- set unix_files = [f.auth, f.account, f.password, f.session] | map('select', 'search', 'pam_unix\\.so')
+            | map('list') | select('equalto', []) | list | length == 0 -%}
+      {%- set faillock_ok = (f.auth | select('search', 'pam_faillock\\.so') | list | length >= 2)
+            and (f.account | select('search', 'pam_faillock\\.so') | list | length > 0) -%}
+      {%- set pwq = f.password | select('search', 'pam_pwquality\\.so') | list -%}
+      {%- set weak_hash = unix_pw | reject('search', '\\b(sha512|yescrypt)\\b') | list -%}
+      {%- set no_authtok = unix_pw | reject('search', '\\buse_authtok\\b') | list -%}
+      {%- set checks = [
+            ('cis_enable_pam_unix', unix_files, 'pam_unix.so is missing from a common file'),
+            ('cis_enable_pam_faillock', faillock_ok, 'pam_faillock.so is missing from common-auth or common-account'),
+            ('cis_enable_pam_pwquality', pwq | length > 0, 'pam_pwquality.so is missing from common-password'),
+            ('cis_enable_pam_pwhistory', hist | length > 0, 'pam_pwhistory.so is missing from common-password'),
+            ('cis_set_pwhistory_remember', hist_n >= cis_pwhistory_remember | int,
+             'pam_pwhistory remember is below ' ~ cis_pwhistory_remember),
+            ('cis_set_pwhistory_root', hist | select('search', 'enforce_for_root') | list | length > 0,
+             'pam_pwhistory has no enforce_for_root'),
+            ('cis_set_pwhistory_use_authtok', hist | select('search', 'use_authtok') | list | length > 0,
+             'pam_pwhistory has no use_authtok'),
+            ('cis_remove_pam_unix_nullok', unix_all | select('search', '\\bnullok\\b') | list | length == 0,
+             'pam_unix.so has nullok'),
+            ('cis_remove_pam_unix_remember', unix_all | select('search', '\\bremember=') | list | length == 0,
+             'pam_unix.so has remember'),
+            ('cis_set_pam_unix_hashing', unix_pw | length > 0 and weak_hash | length == 0,
+             'pam_unix.so password line has no sha512 or yescrypt'),
+            ('cis_set_pam_unix_use_authtok', unix_pw | length > 0 and no_authtok | length == 0,
+             'pam_unix.so password line has no use_authtok'),
+            ('cis_set_pwquality_complexity', f.cfg | select('search', '\\b(minclass|[dulo]credit)') | list | length == 0,
+             'pam_pwquality arguments set complexity in a profile')] -%}
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for t, ok, why in checks if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed' if ok else 'failed', 'detail': 'checked /etc/pam.d/common-*' if ok else why}] -%}
+      {%- endfor -%}
+      {#- 5.3.3.2.6, 5.3.3.2.7: an =0 line in a pwquality file is a row from the
+          comment-out task below. Here the module arguments are checked. -#}
+      {%- for t, key in [('cis_enable_pwquality_dictcheck', 'dictcheck'), ('cis_enable_pwquality_enforcing', 'enforcing')]
+            if __cis_rule_state[t].enabled -%}
+      {%- set bad = pwq | select('search', '\\b' ~ key ~ '\\s*=\\s*0\\b') | list -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if bad else 'passed',
+            'detail': ('pam_pwquality.so has ' ~ key ~ '=0 in common-password') if bad
+                      else 'no ' ~ key ~ '=0 in common-password or the pwquality files'}] -%}
+      {%- endfor -%}
+      {%- if __cis_rule_state['cis_set_pwquality_complexity'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_pwquality_complexity', 'status': 'manual',
+            'detail': 'minclass is ' ~ cis_pwquality_minclass ~ ' (cis_pwquality_minclass). Check it matches site policy,'
+                      ~ ' or set cis_pwquality_minclass to the value policy needs'}] -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Record PAM results (5.3)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_pam_profiles }}"
+        what: write the pam-auth-update profile
+      - result: "{{ __cis_pam_unix_profile }}"
+        what: update /usr/share/pam-configs/unix
+      - result: "{{ __cis_faillock_conf }}"
+        what: update /etc/security/faillock.conf
+      - result: "{{ __cis_pwquality_conf }}"
+        what: update {{ __cis_debian_13_pwquality_file }}
+      - result: "{{ __cis_pwquality_other }}"
+        what: comment out the setting

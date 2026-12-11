@@ -1,0 +1,106 @@
+---
+# Make the VM a sudo-rs only host: install sudo-rs, then remove the classic
+# sudo package. Then add an /etc/sudoers-rs without @includedir, so the role
+# must write its sudo defaults there (5.2.2, 5.2.6). Also make apt use a
+# proxy through Proxy-Auto-Detect and add an http source, so the https rules
+# (1.2.1.10, 1.2.1.11) must leave the sources alone.
+- name: Prepare a sudo-rs only host
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    # sudo-rs is not installed yet.
+    ansible_become_exe: sudo
+  tasks:
+    - name: Set the VM clock from the controller
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
+    - name: Install sudo-rs
+      ansible.builtin.apt:
+        name: sudo-rs
+        state: present
+        update_cache: true
+
+    - name: Remove the classic sudo package
+      ansible.builtin.apt:
+        name: sudo
+        state: absent
+      environment:
+        # The sudo package refuses removal when root has no password.
+        SUDO_FORCE_REMOVE: "yes"
+
+- name: Check the host is sudo-rs only
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Look for the sudo commands
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/usr/bin/sudo, /usr/sbin/visudo, /usr/bin/sudo-rs, /usr/bin/visudo-rs]
+      register: sudo_cmds
+
+    - name: Check only the sudo-rs commands exist
+      ansible.builtin.assert:
+        that:
+          - sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list == ['/usr/bin/sudo-rs', '/usr/bin/visudo-rs']
+        fail_msg: "{{ sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Add sudoers-rs and an APT proxy
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Add an /etc/sudoers-rs that does not include /etc/sudoers.d
+      ansible.builtin.copy:
+        dest: /etc/sudoers-rs
+        # secure_path as in Debian's /etc/sudoers, so root commands in /usr/sbin are found.
+        content: |
+          Defaults env_reset
+          Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          root ALL=(ALL:ALL) ALL
+          molecule ALL=(ALL:ALL) NOPASSWD: ALL
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo-rs -cf %s
+
+    - name: Add a proxy detect script that always answers DIRECT
+      ansible.builtin.copy:
+        dest: /usr/local/bin/cis-test-proxy-detect
+        content: |
+          #!/bin/sh
+          echo DIRECT
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Make apt use the proxy detect script
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/01cis-test-proxy
+        content: |
+          Acquire::http::Proxy-Auto-Detect "/usr/local/bin/cis-test-proxy-detect";
+          Acquire::http::ProxyAutoDetect "/usr/local/bin/cis-test-proxy-detect";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: "{{ cis_test_source }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        cis_test_source: |
+          Types: deb
+          URIs: http://deb.debian.org/debian http://ftp.debian.org/debian
+          Suites: trixie
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
