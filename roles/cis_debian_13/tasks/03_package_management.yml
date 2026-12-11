@@ -180,8 +180,9 @@
 
 # 1.2.1.10, 1.2.1.11: http:// repositories are changed to https://. The mirror
 # must serve https, or apt cannot fetch from it. When apt goes through an http
-# proxy or an apt-cacher-ng cache (port 3142), https would bypass or break it,
-# so nothing is changed and the rules show as manual.
+# proxy (Acquire::http::Proxy or Proxy-Auto-Detect) or an apt-cacher-ng cache
+# (port 3142), https would bypass or break it, so nothing is changed and the
+# rules show as manual.
 - name: Read the APT proxy settings (1.2.1.10, 1.2.1.11)
   ansible.builtin.command:
     cmd: apt-config dump
@@ -222,6 +223,8 @@
 # One-line sources (deb lines) have one URI per line. deb822 sources can list
 # several URIs in one URIs field, on one line or on continuation lines that
 # start with a space, so every http:// in that field is changed in one pass.
+# A comment line (# in column 0) inside the field is kept as it is and does not
+# end the field.
 - name: Work out the https changes (1.2.1.10, 1.2.1.11)
   ansible.builtin.set_fact:
     __cis_apt_https_plan: >-
@@ -233,12 +236,13 @@
       {%- if r.item.kind == 'list' -%}
       {%- set l = l | regex_replace('^(\\s*deb(-src)?\\s+(\\[[^\\]]*\\]\\s+)?)http://', '\\1https://') -%}
       {%- else -%}
-      {%- if l is match('(?i)URIs:') -%}
+      {%- if l is match('#') -%}
+      {%- elif l is match('(?i)URIs:') -%}
       {%- set lines.in_uris = true -%}
       {%- elif l is not match('[ \\t]') -%}
       {%- set lines.in_uris = false -%}
       {%- endif -%}
-      {%- if lines.in_uris -%}
+      {%- if lines.in_uris and l is not match('#') -%}
       {%- set l = l | regex_replace('(?<=[\\s:])http://', 'https://') -%}
       {%- endif -%}
       {%- endif -%}
@@ -249,7 +253,7 @@
       {{ ns.out }}
     __cis_apt_https_proxy: >-
       {%- set proxy = __cis_apt_proxy_dump.stdout_lines | default([])
-            | select('match', '^Acquire::http::Proxy(::\\S+)? "(?!DIRECT"|false"|")') | map('regex_replace', ';$', '') | list -%}
+            | select('match', '^Acquire::http::Proxy(-Auto-Detect|::\\S+)? "(?!DIRECT"|false"|")') | map('regex_replace', ';$', '') | list -%}
       {{ proxy | join(', ') }}
 
 - name: Find apt-cacher-ng sources (1.2.1.10, 1.2.1.11)

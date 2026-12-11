@@ -11,7 +11,7 @@
         cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
       changed_when: false
 
-    - name: Apply the role at Level 2 Workstation
+    - name: Apply the role at Level 1 Server
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_debian_13
       vars:

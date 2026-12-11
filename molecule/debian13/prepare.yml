@@ -28,6 +28,7 @@
         content: |
           Types: deb
           URIs: http://deb.debian.org/debian http://ftp.debian.org/debian
+          # mirror note http://example.invalid/kept
            http://ftp.uk.debian.org/debian
           Suites: trixie
           Components: main

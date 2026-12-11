@@ -17,8 +17,9 @@
 # debian13. --release or MOLECULE_VM_RELEASE sets it. debian12 and debian13 are
 # the official Debian 12 (bookworm) and Debian 13 (trixie) "generic" cloud
 # images, which have the full Debian kernel. Debian publishes a SHA512SUMS
-# file for them but no signature, so only the checksum is checked. Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over
-# HTTP instead of HTTPS, for networks where apt cannot make TLS connections.
+# file for them but no signature, so only the checksum is checked.
+# Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over HTTP
+# instead of HTTPS, for networks where apt cannot make TLS connections.
 #
 # One VM per name. Use another name and port for a second run at the same
 # time (MOLECULE_VM_NAME and MOLECULE_SSH_PORT in molecule.yml).

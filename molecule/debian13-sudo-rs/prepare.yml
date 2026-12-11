@@ -1,6 +1,9 @@
 ---
 # Make the VM a sudo-rs only host: install sudo-rs, then remove the classic
-# sudo package. /etc/sudoers and /etc/sudoers.d stay, and sudo-rs reads them.
+# sudo package. Then add an /etc/sudoers-rs without @includedir, so the role
+# must write its sudo defaults there (5.2.2, 5.2.6). Also make apt use a
+# proxy through Proxy-Auto-Detect and add an http source, so the https rules
+# (1.2.1.10, 1.2.1.11) must leave the sources alone.
 - name: Prepare a sudo-rs only host
   hosts: all
   become: true
@@ -46,3 +49,54 @@
         that:
           - sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list == ['/usr/bin/sudo-rs', '/usr/bin/visudo-rs']
         fail_msg: "{{ sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Add sudoers-rs and an APT proxy
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Add an /etc/sudoers-rs that does not include /etc/sudoers.d
+      ansible.builtin.copy:
+        dest: /etc/sudoers-rs
+        content: |
+          root ALL=(ALL:ALL) ALL
+          molecule ALL=(ALL:ALL) NOPASSWD: ALL
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo-rs -cf %s
+
+    - name: Add a proxy detect script that always answers DIRECT
+      ansible.builtin.copy:
+        dest: /usr/local/bin/cis-test-proxy-detect
+        content: |
+          #!/bin/sh
+          echo DIRECT
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Make apt use the proxy detect script
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/01cis-test-proxy
+        content: |
+          Acquire::http::Proxy-Auto-Detect "/usr/local/bin/cis-test-proxy-detect";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: "{{ cis_test_source }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        cis_test_source: |
+          Types: deb
+          URIs: http://deb.debian.org/debian http://ftp.debian.org/debian
+          Suites: trixie
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg

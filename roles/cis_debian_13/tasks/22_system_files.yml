@@ -76,7 +76,7 @@
       {%- set ns = namespace(out=__cis_rows) -%}
       {%- set fix = 'failed' if __cis_audit else 'changed' -%}
       {%- set ww = __cis_world_writable.stdout_lines | default([]) | map('regex_replace', '^FIX ', '') | list -%}
-      {%- set uo = __cis_unowned.stdout_lines | default([]) | map('regex_replace', '^REVIEW ', '') | list -%}
+      {%- set uo = __cis_unowned.stdout_lines | default([]) | select | map('regex_replace', '^REVIEW ', '') | list -%}
       {%- set si = __cis_setid.stdout_lines | default([]) -%}
       {%- if __cis_world_writable.stdout_lines is defined -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_secure_world_writable', 'status': fix if ww else 'passed',

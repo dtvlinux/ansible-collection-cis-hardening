@@ -59,14 +59,41 @@
           - sudo_rows | selectattr('id', 'equalto', '5.2.1') | map(attribute='detail') | first == 'sudo-rs is installed'
         fail_msg: "{{ sudo_rows | to_json }}"
 
+    - name: Check the sudoers-rs warning (5.2.2, 5.2.6)
+      vars:
+        rows: "{{ converge_report.rules | selectattr('id', 'in', ['5.2.2', '5.2.6']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - rows | length == 2
+          - rows | map(attribute='warning') | select('search', '/etc/sudoers-rs does not include /etc/sudoers.d') | list | length == 2
+          - rows | map(attribute='status') | reject('in', ['passed', 'changed']) | list | length == 0
+        fail_msg: "{{ rows | to_json }}"
+
+    - name: Read the test APT source (1.2.1.11)
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/cis-test.sources
+      register: test_source
+
+    - name: Check the proxy guard left the sources alone (1.2.1.10, 1.2.1.11)
+      vars:
+        rows: "{{ (converge_report.rules + audit_report.rules) | selectattr('id', 'in', ['1.2.1.10', '1.2.1.11']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - "'URIs: http://deb.debian.org/debian http://ftp.debian.org/debian\n' in (test_source.content | b64decode)"
+          - rows | length == 4
+          - rows | map(attribute='status') | unique | list == ['manual']
+          - rows | map(attribute='detail') | select('search', 'Proxy-Auto-Detect') | list | length == 4
+        fail_msg: "{{ rows | to_json }}"
+
     - name: Read the sudo state
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
           echo "classic=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo 2>/dev/null | cut -c2)"
           echo "rs=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo-rs | cut -c2)"
-          echo "dropin=$(grep -E '^Defaults' /etc/sudoers.d/cis_hardening | LC_ALL=C sort | paste -sd,)"
-          echo "check=$(visudo-rs -c -f /etc/sudoers >/dev/null 2>&1 && echo ok)"
+          echo "main=$(grep -E '^Defaults' /etc/sudoers-rs | LC_ALL=C sort | paste -sd,)"
+          echo "dropin=$(test -e /etc/sudoers.d/cis_hardening && echo present)"
+          echo "check=$(visudo-rs -c -f /etc/sudoers-rs >/dev/null 2>&1 && echo ok)"
           echo "rsyslog=$(cat /etc/rsyslog.d/30-cis_hardening-sudo.conf)"
         executable: /bin/bash
       register: sudo_state
@@ -79,7 +106,8 @@
         that:
           - st.classic != 'i'
           - st.rs == 'i'
-          - st.dropin == 'Defaults timestamp_timeout=15,Defaults use_pty'
+          - st.main == 'Defaults timestamp_timeout=15,Defaults use_pty'
+          - st.dropin == ''
           - st.check == 'ok'
           - st.rsyslog == 'authpriv.* /var/log/sudo.log'
         fail_msg: "{{ sudo_state.stdout_lines | join('; ') }}"

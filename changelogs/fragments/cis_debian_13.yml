@@ -1,13 +1,8 @@
 ---
 minor_changes:
-  - cis_debian_13 - new role that audits and applies the CIS Debian Linux 13 Benchmark v1.1.0 on Debian 13 (trixie) hosts.
   - >-
-    cis_debian_13 - the sudo rules (5.2) work on hosts with only sudo-rs. The role detects sudo-rs when ``sudo`` is
-    not installed or ``/usr/bin/sudo`` links to sudo-rs, checks sudoers changes with ``visudo-rs``, and 5.2.1 passes
-    with sudo-rs without adding classic sudo.
-  - >-
-    cis_debian_13 - 1.2.1.10 and 1.2.1.11 change every ``http://`` URI in a deb822 ``URIs`` field in one run, and
-    change nothing, reporting the rules as manual, when apt uses an http proxy or an apt-cacher-ng cache.
+    cis_debian_13 - new role that audits and applies the CIS Debian Linux 13 Benchmark v1.1.0 on Debian 13 (trixie)
+    hosts, including hosts that use only sudo-rs.
   - >-
     sudoers_passwordless - new ``visudo`` option that sets the sudo syntax checker, for example ``visudo-rs`` on a
     host that uses sudo-rs.
