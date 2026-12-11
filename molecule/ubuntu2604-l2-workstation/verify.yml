@@ -68,7 +68,7 @@
           - "'URIs: http://archive.ubuntu.com/ubuntu http://gb.archive.ubuntu.com/ubuntu\n' in (test_source.content | b64decode)"
           - rows | length == 4
           - rows | map(attribute='status') | unique | list == ['manual']
-          - rows | map(attribute='detail') | select('search', 'Proxy-Auto-Detect') | list | length == 4
+          - rows | map(attribute='detail') | select('search', 'Proxy-Auto-Detect.*ProxyAutoDetect') | list | length == 4
         fail_msg: "{{ rows | to_json }}"
 
     - name: Read the sudo state

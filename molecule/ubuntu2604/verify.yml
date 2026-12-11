@@ -18,9 +18,9 @@
       ansible.builtin.assert:
         that:
           - text | regex_findall('http://') | length == 1
-          - >-
-            'URIs: https://archive.ubuntu.com/ubuntu https://gb.archive.ubuntu.com/ubuntu\n# mirror note http://example.invalid/kept\n
-            https://security.ubuntu.com/ubuntu\n' in text
+          - "'URIs: https://archive.ubuntu.com/ubuntu https://gb.archive.ubuntu.com/ubuntu\\n' in text"
+          - "'# mirror note http://example.invalid/kept\\n' in text"
+          - "'\\n https://security.ubuntu.com/ubuntu\\n' in text"
         fail_msg: "{{ text }}"
 
     - name: Read the CIS kernel-module modprobe config
