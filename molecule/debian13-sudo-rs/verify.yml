@@ -57,7 +57,7 @@
         that:
           - sudo_rows | selectattr('status', 'equalto', 'failed') | list | length == 0
           - sudo_rows | selectattr('id', 'equalto', '5.2.1') | map(attribute='detail') | first == 'sudo-rs is installed'
-        fail_msg: "{{ sudo_rows }}"
+        fail_msg: "{{ sudo_rows | to_json }}"
 
     - name: Read the sudo state
       ansible.builtin.shell:
@@ -82,7 +82,7 @@
           - st.dropin == 'Defaults timestamp_timeout=15,Defaults use_pty'
           - st.check == 'ok'
           - st.rsyslog == 'authpriv.* /var/log/sudo.log'
-        fail_msg: "{{ sudo_state.stdout_lines }}"
+        fail_msg: "{{ sudo_state.stdout_lines | join('; ') }}"
 
     - name: Read the service states
       ansible.builtin.service_facts:
