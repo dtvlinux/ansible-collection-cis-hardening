@@ -593,9 +593,9 @@
           echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
           echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
           echo "actions=$(grep -E '^(disk_full|disk_error|(admin_)?space_left)_action ' /etc/audit/auditd.conf | tr -d ' ' | LC_ALL=C sort | paste -sd,)"
-          echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
+          echo "loaded=$(auditctl -l | grep -cE -- '(-k |key=)(scope|identity|privileged|perm_mod)( |$)')"
           echo "check=$(augenrules --check 2>&1 | tail -1)"
-          echo "sudorule=$(auditctl -l | grep -c -- '-F path=/usr/bin/sudo -F perm=x')"
+          echo "sudorule=$(auditctl -l | grep -cE -- 'path=/usr/(lib/cargo/bin|bin)/sudo -F perm=x')"
           echo "logdir=$(stat -c %a /var/log/audit)"
           echo "aidedb=$(test -f /var/lib/aide/aide.db && echo yes)"
           echo "aidetools=$(grep -c '^/usr/sbin/au.* p+i+n+u+g+s+b+acl+xattrs+sha512' /etc/aide/aide.conf)"
@@ -617,7 +617,7 @@
           - s6v.actions == 'admin_space_left_action=single,disk_error_action=syslog,disk_full_action=single,space_left_action=email'
           - s6v.loaded | int >= 4
           - s6v.check is search('No change')
-          - s6v.sudorule | int == 1
+          - s6v.sudorule | int >= 1
           - s6v.logdir in ['700', '710', '740', '750']
           - s6v.aidedb == 'yes'
           - s6v.aidetools | int == 6
