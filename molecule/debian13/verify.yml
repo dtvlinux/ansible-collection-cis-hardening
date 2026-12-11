@@ -26,8 +26,9 @@
         that:
           - text | regex_findall('http://') | length == 1
           - >-
-            'URIs: https://deb.debian.org/debian https://ftp.debian.org/debian\n# mirror note http://example.invalid/kept\n
-            https://ftp.uk.debian.org/debian\n' in text
+            (['URIs: https://deb.debian.org/debian https://ftp.debian.org/debian',
+              '# mirror note http://example.invalid/kept',
+              ' https://ftp.uk.debian.org/debian', ''] | join('\n')) in text
         fail_msg: "{{ text }}"
 
     - name: Read the CIS kernel-module modprobe config

@@ -84,6 +84,7 @@
         dest: /etc/apt/apt.conf.d/01cis-test-proxy
         content: |
           Acquire::http::Proxy-Auto-Detect "/usr/local/bin/cis-test-proxy-detect";
+          Acquire::http::ProxyAutoDetect "/usr/local/bin/cis-test-proxy-detect";
         owner: root
         group: root
         mode: "0644"
