@@ -282,7 +282,8 @@
       {%- if __cis_apt_https_proxy -%}
       {%- for t in __cis_apt_src_files.results | default([]) | selectattr('files', 'defined') | map(attribute='item.toggle') | unique -%}
       {%- set ns.out = ns.out + [{'toggle': t, 'status': 'manual',
-            'detail': 'APT uses a proxy (' ~ __cis_apt_https_proxy ~ '), so http:// sources were not changed. Check that the proxy passes https, then change them by hand'}] -%}
+            'detail': 'APT uses a proxy (' ~ __cis_apt_https_proxy ~ '), so http:// sources were not changed.'
+                      ~ ' Check that the proxy passes https, then change them by hand'}] -%}
       {%- endfor -%}
       {%- endif -%}
       {{ ns.out }}
