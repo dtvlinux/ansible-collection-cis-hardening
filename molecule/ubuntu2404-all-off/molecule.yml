@@ -1,8 +1,6 @@
 ---
-# Level 2 Server on Ubuntu 24.04 booted with UEFI (OVMF). The guest mounts the
-# EFI system partition (vfat) on /boot/efi. Every rule at the level is on.
-# Verify reboots the VM and checks that the settings hold after the boot.
-# Needs the ovmf package on the machine that runs the VM.
+# Every rule toggle set to false. The role must change nothing and report
+# every rule as skipped.
 role_name_check: 0
 dependency:
   name: galaxy
@@ -17,7 +15,6 @@ platforms:
     port: ${MOLECULE_SSH_PORT:-2230}
     cpus: ${MOLECULE_VM_CPUS:-2}
     memory: ${MOLECULE_VM_MEM:-2048}
-    firmware: uefi
 provisioner:
   name: ansible
   log: true
@@ -50,21 +47,11 @@ provisioner:
           -o ConnectTimeout=10
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
-        cis_level: 2
-        cis_profile: server
-        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
-        # Ansible's become needs it.
         cis_sudo_passwordless_exempt_users: [molecule]
-        # chrony, so the 2.3.3 rules run instead of the timesyncd ones.
-        cis_ntp_daemon: chrony
-        # GRUB password for rule 1.4.1, so the reboot goes through the
-        # generated GRUB menu with a superuser set. This is the PBKDF2 hash of
-        # the throwaway password "molecule-test-only" and protects nothing.
-        cis_grub_password_hash: grub.pbkdf2.sha512.10000.A3F1C2D4E5B60718293A4B5C6D7E8F90.BCFB1F7895D22954CD131461E0560673480FD85E00DC7E9D933333F7D7FEC392
 verifier:
   name: ansible
 scenario:
-  name: uefi
+  name: ubuntu2404-all-off
   test_sequence:
     - create
     - converge
