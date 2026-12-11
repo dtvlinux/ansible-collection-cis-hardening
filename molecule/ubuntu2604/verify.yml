@@ -290,6 +290,7 @@
           echo "sudolog_events=$(grep -c 'sudo' /var/log/sudo.log)"
           echo "sudolog_rotate=$(grep -c 'create 0640 syslog adm' /etc/logrotate.d/cis_hardening-sudo)"
           echo "sudolog_rotate_ok=$(logrotate -d /etc/logrotate.d/cis_hardening-sudo >/dev/null 2>&1 && echo yes)"
+          echo "sudolog_rotate_err=$(logrotate -d /etc/logrotate.d/cis_hardening-sudo 2>&1 | grep -i error | head -1)"
           echo "http=$(grep -rhPi '^\s*(deb\s+|URIs:\s+)http://' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | wc -l)"
           apt-config dump | grep -E 'Acquire::(AllowInsecureRepositories|AllowWeakRepositories|AllowDowngradeToInsecureRepositories|Check-Date) ' | sort
           echo "motd_service=$(systemctl is-enabled update-notifier-motd.service 2>&1 || true)"

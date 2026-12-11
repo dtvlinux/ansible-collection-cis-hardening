@@ -133,6 +133,7 @@
         dest: /etc/logrotate.d/cis_hardening-sudo
         content: |
           {{ cis_sudo_logfile }} {
+              su root syslog
               rotate 4
               weekly
               missingok
