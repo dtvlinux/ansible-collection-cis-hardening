@@ -572,9 +572,9 @@
           echo "grub=$(grep -P '^\s*linux' /boot/grub/grub.cfg | grep -c 'audit=1.*audit_backlog_limit=8192\|audit_backlog_limit=8192.*audit=1')"
           echo "keep=$(awk -F' = ' '$1 == "max_log_file_action" {print $2}' /etc/audit/auditd.conf)"
           echo "actions=$(grep -E '^(disk_full|disk_error|(admin_)?space_left)_action ' /etc/audit/auditd.conf | tr -d ' ' | LC_ALL=C sort | paste -sd,)"
-          echo "loaded=$(auditctl -l | grep -c -- '-k \(scope\|identity\|privileged\|perm_mod\)')"
+          echo "loaded=$(auditctl -l | grep -cE -- '(-k |key=)(scope|identity|privileged|perm_mod)')"
           echo "check=$(augenrules --check 2>&1 | tail -1)"
-          echo "kmod=$(auditctl -l | grep -c -- '-k kernel_modules')"
+          echo "kmod=$(auditctl -l | grep -cE -- '(-k |key=)kernel_modules')"
           echo "cont=$(cat /etc/audit/rules.d/01-initialize.rules)"
           apt_re='^Acquire::(Allow(Insecure|Weak|DowngradeToInsecure)Repositories) "0";|^Acquire::Check-Date "true";'
           echo "aptconf=$(apt-config dump | grep -cE "$apt_re")"
