@@ -941,6 +941,7 @@ sudo can be set so that a user never has to type a password. The setting is the 
 
 - Rule 5.2.4 (Level 2, toggle `cis_check_sudo_nopasswd`) removes `NOPASSWD` tags. The example line becomes `alice ALL=(ALL) ALL`. The rest of the line stays, so alice still has sudo but must type her password. The benchmark's own fix removes the whole line. The role removes only the tag. The benchmark's audit check passes either way, and this keeps the user's access.
 - Rule 5.2.5 (Level 1, toggle `cis_check_sudo_authenticate`) removes `!authenticate` from `Defaults` lines. A `Defaults` line with nothing else left is deleted. Because this is a Level 1 rule, the default level runs it.
+- sudo-rs, the default sudo on Ubuntu 26.04, has no `authenticate` setting and its `visudo` rejects `!authenticate`, so a host that uses sudo-rs cannot have it in sudoers. Rule 5.2.5 then finds nothing to remove and shows as passed.
 - The role reads `/etc/sudoers`, every file in `/etc/sudoers.d` and every file they include. This includes files in `/etc/sudoers.d` that sudo itself skips because their name contains a dot.
 - Text inside quotes, such as a command argument, is never changed. A user written as a numeric user ID (`#1001`) is matched by its name.
 - A line that mentions `NOPASSWD` or `!authenticate` without using it as a tag, for example an alias name or a comment at the end of a line, is left alone. The rule then shows as manual and the report lists the line with its file and line number.

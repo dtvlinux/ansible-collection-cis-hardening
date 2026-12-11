@@ -839,6 +839,27 @@
     # users do not exist, which sudoers does not mind.
     - name: Check the sudoers rules (5.2.4, 5.2.5)
       block:
+        # Ubuntu 26.04 uses sudo-rs. Its visudo rejects the !authenticate
+        # setting (sudo-rs has no such setting), so a host with sudo-rs cannot
+        # have it in sudoers and 5.2.5 has nothing to remove there. The test
+        # files only get !authenticate when the installed visudo accepts it.
+        - name: Check if the installed visudo knows the authenticate setting (5.2.5)
+          ansible.builtin.shell:
+            cmd: |
+              f=$(mktemp)
+              printf 'Defaults !authenticate\n' > "$f"
+              visudo -cf "$f" >/dev/null 2>&1
+              rc=$?
+              rm -f "$f"
+              exit $rc
+          register: authenticate_probe
+          changed_when: false
+          failed_when: false
+
+        - name: Remember if !authenticate can be tested
+          ansible.builtin.set_fact:
+            auth_ok: "{{ authenticate_probe.rc == 0 }}"
+
         - name: Create the sudoers test files
           ansible.builtin.copy:
             dest: "{{ item.dest }}"
@@ -855,14 +876,11 @@
               content: |
                 @include /etc/cis-test-sudoers-extra
             - dest: /etc/sudoers.d/cis-test-remove
-              content: |
-                cistestremove ALL=(ALL) NOPASSWD: ALL
-                Defaults:cistestremove !authenticate, !lecture
+              content: "cistestremove ALL=(ALL) NOPASSWD: ALL\nDefaults:cistestremove {{ '!authenticate, ' if auth_ok else '' }}!lecture\n"
             - dest: /etc/sudoers.d/cis-test-keep
-              content: |
-                cistestkeep ALL=(ALL) NOPASSWD: ALL
-                Defaults:cistestkeep !authenticate
-                %cistestgroup ALL=(ALL) NOPASSWD: ALL
+              content: "cistestkeep ALL=(ALL) NOPASSWD: ALL\n\
+                {{ 'Defaults:cistestkeep !authenticate\n' if auth_ok else '' }}\
+                %cistestgroup ALL=(ALL) NOPASSWD: ALL\n"
           loop_control:
             label: "{{ item.dest }}"
 
@@ -905,9 +923,9 @@
               - nopw.detail is search('%cistestgroup')
               - nopw.warning is search('would lock out the account Ansible connects as')
               - nopw.warning is search('molecule')
-              - noauth.status == 'failed'
-              - noauth.detail is search('to remove 1 !authenticate:\scistestremove .*/etc/sudoers.d/cis-test-remove:2')
-              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep')
+              - noauth.status == ('failed' if auth_ok else 'passed')
+              - not auth_ok or noauth.detail is search('to remove 1 !authenticate:\scistestremove .*/etc/sudoers.d/cis-test-remove:2')
+              - not auth_ok or noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep')
               - sudo_report.summary.changed == 0
             fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }}"
 
@@ -984,7 +1002,7 @@
               - sudo_text[0] == 'cistestinclude ALL=(ALL) ALL\n'
               - sudo_text[1] == 'cistestremove ALL=(ALL) ALL\nDefaults:cistestremove !lecture\n'
               - sudo_text[2] is search('cistestkeep ALL=\(ALL\) NOPASSWD:\sALL')
-              - sudo_text[2] is search('Defaults:cistestkeep !authenticate')
+              - not auth_ok or sudo_text[2] is search('Defaults:cistestkeep !authenticate')
               - sudo_text[2] is search('%cistestgroup ALL=\(ALL\) NOPASSWD:\sALL')
               - sudo_text[3] is search('molecule ALL=\(ALL\) NOPASSWD:ALL')
               - sudo_visudo.rc == 0
@@ -993,9 +1011,9 @@
               - nopw.detail is search('cistestremove .*/etc/sudoers.d/cis-test-remove:1')
               - nopw.detail is search('cistestinclude .*/etc/cis-test-sudoers-extra:1')
               - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
-              - noauth.status == 'changed'
-              - noauth.detail is search('removed 1 !authenticate:\scistestremove ')
-              - noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep ')
+              - noauth.status == ('changed' if auth_ok else 'passed')
+              - not auth_ok or noauth.detail is search('removed 1 !authenticate:\scistestremove ')
+              - not auth_ok or noauth.detail is search('kept 1 !authenticate .exempt.:\scistestkeep ')
             fail_msg: "files={{ sudo_text }} nopasswd={{ nopw }} authenticate={{ noauth }} visudo={{ sudo_visudo }}"
 
         # A second run must not change anything.
@@ -1018,7 +1036,7 @@
               - nopw.detail is search('kept 3 NOPASSWD .exempt.:\s')
               - nopw.detail is not search('removed')
               - noauth.status == 'passed'
-              - noauth.detail is search('kept 1 !authenticate .exempt.:\s')
+              - not auth_ok or noauth.detail is search('kept 1 !authenticate .exempt.:\s')
             fail_msg: "nopasswd={{ nopw }} authenticate={{ noauth }} summary={{ sudo_report.summary }}"
 
         # A drop-in whose name has a dot is ignored by sudo, so become stays
