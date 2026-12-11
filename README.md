@@ -6,7 +6,7 @@ Terms such as ufw, PAM and single-user mode are explained in the [glossary](#glo
 
 CIS is the Center for Internet Security, a non-profit that publishes security settings guides. A benchmark is one of those guides, written for one operating system. Each item in it is a rule with an ID such as 5.1.20. Hardening means changing a system's settings to make it harder to attack.
 
-This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 a role for the CIS Debian Linux 12 Benchmark v2.0.0 and a role for the CIS Debian Linux 13 Benchmark v1.1.0.
+This release includes a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, a role for the CIS Debian Linux 12 Benchmark v2.0.0 and a role for the CIS Debian Linux 13 Benchmark v1.1.0.
 
 A guide to this collection is on [dtvlinux.com](https://dtvlinux.com/automation/ansible/cis-hardening/).
 
@@ -195,7 +195,7 @@ Every rule has a toggle: a variable that turns that rule on or off. The name say
 | Term | Meaning |
 |---|---|
 | CIS | Center for Internet Security, the non-profit that publishes the benchmark. |
-| Benchmark | A CIS security settings guide for one operating system. This collection follows the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 , the CIS Debian Linux 12 Benchmark v2.0.0 and the CIS Debian Linux 13 Benchmark v1.1.0. |
+| Benchmark | A CIS security settings guide for one operating system. This collection follows the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, the CIS Debian Linux 12 Benchmark v2.0.0 and the CIS Debian Linux 13 Benchmark v1.1.0. |
 | Rule | One item in the benchmark, with an ID such as 5.1.20. |
 | Level 1 and Level 2 | Level 1 is the baseline. Level 2 adds stricter rules that can reduce functionality and includes all of Level 1. |
 | Profile | Server or Workstation. Some rules differ for each. |

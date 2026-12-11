@@ -3,7 +3,7 @@
 # toggle is the stable key and the user variable. id, title, type and
 # levels are CIS metadata from v1.1.0. A rule that is the same as in the
 # cis_debian_12 role keeps the same toggle, so group and host variables carry
-# over. New rules use the same toggle names as cis_ubuntu_2604.
+# over. New rules have new toggles.
 
 __cis_debian_13_os:
   name: CIS Debian 13
@@ -2526,13 +2526,11 @@ __cis_debian_13_apt_conf:
   - {toggle: cis_disable_apt_insecure_downgrade, key: "Acquire::AllowDowngradeToInsecureRepositories", value: '"0"'}
   - {toggle: cis_enable_apt_check_date, key: "Acquire::Check-Date", value: '"true"'}
 # APT source files whose http:// URIs 1.2.1.10 and 1.2.1.11 change to https://.
+# kind: list is one-line deb format, sources is deb822 format.
 __cis_debian_13_apt_https:
-  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt], patterns: ["sources.list"],
-     regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
-  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.list"],
-     regexp: '^(\s*deb(-src)?\s+(\[[^\]]*\]\s+)?)http://'}
-  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.sources"],
-     regexp: '^(\s*URIs:\s+(.*\s)?)http://'}
+  - {toggle: cis_use_https_apt_sources, paths: [/etc/apt], patterns: ["sources.list"], kind: list}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.list"], kind: list}
+  - {toggle: cis_use_https_apt_sources_d, paths: [/etc/apt/sources.list.d], patterns: ["*.sources"], kind: sources}
 
 __cis_debian_13_cron_access:
   - {toggle: cis_set_crontab_permissions, path: /etc/crontab, mode: "og-rwx", package: cron}

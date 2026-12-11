@@ -1,0 +1,48 @@
+---
+# Make the VM a sudo-rs only host: install sudo-rs, then remove the classic
+# sudo package. /etc/sudoers and /etc/sudoers.d stay, and sudo-rs reads them.
+- name: Prepare a sudo-rs only host
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    # sudo-rs is not installed yet.
+    ansible_become_exe: sudo
+  tasks:
+    - name: Set the VM clock from the controller
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
+    - name: Install sudo-rs
+      ansible.builtin.apt:
+        name: sudo-rs
+        state: present
+        update_cache: true
+
+    - name: Remove the classic sudo package
+      ansible.builtin.apt:
+        name: sudo
+        state: absent
+      environment:
+        # The sudo package refuses removal when root has no password.
+        SUDO_FORCE_REMOVE: "yes"
+
+- name: Check the host is sudo-rs only
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Look for the sudo commands
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/usr/bin/sudo, /usr/sbin/visudo, /usr/bin/sudo-rs, /usr/bin/visudo-rs]
+      register: sudo_cmds
+
+    - name: Check only the sudo-rs commands exist
+      ansible.builtin.assert:
+        that:
+          - sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list == ['/usr/bin/sudo-rs', '/usr/bin/visudo-rs']
+        fail_msg: "{{ sudo_cmds.results | selectattr('stat.exists') | map(attribute='item') | list }}"

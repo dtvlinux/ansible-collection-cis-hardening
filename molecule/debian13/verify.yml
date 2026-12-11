@@ -8,11 +8,25 @@
     report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
   tasks:
     - name: Set the VM clock from the controller
-      # The box can be suspended while a test runs, which leaves the VM clock
-      # behind and makes apt reject the signed repository metadata.
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
       ansible.builtin.command:
         cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
       changed_when: false
+
+    - name: Read the test APT source (1.2.1.11)
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/cis-test.sources
+      register: test_source
+
+    - name: Check every http URI in the test source is now https (1.2.1.11)
+      vars:
+        text: "{{ test_source.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'http://' not in text"
+          - "'URIs: https://deb.debian.org/debian https://ftp.debian.org/debian\n https://ftp.uk.debian.org/debian\n' in text"
+        fail_msg: "{{ text }}"
 
     - name: Read the CIS kernel-module modprobe config
       ansible.builtin.slurp:

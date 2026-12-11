@@ -11,6 +11,10 @@
         __cis_rules: "{{ __cis_debian_13_rules }}"
       tags: always
 
+    - name: Find which sudo the host uses
+      ansible.builtin.import_tasks: 00_sudo_detect.yml
+      tags: always
+
     - name: Check the rules would not lock out the connecting account
       ansible.builtin.import_tasks: 00_lockout_check.yml
       tags: always

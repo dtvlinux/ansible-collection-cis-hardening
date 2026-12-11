@@ -1,0 +1,94 @@
+---
+# After a Level 1 Server converge on a sudo-rs only host, an audit-only run
+# must change nothing, the sudo rules must pass, and classic sudo must not
+# have been installed.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Set the VM clock from the controller
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
+      ansible.builtin.command:
+        cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
+      changed_when: false
+
+    - name: Audit the converged host
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_debian_13
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the converge and audit reports
+      ansible.builtin.set_fact:
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/' ~ report_name) | from_json }}"
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/' ~ report_name) | from_json }}"
+      vars:
+        report_name: "cis_report_{{ inventory_hostname }}.json"
+
+    - name: Check the reports
+      vars:
+        no_result: >-
+          {{ (converge_report.rules + audit_report.rules)
+             | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='id') | list }}
+        no_detail: >-
+          {{ audit_report.rules | selectattr('status', 'in', ['failed', 'manual'])
+             | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}
+      ansible.builtin.assert:
+        that:
+          - converge_report.level == 1
+          - converge_report.profile == 'server'
+          - converge_report.mode == 'enforce'
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - no_result | length == 0
+          - no_detail | length == 0
+        fail_msg: "summary={{ audit_report.summary }} no_result={{ no_result }} no_detail={{ no_detail }}"
+        success_msg: "Audit summary: {{ audit_report.summary }}"
+
+    - name: Check the sudo rules in the audit report (5.2)
+      vars:
+        sudo_rows: "{{ audit_report.rules | selectattr('id', 'match', '5\\.2\\.[1-7]$') | list }}"
+      ansible.builtin.assert:
+        that:
+          - sudo_rows | selectattr('status', 'equalto', 'failed') | list | length == 0
+          - sudo_rows | selectattr('id', 'equalto', '5.2.1') | map(attribute='detail') | first == 'sudo-rs is installed'
+        fail_msg: "{{ sudo_rows }}"
+
+    - name: Read the sudo state
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "classic=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo 2>/dev/null | cut -c2)"
+          echo "rs=$(dpkg-query -W -f='${db:Status-Abbrev}' sudo-rs | cut -c2)"
+          echo "dropin=$(grep -E '^Defaults' /etc/sudoers.d/cis_hardening | LC_ALL=C sort | paste -sd,)"
+          echo "check=$(visudo-rs -c -f /etc/sudoers >/dev/null 2>&1 && echo ok)"
+          echo "rsyslog=$(cat /etc/rsyslog.d/30-cis_hardening-sudo.conf)"
+        executable: /bin/bash
+      register: sudo_state
+      changed_when: false
+
+    - name: Check sudo-rs is configured and classic sudo was not added
+      vars:
+        st: "{{ dict(sudo_state.stdout_lines | map('split', '=', 1)) }}"
+      ansible.builtin.assert:
+        that:
+          - st.classic != 'i'
+          - st.rs == 'i'
+          - st.dropin == 'Defaults timestamp_timeout=15,Defaults use_pty'
+          - st.check == 'ok'
+          - st.rsyslog == 'authpriv.* /var/log/sudo.log'
+        fail_msg: "{{ sudo_state.stdout_lines }}"
+
+    - name: Read the service states
+      ansible.builtin.service_facts:
+
+    - name: Check rsyslog runs
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['rsyslog.service'].state | default('') == 'running'
+        fail_msg: "rsyslog: {{ ansible_facts.services['rsyslog.service'] | default('missing') }}"

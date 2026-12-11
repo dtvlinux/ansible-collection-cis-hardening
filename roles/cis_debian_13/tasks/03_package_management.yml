@@ -57,12 +57,25 @@
         what: run prelink -ua
         toggles: [cis_remove_prelink]
 
+- name: Record sudo-rs for 5.2.1
+  ansible.builtin.set_fact:
+    __cis_rows: "{{ __cis_rows + [{'toggle': 'cis_install_sudo', 'status': 'passed', 'detail': 'sudo-rs is installed'}] }}"
+  when:
+    - __cis_rule_state['cis_install_sudo'].enabled
+    - __cis_sudo_rs_installed
+
 - name: Install and remove packages
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
     tasks_from: packages.yml
   vars:
-    __cis_packages: "{{ __cis_debian_13_packages }}"
+    # 5.2.1 accepts sudo or sudo-rs, so classic sudo is not added next to sudo-rs.
+    __cis_packages: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for p in __cis_debian_13_packages if not (__cis_sudo_rs_installed and p.toggle | default('') == 'cis_install_sudo') -%}
+      {%- set ns.out = ns.out + [p] -%}
+      {%- endfor -%}
+      {{ ns.out }}
 
 - name: Find the APT source files (1.2.1.1)
   ansible.builtin.find:
@@ -166,7 +179,19 @@
         toggles: [cis_disable_apt_weak_dependencies]
 
 # 1.2.1.10, 1.2.1.11: http:// repositories are changed to https://. The mirror
-# must serve https, or apt cannot fetch from it.
+# must serve https, or apt cannot fetch from it. When apt goes through an http
+# proxy or an apt-cacher-ng cache (port 3142), https would bypass or break it,
+# so nothing is changed and the rules show as manual.
+- name: Read the APT proxy settings (1.2.1.10, 1.2.1.11)
+  ansible.builtin.command:
+    cmd: apt-config dump
+  register: __cis_apt_proxy_dump
+  changed_when: false
+  check_mode: false
+  when: >-
+    __cis_rule_state['cis_use_https_apt_sources'].enabled
+    or __cis_rule_state['cis_use_https_apt_sources_d'].enabled
+
 - name: Find APT source files (1.2.1.10, 1.2.1.11)
   ansible.builtin.find:
     paths: "{{ item.paths }}"
@@ -178,32 +203,88 @@
   when: __cis_rule_state[item.toggle].enabled
   check_mode: false
 
-- name: Change http repositories to https (1.2.1.10, 1.2.1.11)
-  ansible.builtin.replace:
-    path: "{{ item.path }}"
-    regexp: "{{ item.regexp }}"
-    replace: '\1https://'
+- name: Read APT source files (1.2.1.10, 1.2.1.11)
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
   loop: >-
     {%- set ns = namespace(out=[]) -%}
     {%- for r in __cis_apt_src_files.results | default([]) if r.files is defined -%}
     {%- for f in r.files -%}
-    {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'path': f.path, 'regexp': r.item.regexp}] -%}
+    {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'kind': r.item.kind, 'path': f.path,
+          'mode': f.mode, 'owner': f.pw_name, 'group': f.gr_name}] -%}
     {%- endfor -%}
     {%- endfor -%}
     {{ ns.out }}
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_apt_src_text
+
+# One-line sources (deb lines) have one URI per line. deb822 sources can list
+# several URIs in one URIs field, on one line or on continuation lines that
+# start with a space, so every http:// in that field is changed in one pass.
+- name: Work out the https changes (1.2.1.10, 1.2.1.11)
+  ansible.builtin.set_fact:
+    __cis_apt_https_plan: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for r in __cis_apt_src_text.results | default([]) if r.content is defined -%}
+      {%- set old = r.content | b64decode -%}
+      {%- set lines = namespace(out=[], in_uris=false) -%}
+      {%- for l in old.split('\n') -%}
+      {%- if r.item.kind == 'list' -%}
+      {%- set l = l | regex_replace('^(\\s*deb(-src)?\\s+(\\[[^\\]]*\\]\\s+)?)http://', '\\1https://') -%}
+      {%- else -%}
+      {%- if l is match('(?i)URIs:') -%}
+      {%- set lines.in_uris = true -%}
+      {%- elif l is not match('[ \\t]') -%}
+      {%- set lines.in_uris = false -%}
+      {%- endif -%}
+      {%- if lines.in_uris -%}
+      {%- set l = l | regex_replace('(?<=[\\s:])http://', 'https://') -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- set lines.out = lines.out + [l] -%}
+      {%- endfor -%}
+      {%- set ns.out = ns.out + [r.item | combine({'content': lines.out | join('\n'), 'old': old})] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_apt_https_proxy: >-
+      {%- set proxy = __cis_apt_proxy_dump.stdout_lines | default([])
+            | select('match', '^Acquire::http::Proxy(::\\S+)? "(?!DIRECT"|false"|")') | map('regex_replace', ';$', '') | list -%}
+      {{ proxy | join(', ') }}
+
+- name: Find apt-cacher-ng sources (1.2.1.10, 1.2.1.11)
+  ansible.builtin.set_fact:
+    __cis_apt_https_proxy: >-
+      {%- set hits = __cis_apt_https_plan | selectattr('old', 'search', 'http://[^\\s/]+:3142(/|\\s|$)') | map(attribute='path') | list -%}
+      {{ (([__cis_apt_https_proxy] if __cis_apt_https_proxy else []) + (['apt-cacher-ng (port 3142) in ' ~ hits | join(', ')] if hits else [])) | join('; ') }}
+
+- name: Change http repositories to https (1.2.1.10, 1.2.1.11)
+  ansible.builtin.copy:
+    dest: "{{ item.path }}"
+    content: "{{ item.content }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ [] if __cis_apt_https_proxy else __cis_apt_https_plan }}"
   loop_control:
     label: "{{ item.path }}"
   register: __cis_apt_https
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Record APT sources that have no files (1.2.1.10, 1.2.1.11)
+- name: Record APT sources that have no files or use a proxy (1.2.1.10, 1.2.1.11)
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}
       {%- for r in __cis_apt_src_files.results | default([]) if r.files is defined and r.files | length == 0 -%}
       {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'passed', 'detail': 'no ' ~ r.item.patterns | join(', ') ~ ' files'}] -%}
       {%- endfor -%}
+      {%- if __cis_apt_https_proxy -%}
+      {%- for t in __cis_apt_src_files.results | default([]) | selectattr('files', 'defined') | map(attribute='item.toggle') | unique -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'manual',
+            'detail': 'APT uses a proxy (' ~ __cis_apt_https_proxy ~ '), so http:// sources were not changed. Check that the proxy passes https, then change them by hand'}] -%}
+      {%- endfor -%}
+      {%- endif -%}
       {{ ns.out }}
 
 - name: Set APT repository options (1.2.1.12 - 1.2.1.15)

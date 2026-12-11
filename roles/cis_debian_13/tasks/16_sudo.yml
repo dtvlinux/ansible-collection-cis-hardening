@@ -5,20 +5,10 @@
 # after the handlers.
 - name: Sudo settings (5.2.2, 5.2.3, 5.2.6, 5.2.7)
   block:
-    # Debian 13 can use sudo-rs (the benchmark says it is the default). It has no logfile setting and
-    # visudo-rs rejects it, so 5.2.3 sends authpriv to the log file with
-    # rsyslog instead (the benchmark's method for sudo-rs).
-    - name: Find which sudo is in use (5.2.3)
-      ansible.builtin.stat:
-        path: /usr/bin/sudo
-      register: __cis_sudo_bin
-      check_mode: false
-
-    - name: Work out if sudo-rs is in use (5.2.3)
-      ansible.builtin.set_fact:
-        __cis_sudo_rs: "{{ (__cis_sudo_bin.stat.lnk_source | default('')) is search('cargo|sudo-rs') }}"
-        __cis_sudo_present: "{{ 'sudo' in ansible_facts.packages or 'sudo-rs' in ansible_facts.packages }}"
-
+    # 00_sudo_detect.yml works out __cis_sudo_rs and __cis_visudo. sudo-rs has
+    # no logfile setting and visudo-rs rejects it, so with sudo-rs 5.2.3 sends
+    # authpriv to the log file with rsyslog instead (the benchmark's method
+    # for sudo-rs).
     - name: Set sudo defaults (5.2.2, 5.2.3, 5.2.6)
       ansible.builtin.lineinfile:
         path: "{{ __cis_debian_13_sudoers_file }}"
@@ -28,7 +18,7 @@
         owner: root
         group: root
         mode: "0440"
-        validate: visudo -cf %s
+        validate: "{{ __cis_visudo }} -cf %s"
       loop: "{{ __cis_debian_13_sudo_defaults }}"
       loop_control:
         label: "{{ item.line }}"
@@ -45,7 +35,7 @@
         cmd: >-
           set -o pipefail;
           grep -HPn -- '^\h*[^#\n].*(!use_pty|timestamp_timeout=)'
-          /etc/sudoers /etc/sudoers.d/* 2>/dev/null; [ $? -le 1 ]
+          {{ __cis_sudoers_main }} /etc/sudoers.d/* 2>/dev/null; [ $? -le 1 ]
         executable: /bin/bash
       register: __cis_sudo_lines
       changed_when: false

@@ -38,6 +38,8 @@
     remove_authenticate: "{{ __cis_rule_state['cis_check_sudo_authenticate'].enabled }}"
     exempt_users: "{{ cis_sudo_passwordless_exempt_users }}"
     exempt_groups: "{{ cis_sudo_passwordless_exempt_groups }}"
+    path: "{{ __cis_sudoers_main }}"
+    visudo: "{{ __cis_visudo }}"
     account: "{{ __cis_connect_user }}"
   register: __cis_lc_sudo
   check_mode: true

@@ -12,14 +12,31 @@
     report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
   tasks:
     - name: Set the VM clock from the controller
-      # The box can be suspended while a test runs, which leaves the VM clock
-      # behind and makes apt reject the signed repository metadata.
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
       ansible.builtin.command:
         cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
       changed_when: false
 
     # 7.1.11 must not add the sticky bit to the first home, so 7.2.9 can set
     # 0750. The second home already has the sticky bit, and 7.2.9 clears it.
+    # 1.2.1.11: a disabled deb822 source with several http URIs, one of them
+    # on a continuation line. Converge must change all of them in one run.
+    - name: Add a disabled APT source with http URIs
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/cis-test.sources
+        content: |
+          Types: deb
+          URIs: http://deb.debian.org/debian http://ftp.debian.org/debian
+           http://ftp.uk.debian.org/debian
+          Suites: trixie
+          Components: main
+          Enabled: no
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Create interactive test users with world writable homes
       ansible.builtin.user:
         name: "{{ item.name }}"

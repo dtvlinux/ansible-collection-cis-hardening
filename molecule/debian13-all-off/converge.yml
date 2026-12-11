@@ -5,8 +5,8 @@
   gather_facts: true
   tasks:
     - name: Set the VM clock from the controller
-      # The box can be suspended while a test runs, which leaves the VM clock
-      # behind and makes apt reject the signed repository metadata.
+      # VM clocks can drift, and apt rejects repository metadata signed in
+      # the future. Set the clock from the controller.
       ansible.builtin.command:
         cmd: date -u -s @{{ lookup('ansible.builtin.pipe', 'date +%s') }}
       changed_when: false
