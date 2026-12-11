@@ -1,6 +1,8 @@
 ---
-# Level 2 Workstation on Ubuntu 24.04 (BIOS) with the Ubuntu desktop (ubuntu-desktop-minimal, gdm3) installed, so the GDM
-# rules (1.7.1 to 1.7.7) are applied. Every rule at the level is on.
+# Level 2 Server on Ubuntu 24.04 booted with UEFI (OVMF). The guest mounts the
+# EFI system partition (vfat) on /boot/efi. Every rule at the level is on.
+# Verify reboots the VM and checks that the settings hold after the boot.
+# Needs the ovmf package on the machine that runs the VM.
 role_name_check: 0
 dependency:
   name: galaxy
@@ -14,9 +16,8 @@ platforms:
     vm_name: ${MOLECULE_VM_NAME:-ubuntu-2404}
     port: ${MOLECULE_SSH_PORT:-2230}
     cpus: ${MOLECULE_VM_CPUS:-2}
-    # The Ubuntu desktop needs more disk and RAM than a server.
-    disk: ${MOLECULE_VM_DISK:-40}
-    memory: ${MOLECULE_VM_MEM:-4096}
+    memory: ${MOLECULE_VM_MEM:-2048}
+    firmware: uefi
 provisioner:
   name: ansible
   log: true
@@ -50,19 +51,22 @@ provisioner:
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
         cis_level: 2
-        cis_profile: workstation
+        cis_profile: server
         # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
         # Ansible's become needs it.
         cis_sudo_passwordless_exempt_users: [molecule]
         # chrony, so the 2.3.3 rules run instead of the timesyncd ones.
         cis_ntp_daemon: chrony
+        # GRUB password for rule 1.4.1, so the reboot goes through the
+        # generated GRUB menu with a superuser set. This is the PBKDF2 hash of
+        # the throwaway password "molecule-test-only" and protects nothing.
+        cis_grub_password_hash: grub.pbkdf2.sha512.10000.A3F1C2D4E5B60718293A4B5C6D7E8F90.BCFB1F7895D22954CD131461E0560673480FD85E00DC7E9D933333F7D7FEC392
 verifier:
   name: ansible
 scenario:
-  name: gdm
+  name: ubuntu2404-uefi
   test_sequence:
     - create
-    - prepare
     - converge
     - idempotence
     - verify

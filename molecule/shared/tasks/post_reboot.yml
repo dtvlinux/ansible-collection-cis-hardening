@@ -1,6 +1,6 @@
 ---
 # Reboots the VM, then checks that what the role set up is still in place.
-# Included at the end of verify.yml in the default, uefi and ubuntu2204
+# Included at the end of verify.yml in the ubuntu2404, ubuntu2404-uefi and ubuntu2204
 # scenarios. pr_role names the role under test (default cis_ubuntu_2404). It is a
 # task file, not a scenario: Molecule only runs directories that hold a
 # molecule.yml.

@@ -57,7 +57,7 @@ provisioner:
 verifier:
   name: ansible
 scenario:
-  name: l2-workstation
+  name: ubuntu2404-l2-workstation
   test_sequence:
     - create
     - converge

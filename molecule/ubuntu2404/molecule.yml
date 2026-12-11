@@ -111,7 +111,7 @@ provisioner:
 verifier:
   name: ansible
 scenario:
-  name: default
+  name: ubuntu2404
   test_sequence:
     - create
     - prepare
