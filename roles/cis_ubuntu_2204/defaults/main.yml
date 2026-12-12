@@ -43,7 +43,9 @@ cis_sshd_banner_file: /etc/issue.net
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
 # It is recommended to keep this value encrypted, for example with Ansible
-# Vault (ansible-vault encrypt_string), rather than storing it in plain text.
+# Vault, rather than storing it unencrypted. To do this, run
+# ansible-vault encrypt_string --name cis_grub_password_hash '<hash>' and paste
+# the output into a vars file.
 cis_grub_password_user: root
 cis_grub_password_hash: ""
 
