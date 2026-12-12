@@ -414,7 +414,7 @@ The role never changes these rules. It only reports on them, and their report de
 
 Every rule has a toggle: a variable that turns that rule on or off. If you do not set it, `cis_level` and `cis_profile` decide. Set it to `true` to always run the rule, or to `false` to never run it.
 
-The Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile. Rules that were in earlier versions of the benchmark and are not in v2.0.0 have been removed.
+The Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile.
 
 Where the role differs from the PDF:
 

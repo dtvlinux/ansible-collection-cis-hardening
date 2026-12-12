@@ -417,7 +417,7 @@ The role never changes these rules. It only reports on them, and their report de
 
 Every rule has a toggle: a variable that turns that rule on or off. If you do not set it, `cis_level` and `cis_profile` decide. Set it to `true` to always run the rule, or to `false` to never run it.
 
-The Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile. Rules that were in the CIS Debian Linux 12 Benchmark and are not in v1.1.0 have been removed.
+The Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile.
 
 Sections: [1.1](#11-filesystem-kernel-modules-and-partitions), [1.2](#12-package-management-apt), [1.3](#13-apparmor), [1.4](#14-bootloader-grub), [1.5](#15-process-hardening), [1.6](#16-login-banners), [1.7](#17-gdm-the-graphical-login-screen), [2.1](#21-server-services), [2.2](#22-client-programs), [2.3](#23-time-synchronization), [2.4](#24-job-schedulers-cron-and-at), [3.1](#31-network-devices), [3.2](#32-network-kernel-modules), [3.3](#33-network-kernel-parameters), [4.1](#41-ufw-firewall), [5.1](#51-ssh-server), [5.2](#52-sudo), [5.3](#53-pam), [5.4](#54-user-accounts-and-password-aging), [6.1](#61-logging-journald-and-rsyslog), [6.2](#62-auditd), [6.3](#63-aide), [7.1](#71-system-file-permissions), [7.2](#72-local-users-and-groups)
 
