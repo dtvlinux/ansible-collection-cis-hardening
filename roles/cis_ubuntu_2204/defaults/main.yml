@@ -42,6 +42,8 @@ cis_sshd_banner_file: /etc/issue.net
 # GRUB superuser and password hash for cis_set_grub_password. Make the hash
 # with grub-mkpasswd-pbkdf2. While the hash is empty the rule is reported as
 # manual and GRUB is not changed.
+# It is recommended to keep this value encrypted, for example with Ansible
+# Vault (ansible-vault encrypt_string), rather than storing it in plain text.
 cis_grub_password_user: root
 cis_grub_password_hash: ""
 

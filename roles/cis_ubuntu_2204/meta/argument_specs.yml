@@ -161,6 +161,8 @@ argument_specs:
         description:
           - 'The hashed GRUB password. Make one with C(grub-mkpasswd-pbkdf2).'
           - 'While empty, the role does not change GRUB and 1.4.1 shows as manual.'
+          - 'It is recommended to keep this value encrypted, for example with Ansible Vault (C(ansible-vault encrypt_string)),
+            rather than storing it in plain text.'
       cis_grub_unrestricted_boot:
         type: bool
         default: true

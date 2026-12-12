@@ -314,7 +314,7 @@ A rule that the report marks "manual" does not change the host. It asks you to c
 | `cis_banner_text` | 1.6.1, 1.6.2, 1.6.3 | generic warning | The generic warning is written to `/etc/motd`, `/etc/issue` and `/etc/issue.net`. Replace it with your organisation's wording. |
 | `cis_pam_motd_text`, `cis_pam_motd_file` | 1.6.4 | same warning as `cis_banner_text`, `/etc/cis_pam_motd` | The text is written to the file, and PAM shows that file at login. |
 | `cis_gdm_banner_text` | 1.7.1 | generic warning | The same generic warning is shown on the GDM login screen. |
-| `cis_grub_password_hash` | 1.4.1 | `""` (empty) | GRUB is not changed and 1.4.1 shows as manual. Make a hash with `grub-mkpasswd-pbkdf2` to apply it. |
+| `cis_grub_password_hash` | 1.4.1 | `""` (empty) | GRUB is not changed and 1.4.1 shows as manual. Make a hash with `grub-mkpasswd-pbkdf2` to apply it. It is recommended to keep this value encrypted, for example with Ansible Vault (`ansible-vault encrypt_string`), rather than storing it in plain text. |
 | `cis_ntp_daemon`, `cis_ntp_pools`, `cis_ntp_servers` | 2.3.2.1, 2.3.3.1 | `chrony`, Ubuntu pools, time.google.com | These public time sources are used. Set your own if the host must use internal time servers. |
 | `cis_ufw_allow_in` | 4.1.3 | `[]` (empty) | Once ufw is on with a default of deny, only the SSH ports are allowed in. Add every other port the host serves. |
 | `cis_ufw_allow_out` | 4.1.4 | DNS, DHCP, HTTP, NTP, HTTPS | Used only by 4.1.4 (Level 2). Any other outgoing traffic is blocked. |
@@ -353,7 +353,7 @@ The role never changes the rules below. It only reports on them, and their repor
 | `cis_pam_motd_text` | same as `cis_banner_text` | Text for the login message that PAM shows (1.6.4). It must not contain `\v`, `\r`, `\m`, `\s` or the operating system name, because those reveal system details. The role rejects such a value and the rule fails. |
 | `cis_pam_motd_file` | `/etc/cis_pam_motd` | The file that holds that text. The role points the PAM `motd=` setting at it. |
 | `cis_grub_password_user` | `root` | The user name for the GRUB bootloader password (1.4.1). |
-| `cis_grub_password_hash` | `""` (empty) | The hashed GRUB password. Make one with `grub-mkpasswd-pbkdf2`. While empty, the role does not change GRUB and 1.4.1 shows as manual. |
+| `cis_grub_password_hash` | `""` (empty) | The hashed GRUB password. Make one with `grub-mkpasswd-pbkdf2`. While empty, the role does not change GRUB and 1.4.1 shows as manual. It is recommended to keep this value encrypted, for example with Ansible Vault (`ansible-vault encrypt_string`), rather than storing it in plain text. |
 | `cis_grub_unrestricted_boot` | `true` | Lets the normal boot entries start without the GRUB password. Only the GRUB editor and command line ask for it. Set `false` to ask for the password at every boot, which stops unattended reboots. |
 | `cis_ptrace_scope` | `1` | `1`, `2` or `3`. Controls which processes may attach a debugger to or inspect another process (1.5.3). At `1`, a process can inspect only its own child processes. At `2`, only administrators can attach a debugger to a process. At `3`, nobody can. |
 | `cis_sshd_ciphers` | the benchmark's weak ciphers removed | The encryption methods sshd must not offer. A leading `-` means "remove these from the OpenSSH default list". Change it only to match your own policy (5.1.7). |
