@@ -596,3 +596,92 @@ releases:
     - release-1.0.1.yml
     - site-links.yml
     release_date: '2026-12-08'
+  1.1.0:
+    changes:
+      bugfixes:
+      - cis_ubuntu_2204, cis_ubuntu_2404 - CIS 5.1.3 (``cis_set_ssh_public_key_permissions``)
+        now sets the SSH public host key files. It acted on the private host key files
+        instead, because both rules use /etc/ssh and the file list was matched by
+        directory only.
+      - cis_ubuntu_2204, cis_ubuntu_2404 - CIS 6.2.1.3 (``cis_enable_audit_at_boot``)
+        and 6.2.1.4 (``cis_set_audit_backlog_limit``) checked every ``linux`` line
+        in ``grub.cfg``, including the ``linux16`` memtest86+ entry that a desktop
+        install adds. That entry never gets the audit parameters, so both rules reported
+        changed on every run. They now check only the kernel boot entries.
+      - cis_ubuntu_2204, cis_ubuntu_2404 - ``dconf update`` ran under the hardened
+        umask (027), so the compiled ``/etc/dconf/db/gdm`` and ``/etc/dconf/db/local``
+        databases were mode 0640. The GDM login screen (user ``gdm``) and desktop
+        users could not read them, so the login banner, the hidden user list and the
+        screen lock and media settings were not applied. The handler now compiles
+        with umask 022 and keeps the databases mode 0644. A task now also sets existing
+        compiled databases to mode 0644 on every run, and reports it for the GDM dconf
+        rules.
+      - cis_ubuntu_2404 - the check for files without an owner or group (7.1.12) now
+        leaves out ``/var/lib/private`` by default, where systemd keeps the files
+        of DynamicUser services. Set ``cis_unowned_files_exclude_paths`` to change
+        the list.
+      - cis_ubuntu_2404, cis_ubuntu_2204 - CIS 6.1.3.1 (``cis_set_logfile_access``)
+        now also sets the access of /var/log/aide/aideinit.log and /var/log/aide/aideinit.errors
+        in the same run. aideinit writes them at mode 0644 after the log file access
+        rule has run, so before a second run was needed to fix them.
+      minor_changes:
+      - cis_common - shorter runs. A path that several rules check (for example the
+        audit log mode, owner and group rules) is checked and set once, apt only runs
+        for package rules that are not compliant yet or that ask for the latest version,
+        modprobe lines that are already right are not written again, and the group
+        list is read once. Each rule keeps its own report row.
+      - cis_debian_12 - CIS 1.7.7 (``cis_disable_xwayland``) now sets ``WaylandEnable=false``
+        in ``/etc/gdm3/daemon.conf``, the GDM configuration file that Debian 12's
+        gdm3 package ships and reads. It looked for ``/etc/gdm3/custom.conf``, which
+        Debian 12 does not have, and reported the rule as manual.
+      - cis_debian_12 - ``dconf update`` runs with umask 022, and a task sets the
+        compiled dconf databases in ``/etc/dconf/db`` to mode 0644 on every run, so
+        the GDM login screen (user ``Debian-gdm``) and desktop users can read them
+        even when the CIS umask (027) applies.
+      - cis_debian_12 - new role that audits and applies the CIS Debian Linux 12 Benchmark
+        v2.0.0 on Debian 12 (bookworm) hosts.
+      - cis_debian_12 - the GDM login screen profile ``/etc/dconf/profile/gdm`` written
+        for CIS 1.7.1 and 1.7.2 now keeps Debian's ``file-db:/var/lib/gdm3/greeter-dconf-defaults``
+        line. It pointed at ``/usr/share/gdm/greeter-dconf-defaults``, an older compiled
+        copy without Debian's own greeter settings, such as Debian's login screen
+        logo.
+      - cis_debian_13 - new role that audits and applies the CIS Debian Linux 13 Benchmark
+        v1.1.0 on Debian 13 (trixie) hosts, including hosts that use only sudo-rs.
+      - cis_ubuntu_2204 - new role that audits and applies the CIS Ubuntu Linux 22.04
+        LTS Benchmark v3.0.0 on Ubuntu 22.04 LTS hosts.
+      - cis_ubuntu_2204, cis_ubuntu_2404 - ``cis_skip_rules_in_use`` now defaults
+        to ``true``. A kernel module rule is skipped when the host still uses the
+        module (for example squashfs with snapd, or ext4 on ``/``), and the report
+        shows it as skipped with the reason. Set ``cis_skip_rules_in_use`` to ``false``
+        to block those modules anyway.
+      - cis_ubuntu_2204, cis_ubuntu_2404 - the audit log, audit configuration and
+        audit tools mode, owner and group rules now each set only their own setting,
+        so turning one of them off leaves that setting unchanged. Before, each of
+        these rules set the mode, owner and group together.
+      - cis_ubuntu_2204, cis_ubuntu_2404 - the role now stops at the start, before
+        it runs any rule or changes anything, when the host is a container (for example
+        LXC, LXD, Docker or Podman). Set ``cis_allow_containers`` to ``true`` to run
+        it on a container anyway.
+      - cis_ubuntu_2604 - new role that audits and applies the CIS Ubuntu Linux 26.04
+        LTS Benchmark v1.0.0 on Ubuntu 26.04 LTS hosts.
+      - sudoers_passwordless - new ``visudo`` option that sets the sudo syntax checker,
+        for example ``visudo-rs`` on a host that uses sudo-rs.
+      release_summary: 1.1.0 adds roles for Ubuntu 26.04 LTS, Ubuntu 22.04 LTS, Debian
+        12 and Debian 13, and includes fixes and documentation changes since 1.0.1.
+    fragments:
+    - aide_log_access.yml
+    - audit_boot_grub_memtest.yml
+    - cis_debian_12.yml
+    - cis_debian_13.yml
+    - cis_skip_rules_in_use_default.yml
+    - cis_ubuntu_2204.yml
+    - cis_ubuntu_2404_unowned_files.yml
+    - cis_ubuntu_2604.yml
+    - container_guard.yml
+    - faster_runs.yml
+    - gdm_dconf_database_mode.yml
+    - grub-password-hash-vault.yml
+    - release-1.1.0.yml
+    - remove-ai-wording.yml
+    - ssh_host_key_access.yml
+    release_date: '2026-12-12'
