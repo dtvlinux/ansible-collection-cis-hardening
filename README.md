@@ -2,8 +2,6 @@
 
 This collection checks Ubuntu and Debian hosts against the CIS Benchmark and, if you choose, changes them to match it.
 
-Terms such as ufw, PAM and single-user mode are explained in the [glossary](#glossary) at the end.
-
 CIS is the Center for Internet Security, a non-profit that publishes security settings guides. A benchmark is one of those guides, written for one operating system. Each item in it is a rule with an ID such as 5.1.20. Hardening means changing a system's settings to make it harder to attack.
 
 This release includes a role for the CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0, a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, a role for the CIS Debian Linux 12 Benchmark v2.0.0 and a role for the CIS Debian Linux 13 Benchmark v1.1.0.
@@ -86,7 +84,7 @@ It lists the hosts to harden. Replace the address and user name with your own:
 ansible -i inventory.ini ubuntu -m ansible.builtin.ping
 ```
 
-Add `--ask-become-pass` to the `ansible-playbook` commands below if sudo on the host asks for a password.
+Add `--ask-become-pass` to the `ansible-playbook` commands if sudo on the host asks for a password.
 
 ### 5. Run an audit. Nothing on the host changes
 
@@ -181,8 +179,6 @@ See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_gui
 - `sudoers_passwordless`: a module that finds sudo settings which let a user run commands without typing a password (the `NOPASSWD` tag and the `!authenticate` option) and removes them. Users and groups you list are skipped. The module checks each changed file with `visudo`, the sudo syntax checker, and restores the files if a change fails. The Ubuntu and Debian roles use it for rules 5.2.4 and 5.2.5.
 
 ## Main settings
-
-The role documentation has the full list. These five are the ones most people set.
 
 - `cis_level` (default `1`): `1` or `2`. Level 1 is the baseline. Level 2 adds stricter rules that can reduce functionality, and includes every Level 1 rule. Set `2` when your security policy asks for it.
 - `cis_profile` (default `auto`): `auto`, `server` or `workstation`. Some rules differ for servers and desktops. `auto` picks `workstation` when a desktop package is installed (on Ubuntu `ubuntu-desktop`, `gdm3` or `ubuntu-session`, on Debian `task-desktop`, `gdm3` or `gnome-session`), otherwise `server`. Set it yourself if `auto` picks the wrong one.

@@ -1,7 +1,7 @@
 ---
 # The general settings (cis_level, cis_profile, cis_audit_only, cis_report_dir and
 # the others) are defined in the cis_common role. Set them in your playbook or
-# inventory. The role README has a table of all of them.
+# inventory.
 
 # Banner text for /etc/motd, /etc/issue and /etc/issue.net.
 cis_banner_text: |
@@ -192,8 +192,7 @@ cis_rsyslog_ca_file: /etc/ssl/certs/ca-certificates.crt
 cis_audit_backlog_limit: 8192
 # Size in MB at which auditd starts a new log file.
 cis_auditd_max_log_file: 8
-# What auditd does when the disk for audit logs runs low or fills up. The
-# defaults are the least disruptive values the benchmark accepts.
+# What auditd does when the disk for audit logs runs low or fills up.
 # single: single-user mode, a minimal maintenance mode with no network login.
 # email: send mail to root. This needs a working mail transfer agent on the host,
 #        otherwise it only writes to the log.
@@ -260,7 +259,6 @@ cis_ntp_servers:
 #   not set (or ~, which is YAML for "no value"): cis_level and cis_profile decide
 #   true:  always run the rule
 #   false: never run the rule
-# The comment above each toggle gives the rule's CIS v2.0.0 ID and title.
 
 # 1.1.1 Filesystem kernel modules
 # 1.1.1.1 - Ensure cramfs kernel module is not available
