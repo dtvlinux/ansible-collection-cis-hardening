@@ -1,9 +1,29 @@
 objects:
   role:
+    cis_debian_12:
+      description: Check or harden Debian 12 against the CIS Debian Linux 12 Benchmark
+        v2.0.0
+      name: cis_debian_12
+      version_added: null
+    cis_debian_13:
+      description: Check or harden Debian 13 against the CIS Debian Linux 13 Benchmark
+        v1.1.0
+      name: cis_debian_13
+      version_added: null
+    cis_ubuntu_2204:
+      description: Check or harden Ubuntu 22.04 LTS against the CIS Ubuntu Linux 22.04
+        LTS Benchmark v3.0.0
+      name: cis_ubuntu_2204
+      version_added: null
     cis_ubuntu_2404:
       description: Check or harden Ubuntu 24.04 LTS against the CIS Ubuntu Linux 24.04
         LTS Benchmark v2.0.0
       name: cis_ubuntu_2404
+      version_added: null
+    cis_ubuntu_2604:
+      description: Check or harden Ubuntu 26.04 LTS against the CIS Ubuntu Linux 26.04
+        LTS Benchmark v1.0.0
+      name: cis_ubuntu_2604
       version_added: null
 plugins:
   become: {}
@@ -33,4 +53,4 @@ plugins:
   strategy: {}
   test: {}
   vars: {}
-version: 1.0.1
+version: 1.1.0
