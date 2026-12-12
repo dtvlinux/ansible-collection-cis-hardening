@@ -7,7 +7,7 @@ The role has two modes:
 - Audit mode (`cis_audit_only: true`, or `--check`) reads the host and reports. Nothing changes.
 - Apply mode (the default) fixes the settings that do not match, then reports what it changed.
 
-Both modes end with a report that lists every rule and its result. Run audit mode first. See "Quick start" and "Before you run it" below.
+Both modes end with a report that lists every rule and its result. Run audit mode first.
 
 The rule IDs follow the benchmark's sections:
 
@@ -35,8 +35,6 @@ The rule IDs follow the benchmark's sections:
 | 7.1, 7.2 | System file permissions, local users and groups |
 
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this role at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
-
-The [collection README](https://github.com/dtvlinux/ansible-collection-cis-hardening/blob/main/README.md#glossary) has a glossary of the terms used here.
 
 ## Requirements
 
@@ -87,7 +85,7 @@ It lists the hosts to harden. Replace the address and user name with your own:
 ansible -i inventory.ini ubuntu -m ansible.builtin.ping
 ```
 
-Add `--ask-become-pass` to the `ansible-playbook` commands below if sudo on the host asks for a password.
+Add `--ask-become-pass` to the `ansible-playbook` commands if sudo on the host asks for a password.
 
 ### 5. Run an audit. Nothing on the host changes
 
@@ -133,7 +131,7 @@ The Ansible recap line at the end should now show `changed=0`. That confirms the
 
 ## Before you run it
 
-Some rules change how you can log in. Applied to the wrong host, they can lock you out. Read this section before you apply the rules, and run audit mode first.
+Some rules change how you can log in. Applied to the wrong host, they can lock you out. Run audit mode first.
 
 Before you apply:
 
@@ -164,7 +162,7 @@ To fix it, do one of these:
 
 To apply every rule as configured anyway, set `cis_allow_connection_lockout: true` in your group or host variables. The report then shows a warning for each rule that would have stopped the run. Audit runs never stop and always show these warnings.
 
-The lockout check does not cover `cis_restrict_su` (5.2.7). See "sudo and passwordless sudo" below.
+The lockout check does not cover `cis_restrict_su` (5.2.7). See "sudo and passwordless sudo".
 
 ### Firewall (ufw, rules 4.1)
 
@@ -191,7 +189,7 @@ The role writes the SSH settings to its own file, `/etc/ssh/sshd_config.d/00-cis
 
 ### sudo and passwordless sudo (rules 5.2)
 
-sudo can be set so that a user never has to type a password. Rules 5.2.4 and 5.2.5 remove that setting. 5.2.5 is a Level 1 rule, so the default level applies it. 5.2.4 is Level 2. "What the sudo rules change", under "What each group of rules changes" below, explains exactly what is removed.
+sudo can be set so that a user never has to type a password. Rules 5.2.4 and 5.2.5 remove that setting. 5.2.5 is a Level 1 rule, so the default level applies it. 5.2.4 is Level 2. See "What the sudo rules change".
 
 A user with no usable password, such as a key-only account, cannot use sudo after the setting is removed. This includes the account Ansible uses, if it is key-only. To keep passwordless sudo for chosen users or groups, list them:
 
@@ -209,7 +207,7 @@ The rule `cis_restrict_su` (5.2.7) allows only members of an empty group to use 
 - Kernel modules: blocking one that is in use, such as `ext4` on `/`, can stop the host booting. By default the role skips a kernel module rule when the host uses that module, and the report shows the rule as skipped with the reason. For example, `cis_disable_squashfs` (1.1.1.7, Level 2) is skipped when snapd is installed, because snaps need squashfs. Set `cis_skip_rules_in_use: false` to block those modules anyway. See `cis_skip_rules_in_use`.
 - cron and at: after `cis_restrict_crontab` and `cis_restrict_at` run, only root and the users in `/etc/cron.allow` and `/etc/at.allow` can use `crontab` and `at`. Add the users first.
 - Network rules (3.3): `cis_disable_ip_forward` and the related rules stop routers, VPN gateways and container hosts (Docker, Kubernetes) from passing traffic. The `accept_ra` rules stop the host using IPv6 router advertisements, so a host that gets its IPv6 address or route that way loses it. Turn these rules off where you need them.
-- auditd disk space (6.2): see "auditd (section 6.2)" below. A full audit log disk can put the host into single-user mode.
+- auditd disk space (6.2): see "auditd (section 6.2)". A full audit log disk can put the host into single-user mode.
 - Services: some rules restart services.
 - GDM: `cis_remove_gdm` (1.7.1, Level 2) removes the `gdm3` package, which is the graphical login screen, and runs `apt autoremove`, which also removes `ubuntu-desktop` and the desktop packages that depend on it. A host that used it then starts to a text console. The rule is in the Level 2 Server profile only. With `cis_profile: auto`, a host with `gdm3`, `ubuntu-desktop` or `ubuntu-session` installed uses the Workstation profile, so the rule is skipped. It runs when `cis_profile: server` is set, or when `cis_remove_gdm: true` is set. Set it to `false` where you need a graphical login.
 - AppArmor: with `cis_apparmor_mode: enforce` (the default), 1.3.1.3 can move complain profiles to enforce mode, and 1.3.1.4 (Level 2) always does. A program that its profile does not fully cover is then blocked. Use audit mode to see the profile counts first.
@@ -225,7 +223,7 @@ Before it runs any rule or changes anything, the role looks at Ansible's virtual
 
 ## Reading the report
 
-At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. Ansible prints the report as a list in the `msg` of the task "Show the CIS report". The example below shows the lines without the quotes and commas. This is an example from an audit run:
+At the end of every run the role prints a summary and one line for each rule that failed, changed or needs a manual check. It then prints any warnings. Ansible prints the report as a list in the `msg` of the task "Show the CIS report". The example shows the lines without the quotes and commas. This is an example from an audit run:
 
     CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, audit run, level 1 server
     passed 106, changed 0, failed 135, manual 11, skipped 94
@@ -238,8 +236,8 @@ Each line has the status, the rule ID, the toggle name and a detail. The first l
 |---|---|---|
 | passed | The host already meets the rule. | Nothing. |
 | changed | The role changed the host in this run. | Nothing. Run again: the rule should now be passed. |
-| failed | In audit mode: the host does not meet the rule. In apply mode: the role tried and could not apply the rule. | See below. |
-| manual | The role cannot decide, or needs a value from you. The detail says which. | See below. |
+| failed | In audit mode: the host does not meet the rule. In apply mode: the role tried and could not apply the rule. | See "Failed". |
+| manual | The role cannot decide, or needs a value from you. The detail says which. | See "Manual". |
 | skipped | The rule is turned off, is not part of your level or profile, or does not apply to this host. | Nothing, unless you expected it to run. |
 
 Failed:
@@ -295,7 +293,7 @@ These settings apply to every rule. Set them in your playbook or inventory.
 
 ## Settings to decide before running
 
-Some rules depend on your own policy, so the role cannot choose a value for you. Each setting below has a default. The last column says what the role does if you keep the default.
+Some rules depend on your own policy, so the role cannot choose a value for you.
 
 A rule that the report marks "manual" does not change the host. It asks you to check something or set a variable. See "Reading the report".
 
@@ -318,9 +316,9 @@ A rule that the report marks "manual" does not change the host. It asks you to c
 | `cis_rsyslog_remote_host` | 6.1.2.6 | `""` (empty) | Logs are not sent to another host and 6.1.2.6 shows as manual. |
 | `cis_logging_daemon` | 6.1 | `rsyslog` | The host logs with rsyslog and journald forwards to it. The 6.1.2 rsyslog rules run and the journald-only rules (6.1.1.1.4, 6.1.1.2.1 to 6.1.1.2.4) are skipped. Set `journald` to keep logs in the journal and send them to a log server with systemd-journal-upload. The 6.1.2 rules are then skipped. |
 | `cis_journal_upload_url`, `cis_journal_upload_server_key_file`, `cis_journal_upload_server_certificate_file`, `cis_journal_upload_trusted_certificate_file` | 6.1.1.2.2, 6.1.1.2.3 | `""` (empty) | Only used when `cis_logging_daemon` is `journald`. If 6.1.1.2.2 or 6.1.1.2.3 is on and any of these is empty, the run stops before any change and names the empty variable. Set the log server URL and the key and certificate files, or turn both rules off. The upload service runs as a temporary user, so that user must be able to read the key file. If the service cannot reach the URL, it stops with an error and fails, and the role starts it again on every run, so each run reports a change until the URL works. |
-| `cis_auditd_disk_full_action`, `cis_auditd_disk_error_action`, `cis_auditd_space_left_action`, `cis_auditd_admin_space_left_action` | 6.2.2.3, 6.2.2.4 | `single`, `syslog`, `email`, `single` | These tell auditd, the audit logging service, what to do when the disk for audit logs fills up. `single` puts the host into single-user mode, a minimal maintenance mode with no network login. Give `/var/log/audit` its own disk space before you keep this default. See "auditd (section 6.2)" below. |
+| `cis_auditd_disk_full_action`, `cis_auditd_disk_error_action`, `cis_auditd_space_left_action`, `cis_auditd_admin_space_left_action` | 6.2.2.3, 6.2.2.4 | `single`, `syslog`, `email`, `single` | These tell auditd, the audit logging service, what to do when the disk for audit logs fills up. `single` puts the host into single-user mode, a minimal maintenance mode with no network login. Give `/var/log/audit` its own disk space before you keep this default. See "auditd (section 6.2)". |
 
-The role never changes the rules below. It only reports on them, and their report detail lists what it found so you can review it without logging in to the host.
+The role never changes these rules. It only reports on them, and their report detail lists what it found so you can review it without logging in to the host.
 
 | Rule | Title |
 |---|---|
@@ -405,7 +403,7 @@ The role never changes the rules below. It only reports on them, and their repor
 
 Every rule has a toggle: a variable that turns that rule on or off. If you do not set it, `cis_level` and `cis_profile` decide. Set it to `true` to always run the rule, or to `false` to never run it.
 
-In the tables, the Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile.
+The Server and Workstation columns give the CIS level of the rule for that profile: `1` or `2`. A dash means the rule is not part of that profile.
 Where the role differs from the PDF:
 - 6.2.3.8 audits two kinds of file. The role has three toggles for it: `cis_audit_opasswd`, `cis_audit_nsswitch` and `cis_audit_pam`.
 - 6.1.1 has rules for both journald and rsyslog. Only the set chosen with `cis_logging_daemon` runs. The rows for the other set show as skipped.
@@ -939,7 +937,7 @@ All auditd rules are Level 2.
 - `cis_audit_privileged` (6.2.3.6) writes an audit rule for each setuid and setgid program it finds on local file systems that are not mounted `nosuid` or `noexec`. Setuid and setgid programs run with the rights of their owner or group instead of the user's. Run the role again after you install software that adds one.
 - `cis_check_audit_rules_loaded` (6.2.3.21) shows as manual. The report shows the result of `augenrules --check`.
 
-Audit log disk space: four variables decide what auditd does when the disk for its logs runs low or fills up. The defaults are the least disruptive values the benchmark accepts.
+Audit log disk space: four variables decide what auditd does when the disk for its logs runs low or fills up.
 
 | Variable | Default | What happens |
 |---|---|---|

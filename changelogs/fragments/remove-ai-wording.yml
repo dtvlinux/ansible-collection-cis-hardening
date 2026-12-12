@@ -1,0 +1,5 @@
+---
+trivial:
+  - >-
+    Documentation - remove wording that announces the glossary, points at sections "below"
+    or praises the defaults, from the collection README, role READMEs and defaults comments.
