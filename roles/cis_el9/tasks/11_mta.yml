@@ -1,5 +1,6 @@
 ---
-# 2.1.19. Postfix is the mail server that Rocky Linux ships.
+# 2.1.19. Postfix is the mail server that Rocky Linux ships. ini_file keeps
+# one inet_interfaces line, so a later duplicate cannot win.
 - name: Set Postfix to listen on loopback only (2.1.19)
   community.general.ini_file: # noqa risky-file-permissions
     path: /etc/postfix/main.cf
@@ -10,16 +11,50 @@
   when:
     - __cis_rule_state['cis_configure_mta_local_only'].enabled
     - "'postfix' in ansible_facts.packages"
-  notify: Restart postfix
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-- name: Report that Postfix is not installed (2.1.19)
+# Postfix reads inet_interfaces only when it starts, so it is restarted here
+# and the ports below show the new setting.
+- name: Restart Postfix if it runs (2.1.19)
+  ansible.builtin.command: # noqa command-instead-of-module no-handler
+    cmd: systemctl try-restart postfix.service
+  register: __cis_mta_restart
+  changed_when: false
+  when:
+    - __cis_mta_postfix is changed
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# Any mail server counts: the rule is met when nothing listens on ports 25,
+# 465 or 587 on an address other than loopback.
+- name: List listening ports (2.1.19)
+  community.general.listen_ports_facts:
+    include_non_listening: false
+  register: __cis_mta_ports
+  check_mode: false
+  when: __cis_rule_state['cis_configure_mta_local_only'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record the mail ports (2.1.19)
+  vars:
+    mail: >-
+      {{ ansible_facts.tcp_listen | default([]) | selectattr('port', 'in', [25, 465, 587])
+         | rejectattr('address', 'match', '^(127\\.|::1$|::ffff:127\\.)') | list }}
+    open_ports: "{{ mail | map(attribute='name') | zip(mail | map(attribute='address'), mail | map(attribute='port')) | map('join', ':') | unique | list }}"
+    other_mta: "{{ ['sendmail', 'exim'] | select('in', ansible_facts.packages) | list }}"
+    postfix_fixes: "{{ __cis_mta_postfix is changed and __cis_audit }}"
   ansible.builtin.set_fact:
     __cis_rows: >-
-      {{ __cis_rows + [{'toggle': 'cis_configure_mta_local_only', 'status': 'passed',
-         'detail': 'postfix is not installed'}] }}
-  when: "'postfix' not in ansible_facts.packages"
+      {%- if open_ports and not postfix_fixes -%}
+      {%- set row = {'status': 'failed', 'detail': 'not compliant, a mail server listens on a non-loopback address: ' ~ open_ports | join(', ')} -%}
+      {%- elif other_mta -%}
+      {%- set row = {'status': 'manual', 'detail': 'no mail port is open to the network. Check the settings of ' ~ other_mta | join(', ') ~ ' yourself'} -%}
+      {%- else -%}
+      {%- set row = {'status': 'passed', 'detail': 'no mail port is open to the network'} -%}
+      {%- endif -%}
+      {{ __cis_rows + [{'toggle': 'cis_configure_mta_local_only'} | combine(row)] }}
+  when: __cis_rule_state['cis_configure_mta_local_only'].enabled
 
 - name: Record MTA results
   ansible.builtin.import_role:
