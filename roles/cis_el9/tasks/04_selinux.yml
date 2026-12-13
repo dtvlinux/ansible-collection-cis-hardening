@@ -22,7 +22,12 @@
   ansible.builtin.shell:
     cmd: |
       grep -E '^\s*SELINUX(TYPE)?=' /etc/selinux/config 2>/dev/null || true
-      echo "RUNNING=$(getenforce 2>/dev/null || echo Disabled)"
+      # /sys/fs/selinux/enforce exists only while SELinux runs: 1 enforcing, 0 permissive.
+      if [ -r /sys/fs/selinux/enforce ]; then
+        if [ "$(cat /sys/fs/selinux/enforce)" = 1 ]; then echo RUNNING=Enforcing; else echo RUNNING=Permissive; fi
+      else
+        echo RUNNING=Disabled
+      fi
     executable: /bin/bash
   register: __cis_selinux_read
   changed_when: false
