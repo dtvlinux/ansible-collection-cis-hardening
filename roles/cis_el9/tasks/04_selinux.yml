@@ -54,11 +54,26 @@
 - name: Remove selinux=0 and enforcing=0 from /etc/default/grub (1.3.1.2)
   ansible.builtin.replace:
     path: /etc/default/grub
-    regexp: '^(GRUB_CMDLINE_LINUX(?:_DEFAULT)?="[^"]*?)\s*\b(?:selinux|enforcing)=0\b([^"]*")'
+    regexp: '^(GRUB_CMDLINE_LINUX(?:_DEFAULT)?="[^"]*?)\s*\b{{ item }}=0\b([^"]*")'
     replace: '\1\2'
+  loop: [selinux, enforcing]
   register: __cis_selinux_default
   when: __cis_rule_state['cis_selinux_not_disabled_in_bootloader'].enabled
   check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# A new policy type needs its policy package, or SELinux cannot load a
+# policy at boot.
+- name: Install the SELinux policy package (1.3.1.3)
+  ansible.builtin.dnf:
+    name: selinux-policy-{{ cis_selinux_policy }}
+    state: present
+  register: __cis_selinux_policy_pkg
+  when:
+    - __cis_rule_state['cis_set_selinux_policy'].enabled
+    - __cis_selinux.type not in ['targeted', 'mls']
+    - ('selinux-policy-' ~ cis_selinux_policy) not in ansible_facts.packages
+    - not __cis_audit
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 - name: Set the SELinux policy (1.3.1.3)
@@ -70,24 +85,37 @@
   when:
     - __cis_rule_state['cis_set_selinux_policy'].enabled
     - __cis_selinux.type not in ['targeted', 'mls']
+    - __cis_selinux_policy_pkg is not failed
+    - __cis_audit or __cis_selinux_policy_pkg is not skipped or ('selinux-policy-' ~ cis_selinux_policy) in ansible_facts.packages
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-# 1.3.1.5 (enforcing) is stricter than 1.3.1.4 (enforcing or permissive).
+# When SELinux is off at boot, the files have no labels. Going straight to
+# enforcing can stop services or the boot, so the role sets permissive and
+# asks for a relabel. The next run after the reboot sets the wanted mode.
+- name: Work out the SELinux mode to set (1.3.1.4, 1.3.1.5)
+  ansible.builtin.set_fact:
+    __cis_selinux_want: >-
+      {{ 'permissive' if __cis_selinux.running == 'disabled'
+         else ('enforcing' if __cis_rule_state['cis_set_selinux_enforcing'].enabled else cis_selinux_mode) }}
+    __cis_selinux_rules_on: >-
+      {{ __cis_rule_state['cis_selinux_mode_not_disabled'].enabled or __cis_rule_state['cis_set_selinux_enforcing'].enabled }}
+
 - name: Set the SELinux mode in /etc/selinux/config (1.3.1.4, 1.3.1.5)
   ansible.builtin.lineinfile:
     path: /etc/selinux/config
     regexp: '^\s*SELINUX='
-    line: SELINUX={{ 'enforcing' if __cis_rule_state['cis_set_selinux_enforcing'].enabled else cis_selinux_mode }}
+    line: SELINUX={{ __cis_selinux_want }}
   register: __cis_selinux_mode
   when: >-
-    (__cis_rule_state['cis_set_selinux_enforcing'].enabled and __cis_selinux.mode != 'enforcing') or
-    (__cis_rule_state['cis_selinux_mode_not_disabled'].enabled and __cis_selinux.mode not in ['enforcing', 'permissive'])
+    (__cis_selinux.running == 'disabled' and __cis_selinux_rules_on and __cis_selinux.mode != 'permissive') or
+    (__cis_selinux.running != 'disabled' and __cis_rule_state['cis_set_selinux_enforcing'].enabled and __cis_selinux.mode != 'enforcing') or
+    (__cis_selinux.running != 'disabled' and __cis_rule_state['cis_selinux_mode_not_disabled'].enabled
+     and __cis_selinux.mode not in ['enforcing', 'permissive'])
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
-# SELinux that is off at boot can only start after a relabel and a reboot.
-- name: Ask for a relabel at the next boot (1.3.1.4, 1.3.1.5)
+- name: Ask for a relabel at the next boot (1.3.1.3 - 1.3.1.5)
   ansible.builtin.file:
     path: /.autorelabel
     state: touch
@@ -97,9 +125,8 @@
     modification_time: preserve
     access_time: preserve
   register: __cis_selinux_relabel
-  when:
-    - __cis_selinux.running == 'disabled'
-    - __cis_rule_state['cis_selinux_mode_not_disabled'].enabled or __cis_rule_state['cis_set_selinux_enforcing'].enabled
+  when: >-
+    (__cis_selinux.running == 'disabled' and __cis_selinux_rules_on) or __cis_selinux_type is changed
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -138,11 +165,20 @@
             'detail': ('review these unconfined services: ' ~ unconfined | join(', ')) if unconfined else ''}] -%}
       {%- endif -%}
       {%- for t in ['cis_selinux_mode_not_disabled', 'cis_set_selinux_enforcing'] -%}
-      {%- if reboot and __cis_rule_state[t].enabled and not __cis_audit -%}
-      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'changed',
-            'detail': 'SELinux is off; it starts after a reboot, which relabels every file'}] -%}
+      {%- if reboot and __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed',
+            'detail': 'not compliant, SELinux is disabled. '
+            ~ ('Would set SELINUX=permissive and ask for a relabel' if __cis_audit
+               else 'Set SELINUX=permissive and asked for a relabel. Reboot, which relabels every file, then run the role again')}] -%}
       {%- endif -%}
       {%- endfor -%}
+      {%- set t = 'cis_set_selinux_policy' -%}
+      {%- if __cis_rule_state[t].enabled and __cis_selinux.type not in ['targeted', 'mls']
+            and ('selinux-policy-' ~ cis_selinux_policy) not in ansible_facts.packages and (__cis_audit or __cis_selinux_policy_pkg is failed) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed',
+            'detail': 'selinux-policy-' ~ cis_selinux_policy ~ ' is not installed, so SELINUXTYPE was not changed'
+            ~ ((': ' ~ __cis_selinux_policy_pkg.msg | default('')) if __cis_selinux_policy_pkg is failed else '')}] -%}
+      {%- endif -%}
       {{ ns.out }}
 
 - name: Record SELinux results
@@ -157,18 +193,25 @@
       - result: "{{ __cis_selinux_default }}"
         what: remove selinux=0 and enforcing=0 from /etc/default/grub
         toggles: [cis_selinux_not_disabled_in_bootloader]
-      - result: "{{ __cis_selinux_type if __cis_selinux_type is not skipped else {'changed': false} }}"
-        what: set SELINUXTYPE={{ cis_selinux_policy }}
-        toggles: [cis_set_selinux_policy]
+      - result: "{{ __cis_selinux_policy_pkg }}"
+        what: install selinux-policy-{{ cis_selinux_policy }}
+        toggles: "{{ [] if __cis_selinux_policy_pkg is failed else ['cis_set_selinux_policy'] }}"
+      - result: >-
+          {{ __cis_selinux_type if __cis_selinux_type is not skipped
+             else ({'skipped': true} if __cis_selinux.type not in ['targeted', 'mls'] else {'changed': false}) }}
+        what: set SELINUXTYPE={{ cis_selinux_policy }} and ask for a relabel
+        toggles: "{{ ['cis_set_selinux_policy'] if __cis_selinux_type is not skipped or __cis_selinux.type in ['targeted', 'mls'] else [] }}"
       - result: "{{ __cis_selinux_mode if __cis_selinux_mode is not skipped else {'changed': false} }}"
         what: set SELINUX in /etc/selinux/config
         toggles: >-
-          {{ (['cis_set_selinux_enforcing'] if __cis_selinux.mode != 'enforcing' else [])
+          {{ [] if __cis_selinux.running == 'disabled' else
+             (['cis_set_selinux_enforcing'] if __cis_selinux.mode != 'enforcing' else [])
              + (['cis_selinux_mode_not_disabled'] if __cis_selinux.mode not in ['enforcing', 'permissive'] else []) }}
       - result: {changed: false}
         what: check SELINUX in /etc/selinux/config
         toggles: >-
-          {{ (['cis_set_selinux_enforcing'] if __cis_selinux.mode == 'enforcing' else [])
+          {{ [] if __cis_selinux.running == 'disabled' else
+             (['cis_set_selinux_enforcing'] if __cis_selinux.mode == 'enforcing' else [])
              + (['cis_selinux_mode_not_disabled'] if __cis_selinux.mode in ['enforcing', 'permissive'] else []) }}
       - result: >-
           {{ __cis_selinux_setenforce if (__cis_selinux.running == 'permissive' and not __cis_audit)
