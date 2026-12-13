@@ -229,7 +229,7 @@ The [changelog](https://github.com/dtvlinux/ansible-collection-cis-hardening/blo
 
 ## Trademarks
 
-CIS® and CIS Benchmarks™ are registered trademarks of the Center for Internet Security, Inc. This project is an independent, community-maintained implementation and is not affiliated with, endorsed by, or certified by the Center for Internet Security.
+CIS® and CIS Benchmarks™ are registered trademarks of the Center for Internet Security, Inc. This project is an independent implementation and is not affiliated with, endorsed by, or certified by the Center for Internet Security.
 
 ## License
 
