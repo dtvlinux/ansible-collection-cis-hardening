@@ -42,7 +42,7 @@
     # The fourth field of /proc/modules lists the modules that use a module,
     # the same list as /sys/module/<name>/holders. fstab is read for every
     # entry, also the ones that are not mounted. A rule with several modules
-    # (several entries with the same toggle) collects the reasons of all.
+    # (several entries with the same toggle) collects the reasons of all, each one once.
     __cis_module_in_use: >-
       {%- set m = namespace(mods={}) -%}
       {%- for line in (__cis_proc_modules.content | b64decode).splitlines() -%}
@@ -76,11 +76,13 @@
       {%- for pkg in km.in_use_packages if pkg in ansible_facts.packages -%}
       {%- set found.reasons = found.reasons + [pkg ~ ' is installed'] -%}
       {%- endfor -%}
-      {%- set before = ns.out[km.toggle] | default('') -%}
-      {%- set reasons = ([before] if before else []) + found.reasons -%}
-      {%- set ns.out = ns.out | combine({km.toggle: reasons | unique | join(', ')}) -%}
+      {%- set ns.out = ns.out | combine({km.toggle: (ns.out[km.toggle] | default([])) + found.reasons}) -%}
       {%- endfor -%}
-      {{ ns.out }}
+      {%- set joined = namespace(out={}) -%}
+      {%- for toggle, reasons in ns.out.items() -%}
+      {%- set joined.out = joined.out | combine({toggle: reasons | unique | join(', ')}) -%}
+      {%- endfor -%}
+      {{ joined.out }}
 
 - name: Work out whether a fat filesystem is used for the EFI system partition
   ansible.builtin.set_fact:
