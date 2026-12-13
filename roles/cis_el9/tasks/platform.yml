@@ -1,7 +1,7 @@
 ---
 # Pick the distribution entry before the shared preflight runs. Only the
-# distributions in vars/distros.yml with major version 9 are accepted. Rocky
-# Linux 9 is the only one for now.
+# distributions in vars/distros.yml with major version 9 are accepted. That
+# is Rocky Linux 9 only.
 - name: Read the distribution list
   ansible.builtin.include_vars:
     file: distros.yml

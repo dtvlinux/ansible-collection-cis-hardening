@@ -1,6 +1,6 @@
 ---
-# The rule tasks are added section by section. Until a section is added, its
-# rules are reported as skipped with the detail "no result, the task did not run".
+# The role has no rule tasks. Every rule is reported as skipped: "no result,
+# the task did not run" for a rule that is on.
 - name: CIS Enterprise Linux 9
   tags: cis_el9
   block:
@@ -25,4 +25,27 @@
       vars:
         __cis_os: "{{ __cis_el9_os }}"
         __cis_rules: "{{ __cis_el9_rules }}"
+      tags: always
+
+    # With no rule task, no rule was checked. An audit that must pass or fail
+    # cannot pass, so it fails after the report is written.
+    - name: Fail an audit that is meant to be a compliance check
+      ansible.builtin.fail:
+        msg: >-
+          cis_audit_fail_on_noncompliance is true, but cis_el9 has no rule tasks, so no rule was checked.
+          The report shows every rule as skipped. The host was not found compliant.
+      when:
+        - __cis_rule_state is defined
+        - __cis_audit
+        - cis_audit_fail_on_noncompliance | bool
+      tags: always
+
+    - name: Warn that no rule was checked
+      ansible.builtin.debug:
+        msg: >-
+          Warning: cis_el9 has no rule tasks, so no rule was checked or changed.
+          The report shows every rule as skipped.
+      when:
+        - __cis_rule_state is defined
+        - not (__cis_audit and cis_audit_fail_on_noncompliance | bool)
       tags: always
