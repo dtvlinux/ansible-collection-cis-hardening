@@ -24,11 +24,15 @@
           - audit_row['1.2.2.1'].status in ['passed', 'manual']
         fail_msg: "{{ audit_row['1.2.2.1'] | to_json }}"
 
+    # The idempotence run writes the converge report again, so the rules
+    # fixed by converge show as passed there. The audit shows them failed.
     - name: Check the SELinux and GRUB rows
       ansible.builtin.assert:
         that:
-          - row['1.3.1.2'].status == 'changed'
-          - row['1.3.1.3'].status == 'changed'
+          - audit_row['1.3.1.2'].status == 'failed'
+          - audit_row['1.3.1.3'].status == 'failed'
+          - row['1.3.1.2'].status == 'passed'
+          - row['1.3.1.3'].status == 'passed'
           - row['1.3.1.4'].status == 'failed'
           - row['1.3.1.4'].detail is search('SELinux is disabled')
           - row['1.4.1'].status == 'failed'
