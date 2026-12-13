@@ -70,7 +70,7 @@
           - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'no result, the task did not run'
           - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail is search('level 2 rule')
           - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'no result, the task did not run'
-        fail_msg: "{{ rows | selectattr('toggle', 'in', ['cis_disable_cramfs', 'cis_disable_overlay', 'cis_set_sudoers_permissions']) | list }}"
+        fail_msg: "{{ rows | selectattr('toggle', 'in', ['cis_disable_cramfs', 'cis_disable_overlay', 'cis_set_sudoers_permissions']) | list | to_json }}"
 
     - name: Audit at level 2 workstation with one toggle turned off
       ansible.builtin.include_role:
@@ -96,4 +96,4 @@
           - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'turned off by cis_disable_cramfs'
           - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail == 'no result, the task did not run'
           - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'not part of the workstation profile'
-        fail_msg: "{{ l2_report.summary }}"
+        fail_msg: "{{ l2_report.summary | to_json }}"

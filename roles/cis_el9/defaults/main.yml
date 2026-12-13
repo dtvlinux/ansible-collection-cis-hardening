@@ -3,12 +3,6 @@
 # the others) are defined in the cis_common role. Set them in your playbook or
 # inventory.
 
-# The role supports Rocky Linux 9 only and stops at the start on any other
-# system. true: run it on another Enterprise Linux 9 system, such as CentOS
-# Stream 9, with a warning. Systems that are not Enterprise Linux 9 are always
-# refused.
-cis_allow_unsupported_distribution: false
-
 # Rule toggles. ~ (null, the default) lets cis_level and cis_profile decide.
 # true always runs the rule, false never runs it.
 

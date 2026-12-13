@@ -12,7 +12,7 @@ This is a hobby project. Support is best effort only, through the [contact page]
 |---|---|---|
 | Rocky Linux 9 | CIS Rocky Linux 9 Benchmark | v3.0.1 |
 
-The role stops at the start on any other system, before it changes anything. To run it on another Enterprise Linux 9 system, such as CentOS Stream 9, set `cis_allow_unsupported_distribution: true`. The role then shows a warning, and the report names the CIS Red Hat Enterprise Linux 9 Benchmark v3.0.1. The results on those systems have not been tested. Systems that are not Enterprise Linux 9 are always refused.
+The role stops at the start on any other system, before it changes anything.
 
 ## Requirements
 
@@ -38,10 +38,6 @@ The role stops at the start on any other system, before it changes anything. To 
 ## Settings
 
 The general settings (`cis_level`, `cis_profile`, `cis_audit_only`, `cis_report_dir` and the others) work as in the other roles in this collection. `cis_profile: auto` picks `workstation` when the package `gdm`, `gnome-shell` or `gnome-session` is installed, otherwise `server`.
-
-| Variable | Default | What it does |
-|---|---|---|
-| `cis_allow_unsupported_distribution` | `false` | Run on an Enterprise Linux 9 system that is not in the table above, with a warning. |
 
 ## Rule toggles
 

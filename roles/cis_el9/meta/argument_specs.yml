@@ -90,15 +90,6 @@ argument_specs:
         default: [json, csv]
         description:
           - 'The file formats written to O(cis_report_dir).'
-      cis_allow_unsupported_distribution:
-        type: bool
-        default: false
-        description:
-          - 'The role supports Rocky Linux 9 only. On any other system it stops at the start, before it changes anything.'
-          - 'Set C(true) to run it on another Enterprise Linux 9 system, such as CentOS Stream 9, AlmaLinux OS 9, Oracle Linux 9 or
-            Red Hat Enterprise Linux 9. The role then shows a warning, and the report names the CIS Red Hat Enterprise Linux 9
-            Benchmark v3.0.1. Systems that are not Enterprise Linux 9 are always refused.'
-          - 'The results on those systems have not been tested.'
       cis_disable_cramfs:
         type: bool
         description:
