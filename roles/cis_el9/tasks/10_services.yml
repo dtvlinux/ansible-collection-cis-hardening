@@ -21,14 +21,17 @@
   check_mode: false
 
 # rpcbind (2.1.12) is needed by NFSv3 mounts and autofs (2.1.1) by automount
-# maps, so they count as in use when the host has them.
+# maps, so they count as in use when the host has them. autofs counts while
+# it is running or enabled.
 - name: Find NFSv3 mounts and automount maps (2.1.1, 2.1.12)
   ansible.builtin.shell:
     cmd: |
       set -o pipefail
       awk '$1 !~ /^#/ && $3 ~ /^nfs/ && $4 ~ /(^|,)(nfs)?vers=3(\.|,|$)/ {print "NFS3=" $2}' /etc/fstab /proc/mounts 2>/dev/null || true
-      if systemctl is-active --quiet autofs.service; then
-        awk '$1 !~ /^(#|\+)/ && NF {print "MAP=" $1}' /etc/auto.master /etc/auto.master.d/*.autofs 2>/dev/null || true
+      # Enabled counts too: the maps work again after the next boot. A "+"
+      # line other than +dir: reads maps from NIS or LDAP.
+      if systemctl is-active --quiet autofs.service || systemctl is-enabled --quiet autofs.service; then
+        awk '$1 !~ /^(#|\+dir:)/ && NF {print "MAP=" $1}' /etc/auto.master /etc/auto.master.d/*.autofs 2>/dev/null || true
       fi
     executable: /bin/bash
   register: __cis_svc_use_read
@@ -41,36 +44,52 @@
     lines: "{{ __cis_svc_use_read.stdout_lines | default([]) }}"
     nfs3: "{{ lines | select('match', '^NFS3=') | map('regex_replace', '^NFS3=', '') | unique | list }}"
     maps: "{{ lines | select('match', '^MAP=') | map('regex_replace', '^MAP=', '') | unique | list }}"
+    tests: "{{ __cis_svc_pkg_test.results | default([]) | selectattr('rc', 'defined') | list }}"
   ansible.builtin.set_fact:
+    # The rules are decided together: a package that another rule of this
+    # run removes does not keep a rule in use, unless that other rule is in
+    # use itself. Three passes cover chains such as GNOME, Xwayland and the
+    # X server (2.1.22, 2.1.21). An rpm error without "needed by" counts as in
+    # use, as the role cannot tell what dnf would remove.
     __cis_svc_in_use: >-
       {%- set ns = namespace(out={}) -%}
-      {%- for r in __cis_svc_pkg_test.results | default([]) if not r.skipped | default(false) -%}
-      {%- set needed = (r.stderr | default('')) | regex_findall('is needed by \(installed\) (\S+)')
-            | map('regex_replace', '-[^-]+-[^-]+$', '') | reject('in', r.item.packages) | unique | list -%}
+      {%- for pass in range(3) -%}
+      {%- set removed = tests | rejectattr('item.toggle', 'in', ns.out.keys() | list) | map(attribute='item.packages') | flatten | list -%}
+      {%- set ns.out = {} -%}
+      {%- for r in tests -%}
+      {%- set err = r.stderr | default('') -%}
+      {%- set needed = err | regex_findall('is needed by \(installed\) (\S+)')
+            | map('regex_replace', '-[^-]+-[^-]+$', '') | reject('in', removed) | unique | list -%}
       {%- if needed -%}
       {%- set ns.out = ns.out | combine({r.item.toggle: r.item.packages | join(', ') ~ ' is needed by ' ~ needed | join(', ')}) -%}
+      {%- elif r.rc | default(0) != 0 and err is not search('is needed by') -%}
+      {%- set ns.out = ns.out | combine({r.item.toggle: 'rpm --erase --test failed, so the role cannot tell what needs '
+            ~ r.item.packages | join(', ') ~ ': ' ~ (err | replace('\n', ' ') | truncate(150))}) -%}
       {%- endif -%}
+      {%- endfor -%}
       {%- endfor -%}
       {%- if nfs3 -%}
       {%- set ns.out = ns.out | combine({'cis_disable_rpcbind': 'NFSv3 mounts need rpcbind: ' ~ nfs3 | join(', ')}) -%}
       {%- endif -%}
       {%- if maps -%}
-      {%- set ns.out = ns.out | combine({'cis_disable_autofs': 'autofs is running with automount maps for ' ~ maps | join(', ')}) -%}
+      {%- set ns.out = ns.out | combine({'cis_disable_autofs': 'autofs is running or enabled with automount maps for ' ~ maps | join(', ')}) -%}
       {%- endif -%}
       {{ ns.out }}
 
 # cis_skip_rules_in_use (default true) skips a rule that is in use. With
-# false the rule is applied anyway and the report says what was in use.
+# false the rule is applied anyway and the report shows a warning.
 - name: Record service rules that are in use
   ansible.builtin.set_fact:
     __cis_rows: >-
       {%- set ns = namespace(out=__cis_rows) -%}
-      {%- for toggle, why in __cis_svc_in_use.items() -%}
-      {%- if cis_skip_rules_in_use | bool -%}
+      {%- for toggle, why in __cis_svc_in_use.items() if cis_skip_rules_in_use | bool -%}
       {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'skipped', 'detail': 'in use: ' ~ why}] -%}
-      {%- else -%}
-      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'passed', 'detail': 'in use: ' ~ why ~ '; applied anyway'}] -%}
-      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+    __cis_warnings: >-
+      {%- set ns = namespace(out=__cis_warnings | default({})) -%}
+      {%- for toggle, why in __cis_svc_in_use.items() if not cis_skip_rules_in_use | bool -%}
+      {%- set ns.out = ns.out | combine({toggle: 'in use: ' ~ why ~ '; applied anyway'}) -%}
       {%- endfor -%}
       {{ ns.out }}
 
@@ -130,7 +149,8 @@
             | map('join', '/') | unique | sort -%}
       {{ __cis_rows + [{'toggle': 'cis_check_listening_services',
                         'status': 'failed' if __cis_listen_ports is failed else 'manual',
-                        'detail': (__cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
+                        'detail': ('could not list the listening ports, ss or netstat is needed: '
+                                   ~ __cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
                                   else 'review the listening services: ' ~ (listening | join(', ') if listening else 'none')}] }}
   when: __cis_rule_state['cis_check_listening_services'].enabled
 
