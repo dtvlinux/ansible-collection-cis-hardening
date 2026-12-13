@@ -120,6 +120,10 @@ Set these in your playbook or inventory.
 
 - `repo_gpgcheck` (1.2.1.3, level 2) makes dnf check the signature of each repository's metadata. Repositories that do not sign their metadata, such as EPEL and many third-party repositories, stop working. Set `repo_gpgcheck=0` in that repository's `.repo` file if you need it.
 - The 1.1.1 kernel module rules block filesystem types that are not in use. A module counts as in use when a filesystem of that type is mounted or listed in `/etc/fstab` (also when it is not mounted), when the module is loaded and used by another module, or when a package that needs it is installed (for example `nfs-utils` for the NFS modules and `fscache`, and `fuse` or `flatpak` for `fuse`).
+- 2.1.12 masks rpcbind, which NFSv3 mounts need, and 2.1.1 masks autofs, which automount maps need. While the host has an NFSv3 mount (in `/etc/fstab` or mounted) or autofs runs with maps, the rule is skipped and the report says why. NFSv4 does not need rpcbind.
+- 2.1.19 is met only when nothing listens on ports 25, 465 or 587 on an address other than loopback. The role sets Postfix to `inet_interfaces = loopback-only` and restarts it. Other mail servers, such as sendmail or exim, need their own settings changed.
+- 2.4.1.9 and 2.4.2.1 create an empty `/etc/cron.allow` and `/etc/at.allow`. Afterwards only root can use `crontab` and `at`. Add a user name to the file to let that user use them.
+- Audit mode reads the dnf cache only (`dnf --cacheonly`), so it does not download metadata or import keys. When there is no cache, 1.2.2.1 is reported as `manual`.
 - The `mls` SELinux policy needs `mcstrans`, and removing `mcstrans` removes the policy. With `mls` in use, or set by `cis_selinux_policy: mls`, 1.3.1.7 keeps `mcstrans` and reports `failed` with the reason.
 
 ## Rule settings
@@ -132,7 +136,7 @@ These change how some rules are applied.
 | `cis_gdm_banner_text` | a warning banner | The text on the GDM login screen (1.8.1). |
 | `cis_grub_password_hash` | `""` (empty) | The GRUB password hash for the root GRUB user (1.4.1). Make it with `grub2-mkpasswd-pbkdf2`. While empty, GRUB is not changed and 1.4.1 shows as manual. Keep it encrypted, for example with Ansible Vault. |
 | `cis_selinux_policy` | `targeted` | The SELinux policy set when `/etc/selinux/config` has neither `targeted` nor `mls` (1.3.1.3). |
-| `cis_selinux_mode` | `enforcing` | The SELinux mode written to `/etc/selinux/config` when SELinux is running but the file does not say `enforcing` or `permissive` (1.3.1.4): `enforcing` or `permissive`. When SELinux is disabled, the role always writes `permissive` and asks for a relabel. 1.3.1.5 (level 2) always sets `enforcing`. |
+| `cis_selinux_mode` | `enforcing` | The SELinux mode written to `/etc/selinux/config` when SELinux is running but the file does not say `enforcing` or `permissive` (1.3.1.4): `enforcing` or `permissive`. When SELinux is disabled, the role always writes `permissive` and asks for a relabel. 1.3.1.5 (level 2) sets `enforcing` once SELinux is running. |
 | `cis_crypto_policy` | `DEFAULT` | The base crypto policy set when the policy is `LEGACY` (1.6.1). Subpolicies already set are kept. |
 | `cis_ptrace_scope` | `1` | `kernel.yama.ptrace_scope` (1.5.7). `1`: a process can inspect only its own child processes. `2`: only administrators can attach a debugger. `3`: nobody can. |
 | `cis_ntp_pools` | `[]` | Time pools for `/etc/chrony.conf` (2.3.2), for example `[{name: 2.rocky.pool.ntp.org, options: iburst}]`. While this and `cis_ntp_servers` are empty, the time sources already in `/etc/chrony.conf` are kept. |
@@ -140,7 +144,7 @@ These change how some rules are applied.
 
 Rules 1.2.1.1, 1.2.1.4, 1.2.2.1, 1.3.1.6 and 2.1.23 list what to review (GPG keys, repository sources, pending updates, unconfined services, listening services) and report `manual`. The role does not install updates.
 
-The service rules in 2.1 stop, disable and mask the service. They do not remove its package, as other packages can need it.
+Most service rules in 2.1 stop, disable and mask the service and keep its package. 2.1.21 and 2.1.22 remove the X server packages, and the 2.2 rules remove the client packages. A package that another installed package needs is not removed: the rule is skipped and the report names the packages that need it (see `cis_skip_rules_in_use`).
 
 ## Rule toggles
 

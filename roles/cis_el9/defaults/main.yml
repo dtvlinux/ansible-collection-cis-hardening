@@ -69,7 +69,7 @@ cis_ptrace_scope: 1
 # Time sources for cis_configure_chrony (2.3.2), written to /etc/chrony.conf
 # as "pool" and "server" lines. Each item has a name and optional options
 # (default iburst). While both lists are empty, the sources already in
-# /etc/chrony.conf are kept, and the rule fails as manual when there are none.
+# /etc/chrony.conf are kept, and the rule is reported as manual when there are none.
 cis_ntp_pools: []
 cis_ntp_servers: []
 

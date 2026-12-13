@@ -25,7 +25,7 @@
           {%- set status = names[rows | map(attribute='status') | map('extract', rank) | max] -%}
           {%- set detail = rows | selectattr('status', 'equalto', status) | map(attribute='detail') | select | unique | join('; ') -%}
           {%- if status == 'skipped' and detail | length == 0 -%}
-          {%- set detail = 'not applicable, nothing on this host needed the tasks for this rule to run' -%}
+          {%- set detail = 'not applicable, the tasks for this rule did not need to run on this host' -%}
           {%- endif -%}
           {%- endif -%}
           {%- set ns.counts = ns.counts | combine({status: ns.counts[status] + 1}) -%}

@@ -169,6 +169,17 @@ argument_specs:
         type: list
         elements: dict
         default: []
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - 'The host name or address of the pool.'
+          options:
+            type: str
+            default: iburst
+            description:
+              - 'The chrony options written after the name.'
         description:
           - 'Time pools written to C(/etc/chrony.conf) as C(pool) lines (2.3.2). Each item has C(name) and optional C(options), default C(iburst).'
           - 'While O(cis_ntp_pools) and O(cis_ntp_servers) are both empty, the sources already in C(/etc/chrony.conf) are kept.'
@@ -176,6 +187,17 @@ argument_specs:
         type: list
         elements: dict
         default: []
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - 'The host name or address of the server.'
+          options:
+            type: str
+            default: iburst
+            description:
+              - 'The chrony options written after the name.'
         description:
           - 'Time servers written to C(/etc/chrony.conf) as C(server) lines (2.3.2). Each item has C(name) and optional C(options), default
             C(iburst).'
