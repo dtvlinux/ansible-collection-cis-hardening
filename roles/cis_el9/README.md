@@ -2,7 +2,7 @@
 
 This role checks a Rocky Linux 9 host against the CIS Rocky Linux 9 Benchmark v3.0.1. CIS is the Center for Internet Security. A benchmark is its security settings guide for one operating system. Each item in the guide is a rule with an ID such as 5.1.20.
 
-The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. Section 1 (initial setup) and section 2 (services), 141 toggles together, have tasks that check the host and, in apply mode, change it to match. The rules in sections 3 to 7 have no tasks in this version: a rule there that is on is reported as `skipped` with the detail `no result, the task did not run`, and the role does not check or change it.
+The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. Section 1 (initial setup), section 2 (services) and section 3 (network), 178 toggles together, have tasks that check the host and, in apply mode, change it to match. The rules in sections 4 to 7 have no tasks in this version: a rule there that is on is reported as `skipped` with the detail `no result, the task did not run`, and the role does not check or change it.
 
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this role at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
@@ -63,7 +63,7 @@ If you set `cis_report_dir`, the full report for every rule is also written to `
 | manual | The role cannot decide, or needs a value from you. The detail says which. |
 | skipped | The rule is turned off, is not part of your level or profile, or has no task. The detail says which. |
 
-A rule in sections 3 to 7 is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
+A rule in sections 4 to 7 is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
 
 The `type` field in the JSON and CSV files is the assessment type the benchmark gives the rule, `automated` or `manual`. The `status` field is the result of this run.
 
@@ -71,7 +71,7 @@ The `type` field in the JSON and CSV files is the assessment type the benchmark 
 
 Audit mode reads the host and reports. It changes nothing. Start it with `cis_audit_only: true`, or run `ansible-playbook` with `--check`. The default is apply mode, which is meant to change the host to match the rules.
 
-With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed when a rule is reported as `failed`. Only sections 1 and 2 are checked, so a passing audit does not cover sections 3 to 7. Every run shows a warning about this.
+With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed when a rule is reported as `failed`. Only sections 1 to 3 are checked, so a passing audit does not cover sections 4 to 7. Every run shows a warning about this.
 
 Some changes need a reboot to take full effect:
 
@@ -126,6 +126,8 @@ Set these in your playbook or inventory.
 - 2.4.1.9 and 2.4.2.1 create an empty `/etc/cron.allow` and `/etc/at.allow`. Afterwards only root can use `crontab` and `at`. Add a user name to the file to let that user use them.
 - Audit mode reads the dnf cache only (`dnf --cacheonly`), so it does not download metadata or import keys. When there is no cache, 1.2.2.1 is reported as `manual`.
 - The `mls` SELinux policy needs `mcstrans`, and removing `mcstrans` removes the policy. With `mls` in use, or set by `cis_selinux_policy: mls`, 1.3.1.7 keeps `mcstrans` and reports `failed` with the reason.
+- The 3.3 network rules turn off IP forwarding (`net.ipv4.ip_forward`, level 2 on servers, and `net.ipv4.conf.all.forwarding`, `net.ipv6.conf.all.forwarding`). Hosts that route traffic, and container or virtual machine hosts that give their guests network access through this host (for example Podman, Docker or libvirt), stop forwarding that traffic. Turn those toggles off on such hosts.
+- 3.3.2.7 and 3.3.2.8 stop the host from accepting IPv6 router advertisements. A host that gets its IPv6 address or default route from them loses IPv6 access when they expire. Give such hosts a fixed IPv6 address and route, or turn those toggles off. IPv4 SSH access is not affected.
 
 ## Rule settings
 
@@ -143,7 +145,7 @@ These change how some rules are applied.
 | `cis_ntp_pools` | `[]` | Time pools for `/etc/chrony.conf` (2.3.2), for example `[{name: 2.rocky.pool.ntp.org, options: iburst}]`. While this and `cis_ntp_servers` are empty, the time sources already in `/etc/chrony.conf` are kept. |
 | `cis_ntp_servers` | `[]` | Time servers for `/etc/chrony.conf` (2.3.2), in the same format as `cis_ntp_pools`. |
 
-Rules 1.2.1.1, 1.2.1.4, 1.2.2.1, 1.3.1.6 and 2.1.23 list what to review (GPG keys, repository sources, pending updates, unconfined services, listening services) and report `manual`. The role does not install updates.
+Rules 1.2.1.1, 1.2.1.4, 1.2.2.1, 1.3.1.6, 2.1.23 and 3.1.1 list what to review (GPG keys, repository sources, pending updates, unconfined services, listening services, IPv6 status) and report `manual`. The role does not install updates.
 
 Most service rules in 2.1 stop, disable and mask the service and keep its package. 2.1.21 and 2.1.22 remove the X server packages, and the 2.2 rules remove the client packages. A package that another installed package needs is not removed: the rule is skipped and the report names the packages that need it (see `cis_skip_rules_in_use`).
 

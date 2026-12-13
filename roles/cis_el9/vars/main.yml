@@ -2260,6 +2260,11 @@ __cis_el9_services:
     state: started
     enabled: true
     masked: false
+  - toggle: cis_disable_bluetooth
+    units: [bluetooth.service]
+    state: stopped
+    enabled: false
+    masked: true
   - toggle: cis_disable_autofs
     units: [autofs.service]
     state: stopped
@@ -2379,3 +2384,46 @@ __cis_el9_cron_access:
   - {toggle: cis_restrict_crontab, path: /etc/cron.deny, group: [crontab, root], mode: "u-x,g-wx,o-rwx", package: cronie}
   - {toggle: cis_restrict_at, path: /etc/at.allow, group: [daemon, root], mode: "u-x,g-wx,o-rwx", create: true, package: at}
   - {toggle: cis_restrict_at, path: /etc/at.deny, group: [daemon, root], mode: "u-x,g-wx,o-rwx", package: at}
+
+# Network kernel modules (3.2).
+__cis_el9_network_kernel_modules:
+  - {toggle: cis_disable_dccp, module: dccp, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_tipc, module: tipc, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_rds, module: rds, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_sctp, module: sctp, fstypes: [], in_use_packages: [lksctp-tools]}
+  - {toggle: cis_disable_atm, module: atm, fstypes: [], in_use_packages: []}
+  - {toggle: cis_disable_can, module: can, fstypes: [], in_use_packages: []}
+
+# IPv4 kernel parameters (3.3.1).
+__cis_el9_ipv4_sysctl:
+  - {toggle: cis_disable_ip_forward, key: net.ipv4.ip_forward, value: "0"}
+  - {toggle: cis_disable_ipv4_all_forwarding, key: net.ipv4.conf.all.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv4_default_forwarding, key: net.ipv4.conf.default.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv4_all_send_redirects, key: net.ipv4.conf.all.send_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_send_redirects, key: net.ipv4.conf.default.send_redirects, value: "0"}
+  - {toggle: cis_ignore_bogus_icmp_responses, key: net.ipv4.icmp_ignore_bogus_error_responses, value: "1"}
+  - {toggle: cis_ignore_icmp_broadcasts, key: net.ipv4.icmp_echo_ignore_broadcasts, value: "1"}
+  - {toggle: cis_disable_ipv4_all_accept_redirects, key: net.ipv4.conf.all.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_accept_redirects, key: net.ipv4.conf.default.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_all_secure_redirects, key: net.ipv4.conf.all.secure_redirects, value: "0"}
+  - {toggle: cis_disable_ipv4_default_secure_redirects, key: net.ipv4.conf.default.secure_redirects, value: "0"}
+  - {toggle: cis_enable_ipv4_all_rp_filter, key: net.ipv4.conf.all.rp_filter, value: "1"}
+  - {toggle: cis_enable_ipv4_default_rp_filter, key: net.ipv4.conf.default.rp_filter, value: "1"}
+  - {toggle: cis_disable_ipv4_all_source_route, key: net.ipv4.conf.all.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv4_default_source_route, key: net.ipv4.conf.default.accept_source_route, value: "0"}
+  - {toggle: cis_enable_ipv4_all_log_martians, key: net.ipv4.conf.all.log_martians, value: "1"}
+  - {toggle: cis_enable_ipv4_default_log_martians, key: net.ipv4.conf.default.log_martians, value: "1"}
+  - {toggle: cis_enable_tcp_syncookies, key: net.ipv4.tcp_syncookies, value: "1"}
+  - {toggle: cis_disable_ipv4_all_route_localnet, key: net.ipv4.conf.all.route_localnet, value: "0"}
+  - {toggle: cis_disable_ipv4_default_route_localnet, key: net.ipv4.conf.default.route_localnet, value: "0"}
+
+# IPv6 kernel parameters (3.3.2). Not set when IPv6 is off in the kernel.
+__cis_el9_ipv6_sysctl:
+  - {toggle: cis_disable_ipv6_all_forwarding, key: net.ipv6.conf.all.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv6_default_forwarding, key: net.ipv6.conf.default.forwarding, value: "0"}
+  - {toggle: cis_disable_ipv6_all_accept_redirects, key: net.ipv6.conf.all.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv6_default_accept_redirects, key: net.ipv6.conf.default.accept_redirects, value: "0"}
+  - {toggle: cis_disable_ipv6_all_source_route, key: net.ipv6.conf.all.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv6_default_source_route, key: net.ipv6.conf.default.accept_source_route, value: "0"}
+  - {toggle: cis_disable_ipv6_all_accept_ra, key: net.ipv6.conf.all.accept_ra, value: "0"}
+  - {toggle: cis_disable_ipv6_default_accept_ra, key: net.ipv6.conf.default.accept_ra, value: "0"}

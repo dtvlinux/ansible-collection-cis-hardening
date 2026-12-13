@@ -1,6 +1,6 @@
 ---
 minor_changes:
-  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1). It applies or audits the rules in section 1 (initial setup) and section 2 (services) and reports the rules in sections 3 to 7 as skipped. It stops on any system other than Rocky Linux 9.
+  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1). It applies or audits the rules in section 1 (initial setup), section 2 (services) and section 3 (network) and reports the rules in sections 4 to 7 as skipped. It stops on any system other than Rocky Linux 9.
   - cis_common - the package tasks work with dnf as well as apt, so the Enterprise Linux role can install and remove packages.
   - cis_common - a filesystem module counts as in use when a loaded module uses it, when it is in fstab (mounted or not), or when a listed package is installed. Roles that skip modules in use skip more of them.
   - cis_common - the package tasks give a clear message when the package manager fact is missing.
