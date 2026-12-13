@@ -1869,7 +1869,7 @@ __cis_el9_kernel_modules:
   - toggle: cis_disable_overlay
     module: overlay
     fstypes: [overlay]
-    in_use_packages: []
+    in_use_packages: [podman, containers-common]
   - toggle: cis_disable_squashfs
     module: squashfs
     fstypes: [squashfs]
@@ -1889,15 +1889,15 @@ __cis_el9_kernel_modules:
   - toggle: cis_disable_cifs
     module: cifs
     fstypes: [cifs, smb3]
-    in_use_packages: []
+    in_use_packages: [cifs-utils]
   - toggle: cis_disable_ceph
     module: ceph
     fstypes: [ceph]
-    in_use_packages: []
+    in_use_packages: [ceph-common]
   - toggle: cis_disable_exfat
     module: exfat
     fstypes: [exfat]
-    in_use_packages: []
+    in_use_packages: [exfatprogs]
   - toggle: cis_disable_ext4
     module: ext4
     fstypes: [ext4, ext3, ext2]
@@ -1909,27 +1909,37 @@ __cis_el9_kernel_modules:
   - toggle: cis_disable_fscache
     module: fscache
     fstypes: []
-    in_use_packages: []
+    in_use_packages: [nfs-utils, cachefilesd]
   - toggle: cis_disable_fuse
     module: fuse
     fstypes: [fuse, fuseblk]
-    in_use_packages: []
+    in_use_packages: [fuse, fuse3, flatpak, gvfs-fuse]
   - toggle: cis_disable_gfs2
     module: gfs2
     fstypes: [gfs2]
-    in_use_packages: []
+    in_use_packages: [gfs2-utils]
+  # nfs_common is the kernel folder of the nfs_acl and grace modules.
   - toggle: cis_disable_nfs_common
-    module: nfs_common
+    module: nfs_acl
     fstypes: [nfs, nfs4]
-    in_use_packages: []
+    in_use_packages: [nfs-utils]
+  - toggle: cis_disable_nfs_common
+    module: grace
+    fstypes: [nfs, nfs4]
+    in_use_packages: [nfs-utils]
   - toggle: cis_disable_nfsd
     module: nfsd
     fstypes: [nfsd]
-    in_use_packages: []
+    in_use_packages: [nfs-utils]
+  # smbfs_common is the kernel folder of the cifs_arc4 and cifs_md4 modules.
   - toggle: cis_disable_smbfs_common
-    module: smbfs_common
-    fstypes: []
-    in_use_packages: []
+    module: cifs_arc4
+    fstypes: [cifs, smb3]
+    in_use_packages: [cifs-utils]
+  - toggle: cis_disable_smbfs_common
+    module: cifs_md4
+    fstypes: [cifs, smb3]
+    in_use_packages: [cifs-utils]
 
 __cis_el9_partitions:
   - path: /tmp

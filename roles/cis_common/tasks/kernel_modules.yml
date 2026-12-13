@@ -39,19 +39,46 @@
       {%- set ns.out = ns.out | combine({fields[0]: fields[2] | int}) -%}
       {%- endfor -%}
       {{ ns.out }}
+    # The fourth field of /proc/modules lists the modules that use a module,
+    # the same list as /sys/module/<name>/holders. fstab is read for every
+    # entry, also the ones that are not mounted. A rule with several modules
+    # (several entries with the same toggle) collects the reasons of all.
     __cis_module_in_use: >-
+      {%- set m = namespace(mods={}) -%}
+      {%- for line in (__cis_proc_modules.content | b64decode).splitlines() -%}
+      {%- set f = line.split() -%}
+      {%- set m.mods = m.mods | combine({f[0]: {'count': f[2] | int,
+            'holders': (f[3] | default('-')).strip(',').split(',') | reject('in', ['-', '']) | list}}) -%}
+      {%- endfor -%}
+      {%- set mods = m.mods -%}
       {%- set ns = namespace(out={}) -%}
       {%- for km in __cis_kernel_modules -%}
       {%- set found = namespace(reasons=[]) -%}
+      {%- set name = km.module | replace('-', '_') -%}
       {%- for mnt in ansible_facts['mounts'] | default([]) -%}
       {%- if mnt.fstype in km.fstypes or (km.module == 'fuse' and mnt.fstype.startswith('fuse.')) -%}
       {%- set found.reasons = found.reasons + [mnt.fstype ~ ' mounted on ' ~ mnt.mount] -%}
       {%- endif -%}
       {%- endfor -%}
+      {%- for line in (__cis_fstab.content | b64decode).splitlines() -%}
+      {%- set raw = line.strip() -%}
+      {%- if raw and not raw.startswith('#') -%}
+      {%- set f = raw.split() -%}
+      {%- if f | length >= 3 and (f[2] in km.fstypes or (km.module == 'fuse' and f[2].startswith('fuse'))) -%}
+      {%- set found.reasons = found.reasons + [f[2] ~ ' in fstab for ' ~ f[1]] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if name in mods and (mods[name].count > 0 or mods[name].holders) -%}
+      {%- set found.reasons = found.reasons + [km.module ~ ' is loaded and used'
+            ~ ((' by ' ~ mods[name].holders | join(' ')) if mods[name].holders else '')] -%}
+      {%- endif -%}
       {%- for pkg in km.in_use_packages if pkg in ansible_facts.packages -%}
       {%- set found.reasons = found.reasons + [pkg ~ ' is installed'] -%}
       {%- endfor -%}
-      {%- set ns.out = ns.out | combine({km.toggle: found.reasons | unique | join(', ')}) -%}
+      {%- set before = ns.out[km.toggle] | default('') -%}
+      {%- set reasons = ([before] if before else []) + found.reasons -%}
+      {%- set ns.out = ns.out | combine({km.toggle: reasons | unique | join(', ')}) -%}
       {%- endfor -%}
       {{ ns.out }}
 
