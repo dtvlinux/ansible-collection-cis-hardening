@@ -1,5 +1,5 @@
 ---
-# GNOME Display Manager (1.7). The apply tasks are in 09_gdm_apply.yml and are
+# GNOME Display Manager (1.8). The apply tasks are in 09_gdm_apply.yml and are
 # included only when gdm is installed, so a server without GDM does not print
 # those tasks as skipped.
 - name: Report that GDM is not installed

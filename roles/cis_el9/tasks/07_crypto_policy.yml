@@ -79,7 +79,7 @@
       {%- endif -%}
       {%- for s in __cis_el9_crypto_subpolicies if __cis_rule_state[s.toggle].enabled -%}
       {%- if s.module == 'PQ' and not __cis_crypto_pq.stat.exists -%}
-      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'passed', 'detail': 'not applicable, this release has no PQ subpolicy'}] -%}
+      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'skipped', 'detail': 'not applicable, this release has no PQ subpolicy'}] -%}
       {%- elif s.module in __cis_crypto.subs -%}
       {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'passed', 'detail': ''}] -%}
       {%- elif __cis_audit -%}

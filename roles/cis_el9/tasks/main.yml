@@ -54,6 +54,25 @@
       tags: [cis_el9_section1, cis_el9_gnome]
 
   always:
+    # A manual rule needs a person to check it, so it is never reported as
+    # passed. A passed row of a manual rule is reported as manual.
+    - name: Report manual rules as manual
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set manual = __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='toggle') | list -%}
+          {%- set ns = namespace(out=[]) -%}
+          {%- for row in __cis_rows | default([]) -%}
+          {%- if row.toggle in manual and row.status == 'passed' -%}
+          {%- set ns.out = ns.out + [row | combine({'status': 'manual',
+                'detail': 'the role found nothing to fix, check this manual rule yourself' ~ ((': ' ~ row.detail) if row.detail else '')})] -%}
+          {%- else -%}
+          {%- set ns.out = ns.out + [row] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: __cis_rows is defined
+      tags: always
+
     - name: Report
       ansible.builtin.import_role:
         name: dtvlinux.cis_hardening.cis_common

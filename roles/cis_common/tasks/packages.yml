@@ -13,14 +13,20 @@
 #   autoremove: apt and dnf.
 # Package names are real package names. A dnf group such as @core is not one.
 
+# pkg_mgr is missing when the play gathered facts with a gather_subset that
+# leaves it out. The OS family then decides.
 - name: Find the package manager
   ansible.builtin.set_fact:
-    __cis_pkg_tool: "{{ ansible_facts['pkg_mgr'] | default('unknown') }}"
+    __cis_pkg_tool: >-
+      {{ ansible_facts['pkg_mgr'] | default({'Debian': 'apt', 'RedHat': 'dnf'}.get(ansible_facts['os_family'] | default(''), 'unknown')) }}
 
 - name: Check the package manager is supported
   ansible.builtin.assert:
     that: __cis_pkg_tool in ['apt', 'dnf']
-    fail_msg: "The package manager is {{ __cis_pkg_tool }}. The roles support apt and dnf. Nothing was changed."
+    fail_msg: >-
+      {{ ('The package manager fact (pkg_mgr) is missing and the OS family is not Debian or RedHat. Gather facts with the default gather_subset.'
+          if ansible_facts['pkg_mgr'] is not defined
+          else 'The package manager is ' ~ __cis_pkg_tool ~ '. The roles support apt and dnf.') }} Nothing was changed.
     quiet: true
 
 - name: Work out which package entries need a change and run them

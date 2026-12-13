@@ -1,5 +1,5 @@
 ---
-# GDM apply tasks (1.7). 09_gdm.yml includes this file only when gdm is
+# GDM apply tasks (1.8). 09_gdm.yml includes this file only when gdm is
 # installed, so a host without GDM does not print these tasks as skipped.
 - name: Create the dconf directories
   ansible.builtin.file:
