@@ -45,6 +45,21 @@
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
+    - name: Read the Postfix listen setting (2.1.19)
+      ansible.builtin.command:
+        cmd: postconf -h inet_interfaces
+      register: inet
+      changed_when: false
+
+    - name: Check the default Postfix passes and is not changed (2.1.19)
+      vars:
+        audit_mta: "{{ audit_report.rules | selectattr('id', 'equalto', '2.1.19') | first }}"
+      ansible.builtin.assert:
+        that:
+          - audit_mta.status == 'passed'
+          - inet.stdout | trim == 'localhost'
+        fail_msg: "{{ audit_mta | to_json }} {{ inet.stdout }}"
+
     - name: Check every skipped rule says why
       vars:
         no_reason: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}"

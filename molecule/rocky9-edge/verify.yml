@@ -21,8 +21,11 @@
         that:
           - audit_report.mode == 'audit'
           - audit_report.summary.changed == 0
-          - audit_row['1.2.2.1'].status in ['passed', 'manual']
-        fail_msg: "{{ audit_row['1.2.2.1'] | to_json }}"
+          - audit_row['1.2.2.1'].status == 'manual'
+          - audit_row['1.2.1.3'].status == 'passed'
+          - row['1.2.1.3'].status == 'passed'
+          - audit_row['2.1.19'].status == 'failed'
+        fail_msg: "{{ [audit_row['1.2.2.1'], audit_row['1.2.1.3'], row['1.2.1.3'], audit_row['2.1.19']] | to_json }}"
 
     # The idempotence run writes the converge report again, so the rules
     # fixed by converge show as passed there. The audit shows them failed.
@@ -49,7 +52,9 @@
           - row['2.1.12'].status == 'skipped'
           - "row['2.1.12'].detail is search('in use: NFSv3 mounts need rpcbind: /mnt/cis-nfs3')"
           - row['2.1.19'].status == 'passed'
-        fail_msg: "{{ ['2.1.12', '2.1.19', '2.1.21'] | map('extract', row) | list | to_json }}"
+          - row['2.1.1'].status == 'skipped'
+          - "row['2.1.1'].detail is search('in use: autofs is running or enabled with automount maps for .*/mnt/cis-auto')"
+        fail_msg: "{{ ['2.1.1', '2.1.12', '2.1.19', '2.1.21'] | map('extract', row) | list | to_json }}"
 
     - name: Check Xvfb is still installed (2.1.21)
       ansible.builtin.command: # noqa command-instead-of-module
@@ -91,8 +96,33 @@
           - not files.results[1].stat.exists
         fail_msg: "{{ host.stdout_lines }}"
 
-    - name: Apply the role with cis_fail_on_error on
+    - name: Read the Postfix listen setting (2.1.19)
+      ansible.builtin.command:
+        cmd: postconf -h inet_interfaces
+      register: inet
+      changed_when: false
+
+    - name: Check Postfix listens on loopback only (2.1.19)
+      ansible.builtin.assert:
+        that:
+          - inet.stdout | trim == 'loopback-only'
+
+    # ss is hidden for this run, and netstat is not installed, so 2.1.19
+    # cannot list the ports and must be manual, not passed.
+    - name: Check netstat is not installed
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query net-tools
+      register: nettools
+      changed_when: false
+      failed_when: nettools.rc == 0
+
+    - name: Apply the role with cis_fail_on_error on and without ss
       block:
+        - name: Hide ss
+          ansible.builtin.command:
+            cmd: mv /usr/sbin/ss /usr/sbin/ss.cis-hidden
+          changed_when: true
+
         - name: Apply the role again
           ansible.builtin.include_role:
             name: dtvlinux.cis_hardening.cis_el9
@@ -109,6 +139,24 @@
             that:
               - ansible_failed_result.msg is search('CIS rule\(s\) failed')
             fail_msg: "{{ ansible_failed_result.msg | default('') }}"
+      always:
+        - name: Put ss back
+          ansible.builtin.command:
+            cmd: mv /usr/sbin/ss.cis-hidden /usr/sbin/ss
+            removes: /usr/sbin/ss.cis-hidden
+
+    - name: Read the report of the run without ss
+      ansible.builtin.set_fact:
+        nossh_row: >-
+          {{ (lookup('ansible.builtin.file', report_root ~ '/verify-apply/cis_report_' ~ inventory_hostname ~ '.json') | from_json).rules
+             | selectattr('id', 'equalto', '2.1.19') | first }}
+
+    - name: Check 2.1.19 is manual without ss
+      ansible.builtin.assert:
+        that:
+          - nossh_row.status == 'manual'
+          - nossh_row.detail is search('ss or netstat is needed')
+        fail_msg: "{{ nossh_row | to_json }}"
 
     - name: Check the GRUB user file is still absent
       ansible.builtin.stat:

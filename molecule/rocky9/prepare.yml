@@ -18,6 +18,18 @@
         name: mcstrans
         state: present
 
+    # Postfix with its default inet_interfaces = localhost meets 2.1.19.
+    - name: Install Postfix
+      ansible.builtin.dnf:
+        name: postfix
+        state: present
+
+    - name: Start Postfix
+      ansible.builtin.systemd_service:
+        name: postfix
+        state: started
+        enabled: true
+
     - name: Audit the fresh VM
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_el9

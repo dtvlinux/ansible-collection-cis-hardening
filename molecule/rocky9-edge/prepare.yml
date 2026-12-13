@@ -7,10 +7,40 @@
   gather_facts: true
   tasks:
     # Xvfb needs xorg-x11-server-common, so 2.1.21 must skip it as in use.
-    - name: Install Xvfb
+    - name: Install Xvfb, Postfix and autofs
       ansible.builtin.dnf:
-        name: xorg-x11-server-Xvfb
+        name: [xorg-x11-server-Xvfb, postfix, autofs]
         state: present
+
+    # Postfix open to the network: 2.1.19 must fail in the audit and pass
+    # after converge.
+    - name: Make Postfix listen on all addresses
+      ansible.builtin.command:
+        cmd: postconf -e inet_interfaces=all
+      changed_when: true
+
+    - name: Start Postfix at boot
+      ansible.builtin.systemd_service:
+        name: postfix
+        enabled: true
+
+    # autofs enabled with a map: 2.1.1 must be skipped as in use.
+    - name: Add an automount map
+      ansible.builtin.copy:
+        dest: /etc/auto.master.d/cis.autofs
+        content: "/mnt/cis-auto /etc/auto.cis\n"
+        mode: "0644"
+
+    - name: Add the map file
+      ansible.builtin.copy:
+        dest: /etc/auto.cis
+        content: ""
+        mode: "0644"
+
+    - name: Start autofs at boot
+      ansible.builtin.systemd_service:
+        name: autofs
+        enabled: true
 
     # rpcbind (2.1.12) must be skipped while an NFSv3 mount is in fstab.
     - name: Add an NFSv3 entry to fstab
