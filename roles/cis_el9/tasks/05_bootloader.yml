@@ -8,6 +8,22 @@
     - __cis_rule_state['cis_set_grub_password'].enabled
     - cis_grub_password_hash | length == 0
 
+- name: Check the GRUB password hash (1.4.1)
+  ansible.builtin.set_fact:
+    __cis_grub_hash_ok: "{{ cis_grub_password_hash is match('^grub\\.pbkdf2\\.sha512\\.\\d+\\.[0-9A-F]+\\.[0-9A-F]+$') }}"
+  when: cis_grub_password_hash | length > 0
+  no_log: true
+
+- name: Report a GRUB password hash that is not valid (1.4.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_set_grub_password', 'status': 'failed',
+         'detail': 'cis_grub_password_hash is not a hash from grub2-mkpasswd-pbkdf2 (grub.pbkdf2.sha512.<rounds>.<salt>.<hash>), so GRUB was not changed'}] }}
+  when:
+    - __cis_rule_state['cis_set_grub_password'].enabled
+    - cis_grub_password_hash | length > 0
+    - not __cis_grub_hash_ok
+
 # grub2-setpassword writes the same file. GRUB reads it at boot, so the
 # config does not need to be rebuilt. The GRUB superuser is root.
 - name: Set the bootloader password (1.4.1)
@@ -23,6 +39,7 @@
   when:
     - __cis_rule_state['cis_set_grub_password'].enabled
     - cis_grub_password_hash | length > 0
+    - __cis_grub_hash_ok
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -139,7 +156,7 @@
     __cis_results:
       - result: "{{ __cis_grub_password if __cis_grub_password is not skipped else {'skipped': true} }}"
         what: update /boot/grub2/user.cfg
-        toggles: "{{ ['cis_set_grub_password'] if cis_grub_password_hash | length > 0 else [] }}"
+        toggles: "{{ ['cis_set_grub_password'] if cis_grub_password_hash | length > 0 and __cis_grub_hash_ok else [] }}"
       - result: "{{ __cis_efi_opts if __cis_efi_opts is not skipped else {'changed': false} }}"
         what: set fmask=0077,uid=0,gid=0 on /boot/efi in /etc/fstab (applies after a remount)
         toggles: [cis_set_grub_cfg_permissions]
