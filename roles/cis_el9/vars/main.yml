@@ -2394,6 +2394,32 @@ __cis_el9_network_kernel_modules:
   - {toggle: cis_disable_atm, module: atm, fstypes: [], in_use_packages: []}
   - {toggle: cis_disable_can, module: can, fstypes: [], in_use_packages: []}
 
+# Interfaces of container and virtual machine hosts that need IP forwarding:
+# Docker, Podman, libvirt, LXC and common Kubernetes network plugins.
+__cis_el9_forwarding_interfaces:
+  - 'docker\d+'
+  - 'br-[0-9a-f]+'
+  - 'virbr\d+'
+  - 'podman\d+'
+  - 'cni-podman\d+'
+  - 'cni\d+'
+  - 'lxcbr\d+'
+  - 'lxdbr\d+'
+  - 'flannel\..*'
+  - 'cali.*'
+  - 'cilium_.*'
+  - 'weave'
+  - 'kube-bridge'
+__cis_el9_forwarding_toggles:
+  - cis_disable_ip_forward
+  - cis_disable_ipv4_all_forwarding
+  - cis_disable_ipv4_default_forwarding
+  - cis_disable_ipv6_all_forwarding
+  - cis_disable_ipv6_default_forwarding
+__cis_el9_router_advert_toggles:
+  - cis_disable_ipv6_all_accept_ra
+  - cis_disable_ipv6_default_accept_ra
+
 # IPv4 kernel parameters (3.3.1).
 __cis_el9_ipv4_sysctl:
   - {toggle: cis_disable_ip_forward, key: net.ipv4.ip_forward, value: "0"}
