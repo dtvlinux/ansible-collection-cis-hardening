@@ -24,8 +24,8 @@
 
     - name: Find the section 1 rows
       ansible.builtin.set_fact:
-        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
-        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
+        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^[12]\\.') | list }}"
+        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^[12]\\.') | list }}"
 
     - name: Check the reports
       ansible.builtin.assert:
@@ -37,10 +37,10 @@
           - converge_report.rules | length == __cis_el9_rules | length
           - audit_report.summary.changed == 0
           - converge_report.summary.failed == 0
-          - s1_rows | length == 101
+          - s1_rows | length == 141
           - s1_rows | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
           - s1_audit | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
-          - converge_report.rules | rejectattr('id', 'match', '^1\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
+          - converge_report.rules | rejectattr('id', 'match', '^[12]\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
         fail_msg: >-
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}

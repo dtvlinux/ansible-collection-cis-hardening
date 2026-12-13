@@ -47,6 +47,11 @@ provisioner:
           -o ConnectTimeout=10
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
+        # Level 2 server rules for the desktop and X (2.1.20 - 2.1.22). This
+        # scenario is the only server one, so they are turned on here.
+        cis_disable_gui: true
+        cis_remove_xserver: true
+        cis_disable_xwayland: true
 verifier:
   name: ansible
 scenario:
