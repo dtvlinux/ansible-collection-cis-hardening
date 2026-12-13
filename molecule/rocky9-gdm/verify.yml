@@ -45,6 +45,14 @@
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
+    - name: Check every skipped rule says why
+      vars:
+        no_reason: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}"
+      ansible.builtin.assert:
+        that:
+          - no_reason | length == 0
+        fail_msg: "skipped without a reason: {{ no_reason }}"
+
     - name: Check no manual rule is reported as passed
       vars:
         manual: "{{ __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='toggle') | list }}"
