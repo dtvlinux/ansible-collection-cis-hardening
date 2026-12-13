@@ -36,8 +36,10 @@
           - row['1.3.1.4'].status == 'failed'
           - row['1.3.1.4'].detail is search('SELinux is disabled')
           - row['1.4.1'].status == 'failed'
+          - row['1.3.1.7'].status == 'failed'
+          - row['1.3.1.7'].detail is search('mls SELinux policy')
           - row['1.4.1'].detail is search('not a hash from grub2-mkpasswd-pbkdf2')
-        fail_msg: "{{ ['1.3.1.2', '1.3.1.3', '1.3.1.4', '1.4.1'] | map('extract', row) | list | to_json }}"
+        fail_msg: "{{ ['1.3.1.2', '1.3.1.3', '1.3.1.4', '1.3.1.7', '1.4.1'] | map('extract', row) | list | to_json }}"
 
     - name: Check every skipped rule says why
       vars:
@@ -53,7 +55,7 @@
           set -o pipefail
           grep -E '^SELINUX(TYPE)?=' /etc/selinux/config
           grubby --info=ALL | grep -E '^args='
-          rpm --query selinux-policy-targeted
+          rpm --query selinux-policy-mls mcstrans
         executable: /bin/bash
       register: host
       changed_when: false
@@ -64,11 +66,11 @@
       loop: [/.autorelabel, /boot/grub2/user.cfg]
       register: files
 
-    - name: Check permissive, targeted, a relabel and no GRUB password were set
+    - name: Check permissive, mls, a relabel and no GRUB password were set
       ansible.builtin.assert:
         that:
           - "'SELINUX=permissive' in host.stdout_lines"
-          - "'SELINUXTYPE=targeted' in host.stdout_lines"
+          - "'SELINUXTYPE=mls' in host.stdout_lines"
           - host.stdout is not search('selinux=0')
           - files.results[0].stat.exists
           - not files.results[1].stat.exists

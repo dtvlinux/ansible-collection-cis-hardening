@@ -120,6 +120,7 @@ Set these in your playbook or inventory.
 
 - `repo_gpgcheck` (1.2.1.3, level 2) makes dnf check the signature of each repository's metadata. Repositories that do not sign their metadata, such as EPEL and many third-party repositories, stop working. Set `repo_gpgcheck=0` in that repository's `.repo` file if you need it.
 - The 1.1.1 kernel module rules block filesystem types that are not in use. A module counts as in use when a filesystem of that type is mounted or listed in `/etc/fstab` (also when it is not mounted), when the module is loaded and used by another module, or when a package that needs it is installed (for example `nfs-utils` for the NFS modules and `fscache`, and `fuse` or `flatpak` for `fuse`).
+- The `mls` SELinux policy needs `mcstrans`, and removing `mcstrans` removes the policy. With `mls` in use, or set by `cis_selinux_policy: mls`, 1.3.1.7 keeps `mcstrans` and reports `failed` with the reason.
 
 ## Rule settings
 

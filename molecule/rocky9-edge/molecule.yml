@@ -49,8 +49,9 @@ provisioner:
           -o ConnectTimeout=10
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
-        # prepare sets SELINUXTYPE=minimal, so 1.3.1.3 changes it to targeted.
-        cis_selinux_policy: targeted
+        # prepare sets SELINUXTYPE=minimal, so 1.3.1.3 changes it to mls. The
+        # mls policy needs mcstrans, so 1.3.1.7 must fail and keep it.
+        cis_selinux_policy: mls
         # Not a grub2-mkpasswd-pbkdf2 hash. 1.4.1 must fail and write nothing.
         cis_grub_password_hash: "not-a-grub-hash\n"
         # The failed rules above are expected, so the run carries on.

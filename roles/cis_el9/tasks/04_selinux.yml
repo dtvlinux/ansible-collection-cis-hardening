@@ -1,11 +1,48 @@
 ---
 # SELinux (1.3). The packages come first, so the SELinux tools are there.
+# The mls policy needs mcstrans, and removing mcstrans removes the policy. So
+# 1.3.1.7 keeps mcstrans when the policy in use, or the one the role sets, is
+# mls, or when another installed package needs it, and reports the rule failed.
+- name: Find what needs mcstrans (1.3.1.7)
+  ansible.builtin.shell:
+    cmd: |
+      grep -E '^\s*SELINUXTYPE=' /etc/selinux/config 2>/dev/null || true
+      rpm --query --whatrequires mcstrans --queryformat 'NEEDS=%{NAME}\n' 2>/dev/null || true
+    executable: /bin/bash
+  register: __cis_mcstrans_read
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_remove_mcstrans'].enabled
+
+- name: Work out what needs mcstrans (1.3.1.7)
+  vars:
+    lines: "{{ __cis_mcstrans_read.stdout_lines | default([]) }}"
+    type: "{{ (lines | select('match', '^\\s*SELINUXTYPE=') | first | default('SELINUXTYPE=')).split('=', 1)[1] | trim }}"
+    sets_mls: >-
+      {{ type not in ['targeted', 'mls'] and __cis_rule_state['cis_set_selinux_policy'].enabled and cis_selinux_policy == 'mls' }}
+  ansible.builtin.set_fact:
+    __cis_mcstrans_needed_by: >-
+      {{ (lines | select('match', '^NEEDS=') | map('regex_replace', '^NEEDS=', '') | list
+          + (['the mls SELinux policy'] if type == 'mls' or sets_mls | bool else [])) | unique | list }}
+
 - name: SELinux packages (1.3.1.1, 1.3.1.7, 1.3.1.8)
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
     tasks_from: packages.yml
   vars:
-    __cis_packages: "{{ __cis_el9_packages }}"
+    __cis_packages: >-
+      {{ __cis_el9_packages | rejectattr('toggle', 'equalto', 'cis_remove_mcstrans') | list
+         if __cis_mcstrans_needed_by | length > 0 else __cis_el9_packages }}
+
+- name: Report that mcstrans is needed (1.3.1.7)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_remove_mcstrans', 'status': 'failed',
+         'detail': 'not compliant, mcstrans was not removed because ' ~ (__cis_mcstrans_needed_by | join(', '))
+                   ~ ' needs it. Removing it would remove that too. Use the targeted policy to apply this rule'}] }}
+  when:
+    - __cis_rule_state['cis_remove_mcstrans'].enabled
+    - __cis_mcstrans_needed_by | length > 0
 
 - name: Read the boot entries (1.3.1.2, 1.4.5)
   ansible.builtin.command:
