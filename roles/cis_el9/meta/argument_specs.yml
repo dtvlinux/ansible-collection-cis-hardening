@@ -11,8 +11,8 @@ argument_specs:
       - If you do not set a toggle, O(cis_level) and O(cis_profile) decide. Set it to C(true) to always run the rule, or to C(false) to
         never run it.
       - Both modes end with a report that lists every rule and its result.
-      - The role has rule tasks for section 1 (initial setup). The rules in sections 2 to 7 have no tasks in this version. They are
-        reported as skipped, with the detail "no result, the task did not run" for a rule that is on, and are not checked.
+      - The role has rule tasks for section 1 (initial setup) and section 2 (services). The rules in sections 3 to 7 have no tasks in
+        this version. They are reported as skipped, with the detail "no result, the task did not run" for a rule that is on, and are not checked.
       - Rocky Linux 9 is the only supported distribution. The role stops at the start on any other system.
     author:
       - Michael Lucraft (@dtvlinux)
@@ -164,6 +164,20 @@ argument_specs:
           - 'Controls which processes may attach a debugger to or inspect another process (1.5.7).'
           - 'At C(1), a process can inspect only its own child processes. At C(2), only administrators can attach a debugger to a
             process. At C(3), nobody can.'
+      cis_ntp_pools:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - 'Time pools written to C(/etc/chrony.conf) as C(pool) lines (2.3.2). Each item has C(name) and optional C(options), default C(iburst).'
+          - 'While O(cis_ntp_pools) and O(cis_ntp_servers) are both empty, the sources already in C(/etc/chrony.conf) are kept.'
+      cis_ntp_servers:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - 'Time servers written to C(/etc/chrony.conf) as C(server) lines (2.3.2). Each item has C(name) and optional C(options), default
+            C(iburst).'
       cis_disable_cramfs:
         type: bool
         description:

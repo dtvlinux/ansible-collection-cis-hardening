@@ -1,5 +1,5 @@
 ---
-# Section 1 has rule tasks. The rules in sections 2 to 7 have none and are
+# Sections 1 and 2 have rule tasks. The rules in sections 3 to 7 have none and are
 # reported as skipped: "no result, the task did not run" for a rule that is on.
 - name: CIS Enterprise Linux 9
   tags: cis_el9
@@ -53,6 +53,22 @@
       ansible.builtin.import_tasks: 09_gdm.yml
       tags: [cis_el9_section1, cis_el9_gnome]
 
+    - name: Services
+      ansible.builtin.import_tasks: 10_services.yml
+      tags: [cis_el9_section2, cis_el9_services]
+
+    - name: Mail transfer agent
+      ansible.builtin.import_tasks: 11_mta.yml
+      tags: [cis_el9_section2, cis_el9_mta]
+
+    - name: Time synchronization
+      ansible.builtin.import_tasks: 12_time_sync.yml
+      tags: [cis_el9_section2, cis_el9_time_sync]
+
+    - name: Job schedulers
+      ansible.builtin.import_tasks: 13_cron.yml
+      tags: [cis_el9_section2, cis_el9_cron]
+
   always:
     # A manual rule needs a person to check it, so it is never reported as
     # passed. A passed row of a manual rule is reported as manual.
@@ -82,10 +98,10 @@
         __cis_rules: "{{ __cis_el9_rules }}"
       tags: always
 
-    - name: Warn that sections 2 to 7 were not checked
+    - name: Warn that sections 3 to 7 were not checked
       ansible.builtin.debug:
         msg: >-
-          Warning: cis_el9 has rule tasks for section 1 only. The rules in sections 2 to 7 were not
+          Warning: cis_el9 has rule tasks for sections 1 and 2 only. The rules in sections 3 to 7 were not
           checked or changed and the report shows them as skipped.
       when: __cis_rule_state is defined
       tags: always

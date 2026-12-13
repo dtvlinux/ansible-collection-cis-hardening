@@ -2,7 +2,7 @@
 
 This role checks a Rocky Linux 9 host against the CIS Rocky Linux 9 Benchmark v3.0.1. CIS is the Center for Internet Security. A benchmark is its security settings guide for one operating system. Each item in the guide is a rule with an ID such as 5.1.20.
 
-The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. Section 1 (initial setup, 101 toggles) has tasks that check the host and, in apply mode, change it to match. The rules in sections 2 to 7 have no tasks in this version: a rule there that is on is reported as `skipped` with the detail `no result, the task did not run`, and the role does not check or change it.
+The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. Section 1 (initial setup) and section 2 (services), 141 toggles together, have tasks that check the host and, in apply mode, change it to match. The rules in sections 3 to 7 have no tasks in this version: a rule there that is on is reported as `skipped` with the detail `no result, the task did not run`, and the role does not check or change it.
 
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this role at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
@@ -63,7 +63,7 @@ If you set `cis_report_dir`, the full report for every rule is also written to `
 | manual | The role cannot decide, or needs a value from you. The detail says which. |
 | skipped | The rule is turned off, is not part of your level or profile, or has no task. The detail says which. |
 
-A rule in sections 2 to 7 is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
+A rule in sections 3 to 7 is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
 
 The `type` field in the JSON and CSV files is the assessment type the benchmark gives the rule, `automated` or `manual`. The `status` field is the result of this run.
 
@@ -71,12 +71,13 @@ The `type` field in the JSON and CSV files is the assessment type the benchmark 
 
 Audit mode reads the host and reports. It changes nothing. Start it with `cis_audit_only: true`, or run `ansible-playbook` with `--check`. The default is apply mode, which is meant to change the host to match the rules.
 
-With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed when a rule is reported as `failed`. Only section 1 is checked, so a passing audit does not cover sections 2 to 7. Every run shows a warning about this.
+With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed when a rule is reported as `failed`. Only sections 1 and 2 are checked, so a passing audit does not cover sections 3 to 7. Every run shows a warning about this.
 
-Some section 1 changes need a reboot to take full effect:
+Some changes need a reboot to take full effect:
 
 - The crypto policy (1.6): running services keep the old policy until they restart.
 - The `/boot/efi` mount options (1.4.2, UEFI only): they apply after a remount.
+- The default boot target (2.1.20, level 2 server): the host boots to the text console after a reboot.
 - SELinux (1.3.1.4, 1.3.1.5): when SELinux was off at boot, it starts after a reboot, which relabels every file and can take a long time.
 
 ## Levels and profiles
@@ -122,7 +123,7 @@ Set these in your playbook or inventory.
 
 ## Rule settings
 
-These change how some section 1 rules are applied.
+These change how some rules are applied.
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -133,8 +134,12 @@ These change how some section 1 rules are applied.
 | `cis_selinux_mode` | `enforcing` | The SELinux mode set when SELinux is disabled (1.3.1.4): `enforcing` or `permissive`. 1.3.1.5 (level 2) always sets `enforcing`. |
 | `cis_crypto_policy` | `DEFAULT` | The base crypto policy set when the policy is `LEGACY` (1.6.1). Subpolicies already set are kept. |
 | `cis_ptrace_scope` | `1` | `kernel.yama.ptrace_scope` (1.5.7). `1`: a process can inspect only its own child processes. `2`: only administrators can attach a debugger. `3`: nobody can. |
+| `cis_ntp_pools` | `[]` | Time pools for `/etc/chrony.conf` (2.3.2), for example `[{name: 2.rocky.pool.ntp.org, options: iburst}]`. While this and `cis_ntp_servers` are empty, the time sources already in `/etc/chrony.conf` are kept. |
+| `cis_ntp_servers` | `[]` | Time servers for `/etc/chrony.conf` (2.3.2), in the same format as `cis_ntp_pools`. |
 
-Rules 1.2.1.1, 1.2.1.4, 1.2.2.1 and 1.3.1.6 list what to review (GPG keys, repository sources, pending updates, unconfined services) and report `manual`. The role does not install updates.
+Rules 1.2.1.1, 1.2.1.4, 1.2.2.1, 1.3.1.6 and 2.1.23 list what to review (GPG keys, repository sources, pending updates, unconfined services, listening services) and report `manual`. The role does not install updates.
+
+The service rules in 2.1 stop, disable and mask the service. They do not remove its package, as other packages can need it.
 
 ## Rule toggles
 

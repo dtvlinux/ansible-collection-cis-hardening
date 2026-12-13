@@ -19,3 +19,17 @@
     executable: /bin/bash
   changed_when: false
   when: not __cis_audit
+
+- name: Restart postfix
+  ansible.builtin.systemd_service:
+    name: postfix
+    state: restarted
+  changed_when: false
+  when: not __cis_audit
+
+- name: Restart chronyd
+  ansible.builtin.systemd_service:
+    name: chronyd
+    state: restarted
+  changed_when: false
+  when: not __cis_audit

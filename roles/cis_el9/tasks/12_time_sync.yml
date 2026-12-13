@@ -1,0 +1,87 @@
+---
+# Time synchronization with chrony (2.3). chrony is installed and chronyd
+# started by the package and service rules (2.3.1).
+- name: Check chrony is installed (2.3.2, 2.3.3)
+  ansible.builtin.stat:
+    path: /etc/chrony.conf
+  register: __cis_chrony_conf
+  check_mode: false
+
+- name: Set the time sources (2.3.2)
+  ansible.builtin.blockinfile:
+    path: /etc/chrony.conf
+    marker: "# {mark} cis_hardening time sources"
+    block: |
+      {% for p in cis_ntp_pools %}
+      pool {{ p.name }} {{ p.options | default('iburst') }}
+      {% endfor %}
+      {% for s in cis_ntp_servers %}
+      server {{ s.name }} {{ s.options | default('iburst') }}
+      {% endfor %}
+  register: __cis_chrony_sources
+  when:
+    - __cis_rule_state['cis_configure_chrony'].enabled
+    - __cis_chrony_conf.stat.exists
+    - (cis_ntp_pools + cis_ntp_servers) | length > 0
+  notify: Restart chronyd
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the chrony time sources (2.3.2)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      grep -hE '^\s*(server|pool)\s+\S+' /etc/chrony.conf | wc -l
+    executable: /bin/bash
+  register: __cis_chrony_count
+  changed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_configure_chrony'].enabled
+    - __cis_chrony_conf.stat.exists
+    - (cis_ntp_pools + cis_ntp_servers) | length == 0
+
+- name: Report the chrony time sources (2.3.2)
+  vars:
+    sources: "{{ __cis_chrony_count.stdout | default('0') | int }}"
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- if not __cis_chrony_conf.stat.exists -%}
+      {{ __cis_rows + [{'toggle': 'cis_configure_chrony', 'status': 'failed', 'detail': 'chrony is not installed'}] }}
+      {%- elif sources | int > 0 -%}
+      {{ __cis_rows + [{'toggle': 'cis_configure_chrony', 'status': 'passed',
+         'detail': 'cis_ntp_pools and cis_ntp_servers are empty, so the ' ~ sources ~ ' time source(s) in /etc/chrony.conf are kept'}] }}
+      {%- else -%}
+      {{ __cis_rows + [{'toggle': 'cis_configure_chrony', 'status': 'manual',
+         'detail': '/etc/chrony.conf has no server or pool line. Set cis_ntp_pools or cis_ntp_servers'}] }}
+      {%- endif -%}
+  when:
+    - __cis_rule_state['cis_configure_chrony'].enabled
+    - not __cis_chrony_conf.stat.exists or (cis_ntp_pools + cis_ntp_servers) | length == 0
+
+- name: Do not run chronyd as root (2.3.3)
+  ansible.builtin.replace:
+    path: /etc/sysconfig/chronyd
+    regexp: '^(\s*OPTIONS\s*=.*?)\s*-u\s+root\b'
+    replace: '\1'
+  register: __cis_chrony_user
+  when:
+    - __cis_rule_state['cis_chrony_not_root'].enabled
+    - __cis_chrony_conf.stat.exists
+    - "'/etc/sysconfig/chronyd' is file"
+  notify: Restart chronyd
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record time sync results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_chrony_sources }}"
+        what: update the time sources in /etc/chrony.conf
+        toggles: [cis_configure_chrony]
+      - result: "{{ __cis_chrony_user if __cis_chrony_user is not skipped or not __cis_chrony_conf.stat.exists else {'changed': false} }}"
+        what: remove -u root from OPTIONS in /etc/sysconfig/chronyd
+        toggles: [cis_chrony_not_root]

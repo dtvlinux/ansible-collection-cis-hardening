@@ -1,0 +1,32 @@
+---
+# 2.1.19. Postfix is the mail server that Rocky Linux ships.
+- name: Set Postfix to listen on loopback only (2.1.19)
+  community.general.ini_file: # noqa risky-file-permissions
+    path: /etc/postfix/main.cf
+    option: inet_interfaces
+    value: loopback-only
+    backup: true
+  register: __cis_mta_postfix
+  when:
+    - __cis_rule_state['cis_configure_mta_local_only'].enabled
+    - "'postfix' in ansible_facts.packages"
+  notify: Restart postfix
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that Postfix is not installed (2.1.19)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_configure_mta_local_only', 'status': 'passed',
+         'detail': 'postfix is not installed'}] }}
+  when: "'postfix' not in ansible_facts.packages"
+
+- name: Record MTA results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_mta_postfix }}"
+        what: update /etc/postfix/main.cf
+        toggles: [cis_configure_mta_local_only]

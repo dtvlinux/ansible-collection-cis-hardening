@@ -2251,3 +2251,131 @@ __cis_el9_gdm_lines:
     line: /org/gnome/desktop/media-handling/autorun-never
     insertafter: EOF
     toggles: [cis_lock_gdm_autorun_never]
+
+# Services (2.1, 2.3.1, 2.4.1.1). See cis_common services.yml.
+__cis_el9_services:
+  - toggle: cis_enable_cron
+    units: [crond.service]
+    missing: cronie is not installed
+    state: started
+    enabled: true
+    masked: false
+  - toggle: cis_disable_autofs
+    units: [autofs.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_avahi
+    units: [avahi-daemon.socket, avahi-daemon.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_cockpit
+    units: [cockpit.socket, cockpit.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dhcp_server
+    units: [dhcpd.service, dhcpd6.service, kea-dhcp4.service, kea-dhcp6.service, kea-dhcp-ddns.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dns_server
+    units: [named.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_dnsmasq
+    units: [dnsmasq.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_samba
+    units: [smb.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_ftp_server
+    units: [vsftpd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_mail_access_server
+    units: [dovecot.socket, dovecot.service, cyrus-imapd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_nfs_server
+    units: [nfs-server.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_print_server
+    units: [cups.socket, cups.path, cups.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rpcbind
+    units: [rpcbind.socket, rpcbind.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_rsync
+    units: [rsyncd.socket, rsyncd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_snmp
+    units: [snmpd.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_telnet_server
+    units: [telnet.socket]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_tftp_server
+    units: [tftp.socket, tftp.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_proxy
+    units: [squid.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_disable_web_server
+    units: [httpd.socket, httpd.service, nginx.service]
+    state: stopped
+    enabled: false
+    masked: true
+  - toggle: cis_enable_time_sync
+    units: [chronyd.service]
+    missing: chrony is not installed
+    state: started
+    enabled: true
+    masked: false
+
+__cis_el9_service_packages:
+  - {toggle: cis_remove_xserver, packages: [xorg-x11-server-common], state: absent}
+  - {toggle: cis_disable_xwayland, packages: [xorg-x11-server-Xwayland], state: absent}
+  - {toggle: cis_remove_ftp_client, packages: [ftp], state: absent}
+  - {toggle: cis_remove_ldap_client, packages: [openldap-clients], state: absent}
+  - {toggle: cis_remove_telnet_client, packages: [telnet], state: absent}
+  - {toggle: cis_remove_tftp_client, packages: [tftp], state: absent}
+  - {toggle: cis_enable_time_sync, packages: [chrony], state: present}
+
+# Owner, group and mode rules. See cis_common file_access.yml.
+__cis_el9_cron_access:
+  - {toggle: cis_set_crontab_permissions, path: /etc/crontab, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_hourly_permissions, path: /etc/cron.hourly, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_daily_permissions, path: /etc/cron.daily, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_weekly_permissions, path: /etc/cron.weekly, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_monthly_permissions, path: /etc/cron.monthly, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_yearly_permissions, path: /etc/cron.yearly, mode: "og-rwx", package: cronie}
+  - {toggle: cis_set_cron_d_permissions, path: /etc/cron.d, mode: "og-rwx", package: cronie}
+  - {toggle: cis_restrict_crontab, path: /etc/cron.allow, group: [crontab, root], mode: "u-x,g-wx,o-rwx", create: true, package: cronie}
+  - {toggle: cis_restrict_crontab, path: /etc/cron.deny, group: [crontab, root], mode: "u-x,g-wx,o-rwx", package: cronie}
+  - {toggle: cis_restrict_at, path: /etc/at.allow, group: [daemon, root], mode: "u-x,g-wx,o-rwx", create: true, package: at}
+  - {toggle: cis_restrict_at, path: /etc/at.deny, group: [daemon, root], mode: "u-x,g-wx,o-rwx", package: at}

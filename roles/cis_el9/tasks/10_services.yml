@@ -1,0 +1,70 @@
+---
+# Services (2.1 - 2.4). A service rule stops, disables and masks the units of
+# the service. The package stays installed, as other packages can need it.
+# Packages come first, so chrony is installed before chronyd is started.
+- name: Packages for services and clients (2.1.21, 2.1.22, 2.2, 2.3.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages: "{{ __cis_el9_service_packages }}"
+
+- name: Server services (2.1, 2.4.1.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: services.yml
+  vars:
+    __cis_services: "{{ __cis_el9_services }}"
+
+- name: Read the default boot target (2.1.20)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: systemctl get-default
+  register: __cis_default_target
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_disable_gui'].enabled
+
+# The desktop packages stay installed. The host boots to the text console
+# after the next reboot.
+- name: Boot to the text console instead of the desktop (2.1.20)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: systemctl set-default multi-user.target
+  register: __cis_set_target
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_disable_gui'].enabled
+    - __cis_default_target.stdout | default('') | trim == 'graphical.target'
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 2.1.23 needs a person to check it. The report lists what is listening.
+- name: List listening ports (2.1.23)
+  community.general.listen_ports_facts:
+  register: __cis_listen_ports
+  check_mode: false
+  when: __cis_rule_state['cis_check_listening_services'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record listening ports (2.1.23)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ports = (ansible_facts.tcp_listen | default([]) + ansible_facts.udp_listen | default([])) -%}
+      {%- set listening = ports | map(attribute='name') | zip(ports | map(attribute='protocol'), ports | map(attribute='port'))
+            | map('join', '/') | unique | sort -%}
+      {{ __cis_rows + [{'toggle': 'cis_check_listening_services',
+                        'status': 'failed' if __cis_listen_ports is failed else 'manual',
+                        'detail': (__cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
+                                  else 'review the listening services: ' ~ (listening | join(', ') if listening else 'none')}] }}
+  when: __cis_rule_state['cis_check_listening_services'].enabled
+
+- name: Record the boot target result
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_graphical: "{{ __cis_default_target.stdout | default('') | trim == 'graphical.target' }}"
+    __cis_results:
+      - result: "{{ __cis_set_target if (__cis_graphical and not __cis_audit) else {'changed': __cis_graphical} }}"
+        what: set the default target to multi-user.target (applies after a reboot)
+        toggles: [cis_disable_gui]
