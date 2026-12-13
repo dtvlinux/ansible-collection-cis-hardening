@@ -1,0 +1,99 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+    rules_file: "{{ playbook_dir }}/../../roles/cis_el9/vars/main.yml"
+  tasks:
+    - name: Read the rule data
+      ansible.builtin.include_vars:
+        file: "{{ rules_file }}"
+
+    - name: Show the distribution facts
+      ansible.builtin.debug:
+        msg: >-
+          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+          ({{ ansible_facts['distribution_release'] }}), os_family {{ ansible_facts['os_family'] }}
+
+    - name: Read the prepare audit and converge reports
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/prepare-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_csv: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.csv') }}"
+
+    - name: Check the rule data
+      ansible.builtin.assert:
+        that:
+          - __cis_el9_rules | length == 367
+          - __cis_el9_rules | map(attribute='id') | unique | list | length == 352
+          - __cis_el9_rules | map(attribute='toggle') | unique | list | length == 367
+          - __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='id') | unique | list | length == 23
+        fail_msg: "{{ __cis_el9_rules | length }} rows"
+
+    - name: Check the report header and rows
+      vars:
+        reports: "{{ [audit_report, converge_report] }}"
+      ansible.builtin.assert:
+        that:
+          - item.benchmark == 'CIS Rocky Linux 9 Benchmark'
+          - item.benchmark_version == 'v3.0.1'
+          - item.profile == 'server'
+          - item.level == 1
+          - item.rules | length == 367
+          - item.rules | map(attribute='toggle') | list == __cis_el9_rules | map(attribute='toggle') | list
+          - item.summary.changed == 0
+          - item.summary.failed == 0
+          - item.summary.skipped == 367
+        fail_msg: "{{ item.mode }}: {{ item.summary }}"
+        success_msg: "{{ item.mode }}: {{ item.summary }}"
+      loop: "{{ reports }}"
+      loop_control:
+        label: "{{ item.mode }}"
+
+    - name: Check the modes and the CSV
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - converge_report.mode == 'enforce'
+          - converge_csv.splitlines() | length == 368
+          - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
+
+    # Level 1 server rules that are on have no tasks yet. Level 2 rules are
+    # off and say why.
+    - name: Check the skip reasons
+      vars:
+        rows: "{{ converge_report.rules }}"
+      ansible.builtin.assert:
+        that:
+          - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'no result, the task did not run'
+          - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail is search('level 2 rule')
+          - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'no result, the task did not run'
+        fail_msg: "{{ rows | selectattr('toggle', 'in', ['cis_disable_cramfs', 'cis_disable_overlay', 'cis_set_sudoers_permissions']) | list }}"
+
+    - name: Audit at level 2 workstation with one toggle turned off
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_el9
+      vars:
+        cis_audit_only: true
+        cis_level: 2
+        cis_profile: workstation
+        cis_disable_cramfs: false
+        cis_report_dir: "{{ report_root }}/verify-l2-workstation"
+
+    - name: Read the level 2 workstation report
+      ansible.builtin.set_fact:
+        l2_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-l2-workstation/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the level 2 workstation report
+      vars:
+        rows: "{{ l2_report.rules }}"
+      ansible.builtin.assert:
+        that:
+          - l2_report.profile == 'workstation'
+          - l2_report.level == 2
+          - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'turned off by cis_disable_cramfs'
+          - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail == 'no result, the task did not run'
+          - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'not part of the workstation profile'
+        fail_msg: "{{ l2_report.summary }}"

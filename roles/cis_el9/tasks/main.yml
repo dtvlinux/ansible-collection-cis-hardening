@@ -1,0 +1,28 @@
+---
+# The rule tasks are added section by section. Until a section is added, its
+# rules are reported as skipped with the detail "no result, the task did not run".
+- name: CIS Enterprise Linux 9
+  tags: cis_el9
+  block:
+    - name: Check the platform
+      ansible.builtin.import_tasks: platform.yml
+      tags: always
+
+    - name: Preflight
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: preflight.yml
+      vars:
+        __cis_os: "{{ __cis_el9_os }}"
+        __cis_rules: "{{ __cis_el9_rules }}"
+      tags: always
+
+  always:
+    - name: Report
+      ansible.builtin.import_role:
+        name: dtvlinux.cis_hardening.cis_common
+        tasks_from: report.yml
+      vars:
+        __cis_os: "{{ __cis_el9_os }}"
+        __cis_rules: "{{ __cis_el9_rules }}"
+      tags: always

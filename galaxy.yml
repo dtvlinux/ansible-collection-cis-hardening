@@ -19,9 +19,11 @@ tags:
   - cis
   - compliance
   - debian
+  - el9
   - hardening
   - linux
   - os
+  - rocky
   - security
   - ubuntu
 dependencies:

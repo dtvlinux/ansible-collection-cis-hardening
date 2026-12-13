@@ -1,0 +1,23 @@
+---
+# One entry per supported distribution, keyed by the Ansible fact
+# ansible_facts['distribution']. The report header names the benchmark of the
+# entry the run used. Rocky Linux 9 is the only supported distribution for now.
+__cis_el9_distros:
+  Rocky:
+    name: Rocky Linux 9
+    benchmark: CIS Rocky Linux 9 Benchmark
+    benchmark_version: v3.0.1
+
+# Used for any other Enterprise Linux 9 system when
+# cis_allow_unsupported_distribution is true.
+__cis_el9_unsupported:
+  name: Enterprise Linux 9 (not supported)
+  benchmark: CIS Red Hat Enterprise Linux 9 Benchmark
+  benchmark_version: v3.0.1
+
+# A host with one of these packages installed is a workstation when
+# cis_profile is auto.
+__cis_el9_desktop_packages:
+  - gdm
+  - gnome-shell
+  - gnome-session

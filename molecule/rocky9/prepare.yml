@@ -1,0 +1,13 @@
+---
+# Audit the fresh VM before converge. It must change nothing.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Audit the fresh VM
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_el9
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"

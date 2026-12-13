@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, Debian 12 or Debian 13).
+# Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, Debian 12,
+# Debian 13 or Rocky Linux 9).
 #
 # Usage:
 #   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-#                               [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12|debian13]
+#                               [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12|debian13|rocky9]
 #                               [--disk 20]
 #   run-molecule-vm.sh stop     --name ubuntu-2404
 #   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -20,6 +21,9 @@
 # official Debian 12 (bookworm) and Debian 13 (trixie) "generic" cloud
 # images, which have the full Debian kernel. Debian publishes a SHA512SUMS
 # file for them but no signature, so only the checksum is checked.
+# rocky9 is the official Rocky Linux 9 GenericCloud Base image. Its CHECKSUM
+# file is signed with the Rocky Linux 9 release key, which is fetched from
+# dl.rockylinux.org and must have the fingerprint in ROCKY9_SIGNING_KEY.
 # Set MOLECULE_APT_HTTP=1 to make the Debian VM fetch packages over HTTP
 # instead of HTTPS, for networks where apt cannot make TLS connections.
 #
@@ -52,6 +56,9 @@ IMAGE_BASE_URL=""
 SUMS_NAME=""
 # Ubuntu cloud image signing key (SHA256SUMS.gpg).
 IMAGE_SIGNING_KEY="D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81"
+# Rocky Linux 9 release key (RPM-GPG-KEY-Rocky-9), signs the image CHECKSUM.
+ROCKY9_SIGNING_KEY="21CB256AE16FC54C6E652949702D426D350D275D"
+ROCKY9_KEY_URL="https://dl.rockylinux.org/pub/rocky/RPM-GPG-KEY-Rocky-9"
 DEFAULT_PORT=2230
 DEFAULT_MEMORY=2048
 DEFAULT_CPUS=2
@@ -71,11 +78,12 @@ read -r -a SUDO <<< "${MOLECULE_SUDO-sudo -n}"
 
 usage() {
   cat <<'USAGE'
-Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, Debian 12 or Debian 13).
+Start or stop a QEMU/KVM VM for Molecule (Ubuntu 24.04, 26.04 or 22.04, Debian 12,
+Debian 13 or Rocky Linux 9).
 
 Usage:
   run-molecule-vm.sh start    --name ubuntu-2404 [--port 2230] [--memory 2048] [--cpus 2]
-                              [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12|debian13]
+                              [--firmware bios|uefi] [--release 24.04|26.04|22.04|debian12|debian13|rocky9]
                               [--disk 20]
   run-molecule-vm.sh stop     --name ubuntu-2404
   run-molecule-vm.sh wait-ssh --name ubuntu-2404 [--port 2230] [--timeout 300]
@@ -188,7 +196,12 @@ parse_args() {
       IMAGE_BASE_URL="https://cloud.debian.org/images/cloud/trixie/latest"
       SUMS_NAME=SHA512SUMS
       ;;
-    *) die "--release must be 24.04, 26.04, 22.04, debian12 or debian13 (got: $RELEASE)" ;;
+    rocky9)
+      IMAGE_NAME="Rocky-9-GenericCloud-Base.latest.x86_64.qcow2"
+      IMAGE_BASE_URL="https://dl.rockylinux.org/pub/rocky/9/images/x86_64"
+      SUMS_NAME=CHECKSUM
+      ;;
+    *) die "--release must be 24.04, 26.04, 22.04, debian12, debian13 or rocky9 (got: $RELEASE)" ;;
   esac
 }
 
@@ -225,6 +238,10 @@ ensure_image() {
   local imgdir="$WORKDIR/images"
   local img="$imgdir/$IMAGE_NAME"
   mkdir -p "$imgdir"
+  if [ "$SUMS_NAME" = CHECKSUM ]; then
+    ensure_image_rocky "$imgdir" "$img"
+    return 0
+  fi
   local sums="$imgdir/${SUMS_NAME}-${RELEASE}"
   local signed=true
   [ "$SUMS_NAME" = SHA256SUMS ] || signed=false
@@ -275,10 +292,58 @@ ensure_image() {
   fi
 }
 
+# Rocky Linux publishes one CHECKSUM file per image, next to it, with a
+# detached GPG signature (.CHECKSUM.asc). The image is "latest", so the
+# CHECKSUM is fetched again whenever the image is (re)downloaded. The
+# signature must be good, from the key with fingerprint ROCKY9_SIGNING_KEY.
+ensure_image_rocky() {
+  local imgdir="$1" img="$2"
+  local sums="$img.CHECKSUM"
+  if [ ! -f "$img" ] || [ ! -f "$sums" ] || [ ! -f "$sums.asc" ]; then
+    log "downloading $IMAGE_NAME.CHECKSUM and its signature"
+    curl -fsSL -o "$sums" "$IMAGE_BASE_URL/$IMAGE_NAME.CHECKSUM"
+    curl -fsSL -o "$sums.asc" "$IMAGE_BASE_URL/$IMAGE_NAME.CHECKSUM.asc"
+  fi
+  if [ ! -f "$img" ]; then
+    log "downloading $IMAGE_NAME"
+    curl -fL --retry 3 --retry-delay 5 \
+      -o "$img.partial" "$IMAGE_BASE_URL/$IMAGE_NAME"
+    mv "$img.partial" "$img"
+  fi
+
+  local gpghome="$WORKDIR/gnupg"
+  mkdir -p "$gpghome"
+  chmod 700 "$gpghome"
+  if ! GNUPGHOME="$gpghome" gpg --batch --list-keys "$ROCKY9_SIGNING_KEY" >/dev/null 2>&1; then
+    curl -fsSL "$ROCKY9_KEY_URL" | GNUPGHOME="$gpghome" gpg --batch --import >/dev/null 2>&1 \
+      || die "could not import the Rocky Linux 9 key from $ROCKY9_KEY_URL"
+  fi
+  local status
+  status=$(GNUPGHOME="$gpghome" gpg --batch --status-fd 1 --verify "$sums.asc" "$sums" 2>/dev/null || true)
+  if ! grep -q "^\[GNUPG:\] VALIDSIG $ROCKY9_SIGNING_KEY " <<< "$status"; then
+    die "the signature on $IMAGE_NAME.CHECKSUM is not a good signature from $ROCKY9_SIGNING_KEY"
+  fi
+  log "GPG signature on $IMAGE_NAME.CHECKSUM is good ($ROCKY9_SIGNING_KEY)"
+
+  # The file holds lines such as "SHA256 (name) = hash". Only that line is checked.
+  log "verifying SHA256 for $IMAGE_NAME"
+  (cd "$imgdir" && grep -E "^SHA256 \($IMAGE_NAME\) = " "$(basename "$sums")" | sha256sum -c -)
+}
+
 write_cloud_init() {
   local rdir="$1"
-  local pubkey
+  local pubkey admin_group timers
   pubkey=$(cat "$WORKDIR/keys/molecule_vmkey.pub")
+  # The admin group is sudo on Debian and Ubuntu, wheel on Rocky Linux. The
+  # timers that refresh package lists in the background are turned off, so
+  # they do not hold the package manager lock during a test.
+  if [ "$RELEASE" = rocky9 ]; then
+    admin_group=wheel
+    timers="dnf-makecache.timer"
+  else
+    admin_group=sudo
+    timers="apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service"
+  fi
   cat > "$rdir/user-data" <<USERDATA
 #cloud-config
 hostname: ${NAME}
@@ -286,7 +351,7 @@ fqdn: ${NAME}.molecule
 manage_etc_hosts: true
 users:
   - name: ${SSH_USER}
-    groups: [sudo]
+    groups: [${admin_group}]
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     lock_passwd: true
@@ -296,7 +361,7 @@ ssh_pwauth: false
 package_update: false
 package_upgrade: false
 runcmd:
-  - systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service || true
+  - systemctl disable --now ${timers} || true
 USERDATA
   # MOLECULE_APT_HTTP=1: fetch Debian packages over plain HTTP. Some networks
   # (for example a proxy that breaks apt's TLS handshake) need this. apt still

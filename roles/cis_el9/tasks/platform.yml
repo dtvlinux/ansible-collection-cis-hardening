@@ -1,0 +1,58 @@
+---
+# Pick the distribution entry before the shared preflight runs. Only
+# Enterprise Linux 9 is accepted. A distribution not in vars/distros.yml, such
+# as CentOS Stream 9, needs cis_allow_unsupported_distribution: true.
+- name: Read the distribution list
+  ansible.builtin.include_vars:
+    file: distros.yml
+
+- name: Gather the operating system facts
+  ansible.builtin.setup:
+    gather_subset:
+      - min
+  when: >-
+    ansible_facts['distribution'] is not defined
+    or ansible_facts['distribution_major_version'] is not defined
+    or ansible_facts['os_family'] is not defined
+
+- name: Check the host runs Enterprise Linux 9
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'RedHat'
+      - ansible_facts['distribution_major_version'] == '9'
+    fail_msg: >-
+      {{ inventory_hostname }} runs {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] | default(ansible_facts['distribution_major_version']) }}.
+      cis_el9 supports {{ __cis_el9_distros.values() | map(attribute='name') | join(', ') }}.
+      Nothing was changed.
+    quiet: true
+
+- name: Check the distribution is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in __cis_el9_distros or cis_allow_unsupported_distribution | bool
+    fail_msg: >-
+      {{ inventory_hostname }} runs {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] | default(ansible_facts['distribution_major_version']) }},
+      which cis_el9 does not support. Supported: {{ __cis_el9_distros.values() | map(attribute='name') | join(', ') }}.
+      Nothing was changed. To run the role anyway, set cis_allow_unsupported_distribution: true.
+    quiet: true
+
+- name: Warn when the distribution is not supported
+  ansible.builtin.debug:
+    msg: >-
+      Warning: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] | default('') }}
+      is not supported by cis_el9. cis_allow_unsupported_distribution is true, so the run continues and the
+      report names the {{ __cis_el9_unsupported.benchmark }} {{ __cis_el9_unsupported.benchmark_version }}.
+      The results on this system have not been tested.
+  when: ansible_facts['distribution'] not in __cis_el9_distros
+
+# cis_common checks distribution and release against this entry, so they come
+# from the host once the checks above have passed.
+- name: Set the operating system entry
+  ansible.builtin.set_fact:
+    __cis_el9_os: >-
+      {{ __cis_el9_distros[ansible_facts['distribution']] | default(__cis_el9_unsupported)
+         | combine({'distribution': ansible_facts['distribution'],
+                    'release': ansible_facts['distribution_release'],
+                    'desktop_packages': __cis_el9_desktop_packages}) }}
