@@ -1,0 +1,153 @@
+---
+- name: Report that the GRUB password hash is not set (1.4.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_set_grub_password', 'status': 'manual',
+         'detail': 'cis_grub_password_hash is empty, set it to apply this rule'}] }}
+  when:
+    - __cis_rule_state['cis_set_grub_password'].enabled
+    - cis_grub_password_hash | length == 0
+
+# grub2-setpassword writes the same file. GRUB reads it at boot, so the
+# config does not need to be rebuilt. The GRUB superuser is root.
+- name: Set the bootloader password (1.4.1)
+  ansible.builtin.copy:
+    dest: /boot/grub2/user.cfg
+    content: |
+      GRUB2_PASSWORD={{ cis_grub_password_hash }}
+    owner: root
+    group: root
+    mode: "0600"
+  register: __cis_grub_password
+  no_log: true
+  when:
+    - __cis_rule_state['cis_set_grub_password'].enabled
+    - cis_grub_password_hash | length > 0
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set access to the bootloader config (1.4.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_el9_grub_access }}"
+
+# On UEFI the GRUB files are on the vfat EFI partition, which has no file
+# modes. The mount options set them. The new options apply after a remount
+# or a reboot.
+- name: Read the /boot/efi fstab entry (1.4.2)
+  ansible.builtin.command:
+    cmd: findmnt --fstab --noheadings --output SOURCE,FSTYPE,OPTIONS,TARGET /boot/efi
+  register: __cis_efi_fstab
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_set_grub_cfg_permissions'].enabled
+
+- name: Set the /boot/efi mount options (1.4.2)
+  vars:
+    fields: "{{ __cis_efi_fstab.stdout.split() }}"
+    opts: "{{ fields[2].split(',') | reject('match', '^(fmask|uid|gid)=') | list + ['fmask=0077', 'uid=0', 'gid=0'] }}"
+  ansible.posix.mount:
+    path: /boot/efi
+    src: "{{ fields[0] }}"
+    fstype: "{{ fields[1] }}"
+    opts: "{{ opts | join(',') }}"
+    state: present
+  register: __cis_efi_opts
+  when:
+    - __cis_rule_state['cis_set_grub_cfg_permissions'].enabled
+    - __cis_efi_fstab.rc | default(1) == 0
+    - __cis_efi_fstab.stdout.split() | length == 4
+    - __cis_efi_fstab.stdout.split()[1] == 'vfat'
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the rescue and emergency start commands (1.4.3, 1.4.4)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: systemctl show --property ExecStart {{ item.unit }}
+  loop: "{{ __cis_el9_sulogin_units }}"
+  loop_control:
+    label: "{{ item.unit }}"
+  register: __cis_sulogin_read
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state[item.toggle].enabled
+
+- name: Require the root password for rescue and emergency mode (1.4.3, 1.4.4)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item.unit }}.d/00-require-auth.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=-/usr/lib/systemd/systemd-sulogin-shell {{ item.mode }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_sulogin_units }}"
+  loop_control:
+    label: "{{ item.unit }}"
+    index_var: __cis_idx
+  register: __cis_sulogin
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - __cis_sulogin_read.results[__cis_idx].stdout is not search('systemd-sulogin-shell')
+  notify: Reload systemd-daemon
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# A unit that already starts systemd-sulogin-shell is compliant.
+- name: Report rescue and emergency mode that already ask for the password (1.4.3, 1.4.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for r in __cis_sulogin_read.results if r is not skipped and r.stdout is search('systemd-sulogin-shell') -%}
+      {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'passed', 'detail': ''}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Remove systemd.confirm_spawn from the boot entries (1.4.5)
+  ansible.builtin.command:
+    cmd: grubby --update-kernel ALL --remove-args systemd.confirm_spawn
+  register: __cis_confirm_spawn
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_disable_interactive_boot'].enabled
+    - __cis_selinux.confirm_spawn
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Remove systemd.confirm_spawn from the kernel command line files (1.4.5)
+  ansible.builtin.replace:
+    path: "{{ item }}"
+    regexp: '\s*\bsystemd\.confirm_spawn(=\S*?)?(?=[\s"]|$)'
+    replace: ""
+  loop: [/etc/default/grub, /etc/kernel/cmdline]
+  register: __cis_confirm_spawn_files
+  when:
+    - __cis_rule_state['cis_disable_interactive_boot'].enabled
+    - item is file
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record bootloader results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_grub_password if __cis_grub_password is not skipped else {'skipped': true} }}"
+        what: update /boot/grub2/user.cfg
+        toggles: "{{ ['cis_set_grub_password'] if cis_grub_password_hash | length > 0 else [] }}"
+      - result: "{{ __cis_efi_opts if __cis_efi_opts is not skipped else {'changed': false} }}"
+        what: set fmask=0077,uid=0,gid=0 on /boot/efi in /etc/fstab (applies after a remount)
+        toggles: [cis_set_grub_cfg_permissions]
+      - result: "{{ __cis_sulogin }}"
+        what: add a drop-in that starts systemd-sulogin-shell
+      - result: "{{ __cis_confirm_spawn if (__cis_selinux.confirm_spawn and not __cis_audit) else {'changed': __cis_selinux.confirm_spawn} }}"
+        what: remove systemd.confirm_spawn from the boot entries
+        toggles: [cis_disable_interactive_boot]
+      - result: "{{ __cis_confirm_spawn_files }}"
+        what: remove systemd.confirm_spawn
+        toggles: [cis_disable_interactive_boot]

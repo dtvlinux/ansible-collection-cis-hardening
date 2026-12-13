@@ -1,0 +1,20 @@
+---
+# GNOME Display Manager (1.7). The apply tasks are in 09_gdm_apply.yml and are
+# included only when gdm is installed, so a server without GDM does not print
+# those tasks as skipped.
+- name: Report that GDM is not installed
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle in __cis_el9_gdm_toggles -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'passed', 'detail': 'gdm is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: "'gdm' not in ansible_facts.packages"
+
+- name: GDM rules
+  ansible.builtin.include_tasks:
+    file: 09_gdm_apply.yml
+    apply:
+      tags: cis_el9_gnome
+  when: "'gdm' in ansible_facts.packages"

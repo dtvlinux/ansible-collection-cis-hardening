@@ -1,6 +1,6 @@
 ---
-# The role has no rule tasks. Every rule is reported as skipped: "no result,
-# the task did not run" for a rule that is on.
+# Section 1 has rule tasks. The rules in sections 2 to 7 have none and are
+# reported as skipped: "no result, the task did not run" for a rule that is on.
 - name: CIS Enterprise Linux 9
   tags: cis_el9
   block:
@@ -17,6 +17,42 @@
         __cis_rules: "{{ __cis_el9_rules }}"
       tags: always
 
+    - name: Filesystem kernel modules
+      ansible.builtin.import_tasks: 01_kernel_modules.yml
+      tags: [cis_el9_section1, cis_el9_kernel_modules]
+
+    - name: Filesystem partitions
+      ansible.builtin.import_tasks: 02_partitions.yml
+      tags: [cis_el9_section1, cis_el9_partitions]
+
+    - name: Package management
+      ansible.builtin.import_tasks: 03_package_management.yml
+      tags: [cis_el9_section1, cis_el9_package_management]
+
+    - name: SELinux
+      ansible.builtin.import_tasks: 04_selinux.yml
+      tags: [cis_el9_section1, cis_el9_selinux]
+
+    - name: Bootloader
+      ansible.builtin.import_tasks: 05_bootloader.yml
+      tags: [cis_el9_section1, cis_el9_bootloader]
+
+    - name: Process hardening
+      ansible.builtin.import_tasks: 06_process_hardening.yml
+      tags: [cis_el9_section1, cis_el9_process_hardening]
+
+    - name: Crypto policy
+      ansible.builtin.import_tasks: 07_crypto_policy.yml
+      tags: [cis_el9_section1, cis_el9_crypto_policy]
+
+    - name: Banners
+      ansible.builtin.import_tasks: 08_banners.yml
+      tags: [cis_el9_section1, cis_el9_banners]
+
+    - name: GNOME Display Manager
+      ansible.builtin.import_tasks: 09_gdm.yml
+      tags: [cis_el9_section1, cis_el9_gnome]
+
   always:
     - name: Report
       ansible.builtin.import_role:
@@ -27,25 +63,10 @@
         __cis_rules: "{{ __cis_el9_rules }}"
       tags: always
 
-    # With no rule task, no rule was checked. An audit that must pass or fail
-    # cannot pass, so it fails after the report is written.
-    - name: Fail an audit that is meant to be a compliance check
-      ansible.builtin.fail:
-        msg: >-
-          cis_audit_fail_on_noncompliance is true, but cis_el9 has no rule tasks, so no rule was checked.
-          The report shows every rule as skipped. The host was not found compliant.
-      when:
-        - __cis_rule_state is defined
-        - __cis_audit
-        - cis_audit_fail_on_noncompliance | bool
-      tags: always
-
-    - name: Warn that no rule was checked
+    - name: Warn that sections 2 to 7 were not checked
       ansible.builtin.debug:
         msg: >-
-          Warning: cis_el9 has no rule tasks, so no rule was checked or changed.
-          The report shows every rule as skipped.
-      when:
-        - __cis_rule_state is defined
-        - not (__cis_audit and cis_audit_fail_on_noncompliance | bool)
+          Warning: cis_el9 has rule tasks for section 1 only. The rules in sections 2 to 7 were not
+          checked or changed and the report shows them as skipped.
+      when: __cis_rule_state is defined
       tags: always

@@ -1,0 +1,101 @@
+---
+- name: Kernel parameters (1.5.1 - 1.5.7)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: sysctl.yml
+  vars:
+    __cis_sysctl: "{{ __cis_el9_sysctl }}"
+    __cis_sysctl_file: "{{ __cis_el9_sysctl_file }}"
+
+- name: Find limits files that allow core files (1.5.8)
+  ansible.builtin.find:
+    paths: [/etc/security, /etc/security/limits.d]
+    patterns: ["limits.conf", "*.conf"]
+    contains: '^\s*[^#\s]+\s+hard\s+core\s+([1-9][0-9]*|unlimited|infinity)\b'
+  register: __cis_core_files
+  when: __cis_rule_state['cis_set_core_hard_limit'].enabled
+
+- name: Comment out hard core limits above 0 (1.5.8)
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '^(\s*[^#\s]+\s+hard\s+core\s+([1-9][0-9]*|unlimited|infinity)\b.*)$'
+    replace: '# \1'
+  loop: "{{ __cis_core_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_core_comment
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the core file hard limit (1.5.8)
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/60-cis_hardening-hard_core.conf
+    content: |
+      # CIS 1.5.8
+      * hard core 0
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_core_limit
+  when: __cis_rule_state['cis_set_core_hard_limit'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Find coredump drop-ins with other values (1.5.9, 1.5.10)
+  ansible.builtin.find:
+    paths: /etc/systemd/coredump.conf.d
+    patterns: "*.conf"
+    excludes: 60-cis_hardening.conf
+    contains: '(?i)^\s*(ProcessSizeMax\s*=\s*(?!0\s*$)|Storage\s*=\s*(?!none\s*$))'
+  register: __cis_coredump_files
+  when: __cis_rule_state['cis_set_coredump_process_size_max'].enabled or __cis_rule_state['cis_set_coredump_storage'].enabled
+
+- name: Comment out other coredump values (1.5.9, 1.5.10)
+  ansible.builtin.replace:
+    path: "{{ item.0.path }}"
+    regexp: "{{ item.1.regexp }}"
+    replace: '# \1'
+  vars:
+    rules_on: "{{ __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list }}"
+    coredump_on: "{{ __cis_el9_coredump | selectattr('toggle', 'in', rules_on) | list }}"
+  loop: "{{ (__cis_coredump_files.files | default([])) | product(coredump_on) | list }}"
+  loop_control:
+    label: "{{ item.0.path }}: {{ item.1.option }}"
+  register: __cis_coredump_comment
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure systemd-coredump (1.5.9, 1.5.10)
+  community.general.ini_file:
+    path: /etc/systemd/coredump.conf.d/60-cis_hardening.conf
+    section: Coredump
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_coredump }}"
+  loop_control:
+    label: "{{ item.option }}={{ item.value }}"
+  register: __cis_coredump
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record core dump results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_core_comment }}"
+        what: comment out a hard core limit above 0
+        toggles: [cis_set_core_hard_limit]
+      - result: "{{ __cis_core_limit }}"
+        what: update /etc/security/limits.d/60-cis_hardening-hard_core.conf
+        toggles: [cis_set_core_hard_limit]
+      - result: "{{ __cis_coredump_comment }}"
+        what: comment out a coredump value
+      - result: "{{ __cis_coredump }}"
+        what: update /etc/systemd/coredump.conf.d/60-cis_hardening.conf

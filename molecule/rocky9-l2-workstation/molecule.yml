@@ -1,17 +1,17 @@
 ---
-# Molecule scenario for the cis_common package tasks (dnf) on Rocky Linux 9.
+# Molecule scenario for cis_el9 on Rocky Linux 9 (BIOS), level 2, workstation profile.
 role_name_check: 0
 dependency:
   name: galaxy
 driver:
   name: default
 platforms:
-  - name: rocky-9-packages
+  - name: rocky-9
     # Set MOLECULE_VM_NAME and MOLECULE_SSH_PORT to run a second test at
     # the same time without a clash. MOLECULE_VM_CPUS and MOLECULE_VM_MEM
     # raise the VM size; the defaults stay modest.
-    vm_name: ${MOLECULE_VM_NAME:-rocky-9-packages}
-    port: ${MOLECULE_SSH_PORT:-2272}
+    vm_name: ${MOLECULE_VM_NAME:-rocky-9-l2ws}
+    port: ${MOLECULE_SSH_PORT:-2275}
     cpus: ${MOLECULE_VM_CPUS:-2}
     memory: ${MOLECULE_VM_MEM:-2048}
     release: rocky9
@@ -33,9 +33,9 @@ provisioner:
       ssh_args: -C -o ControlMaster=auto -o ControlPersist=300s -o ServerAliveInterval=30 -o ServerAliveCountMax=4
   inventory:
     host_vars:
-      rocky-9-packages:
+      rocky-9:
         ansible_host: 127.0.0.1
-        ansible_port: ${MOLECULE_SSH_PORT:-2272}
+        ansible_port: ${MOLECULE_SSH_PORT:-2275}
         ansible_user: molecule
         ansible_become: true
         ansible_python_interpreter: /usr/bin/python3
@@ -47,10 +47,12 @@ provisioner:
           -o ConnectTimeout=10
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
+        cis_level: 2
+        cis_profile: workstation
 verifier:
   name: ansible
 scenario:
-  name: rocky9-packages
+  name: rocky9-l2-workstation
   test_sequence:
     - create
     - prepare

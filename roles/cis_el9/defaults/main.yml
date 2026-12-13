@@ -3,6 +3,67 @@
 # the others) are defined in the cis_common role. Set them in your playbook or
 # inventory.
 
+# Banner text for /etc/motd, /etc/issue and /etc/issue.net.
+cis_banner_text: |
+  #--------------------------------------------------------------#
+  #                                                              #
+  #               WARNING - AUTHORIZED ACCESS ONLY               #
+  #                                                              #
+  #  This system is intended for authorized business use only.   #
+  #  All activity on this system is monitored and recorded.      #
+  #                                                              #
+  #  Unauthorized access or use is prohibited and may be subject #
+  #  to disciplinary action and/or legal prosecution.            #
+  #                                                              #
+  #  By logging in, you consent to this monitoring.              #
+  #                                                              #
+  #--------------------------------------------------------------#
+
+# Banner text for the GDM login screen.
+cis_gdm_banner_text: |
+  WARNING - AUTHORIZED ACCESS ONLY
+
+  This system is intended for authorized
+  business use only.
+
+  All activity on this system is
+  monitored and recorded.
+
+  Unauthorized access or use is prohibited
+  and may be subject to disciplinary action
+  and/or legal prosecution.
+
+  By logging in, you consent to this
+  monitoring.
+
+# GRUB password hash for cis_set_grub_password (1.4.1). The GRUB superuser is
+# root. Make the hash with grub2-mkpasswd-pbkdf2; it starts with
+# grub.pbkdf2.sha512. While the hash is empty the rule is reported as manual
+# and GRUB is not changed.
+# It is recommended to keep this value encrypted, for example with Ansible
+# Vault, rather than storing it unencrypted. To do this, run
+# ansible-vault encrypt_string --name cis_grub_password_hash '<hash>' and paste
+# the output into a vars file.
+cis_grub_password_hash: ""
+
+# SELinux policy set by cis_set_selinux_policy (1.3.1.3) when the config has
+# neither targeted nor mls: targeted or mls.
+cis_selinux_policy: targeted
+
+# SELinux mode set by cis_selinux_mode_not_disabled (1.3.1.4) when SELinux is
+# disabled: enforcing or permissive. cis_set_selinux_enforcing (1.3.1.5, level
+# 2) always sets enforcing.
+cis_selinux_mode: enforcing
+
+# Base crypto policy set by cis_crypto_policy_not_legacy (1.6.1) when the
+# policy is LEGACY: DEFAULT, FUTURE or FIPS.
+cis_crypto_policy: DEFAULT
+
+# kernel.yama.ptrace_scope value for cis_restrict_ptrace (1.5.7): 1, 2 or 3.
+# 1: a process can inspect only its own child processes. 2: only administrators
+# can attach a debugger to a process. 3: nobody can.
+cis_ptrace_scope: 1
+
 # Rule toggles. ~ (null, the default) lets cis_level and cis_profile decide.
 # true always runs the rule, false never runs it.
 
@@ -224,7 +285,7 @@ cis_lock_gdm_autorun_never: ~
 # 1.8.6 - Ensure XDMCP is not enabled
 cis_disable_xdmcp: ~
 # 1.8.7 - Ensure Wayland is configured
-cis_disable_wayland: ~
+cis_enable_gdm_wayland: ~
 
 # 2.1 Server services
 # 2.1.1 - Ensure autofs services are not in use

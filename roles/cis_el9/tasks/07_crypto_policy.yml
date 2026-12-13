@@ -1,0 +1,102 @@
+---
+# System-wide crypto policy (1.6). The policy is a base policy with
+# subpolicies, for example DEFAULT:NO-SHA1:NO-WEAKMAC. The role keeps the
+# subpolicies that are already set and adds the ones for the rules that are
+# on. Running services use the new policy after a reboot.
+- name: Add the subpolicy modules (1.6.3 - 1.6.6)
+  ansible.builtin.copy:
+    dest: /etc/crypto-policies/policies/modules/{{ item.module }}.pmod
+    content: |
+      # CIS {{ item.id }}
+      {{ item.line }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_crypto_subpolicies | selectattr('line', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.module }}"
+  register: __cis_crypto_modules
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Read the crypto policy (1.6)
+  ansible.builtin.command:
+    cmd: update-crypto-policies --show
+  register: __cis_crypto_show
+  changed_when: false
+  check_mode: false
+
+- name: Check the post-quantum subpolicy is available (1.6.7)
+  ansible.builtin.stat:
+    path: /usr/share/crypto-policies/policies/modules/PQ.pmod
+  register: __cis_crypto_pq
+  check_mode: false
+
+- name: Work out the crypto policy
+  vars:
+    current: "{{ __cis_crypto_show.stdout | trim }}"
+    cur_base: "{{ current.split(':')[0] }}"
+    cur_subs: "{{ current.split(':')[1:] }}"
+    want_base: "{{ cis_crypto_policy if (__cis_rule_state['cis_crypto_policy_not_legacy'].enabled and cur_base == 'LEGACY') else cur_base }}"
+    rule_subs: >-
+      {{ __cis_el9_crypto_subpolicies | selectattr('toggle', 'in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list)
+         | rejectattr('module', 'equalto', 'PQ' if not __cis_crypto_pq.stat.exists else '')
+         | map(attribute='module') | list }}
+  ansible.builtin.set_fact:
+    __cis_crypto:
+      current: "{{ current }}"
+      base: "{{ cur_base }}"
+      subs: "{{ cur_subs }}"
+      wanted: "{{ ([want_base] + cur_subs + (rule_subs | reject('in', cur_subs) | list)) | join(':') }}"
+
+- name: Set the crypto policy (1.6)
+  ansible.builtin.command:
+    cmd: update-crypto-policies --set {{ __cis_crypto.wanted }}
+  register: __cis_crypto_set
+  changed_when: true
+  when:
+    - __cis_crypto.wanted != __cis_crypto.current or __cis_crypto_modules is changed
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record crypto policy checks
+  vars:
+    set_failed: "{{ __cis_crypto_set is failed }}"
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- set t = 'cis_crypto_policy_not_legacy' -%}
+      {%- if __cis_rule_state[t].enabled -%}
+      {%- if __cis_crypto.base != 'LEGACY' -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': ''}] -%}
+      {%- elif __cis_audit -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'not compliant, the policy is ' ~ __cis_crypto.current}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if set_failed else 'changed',
+            'detail': 'set the policy to ' ~ __cis_crypto.wanted ~ ', reboot to apply it to running services'}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- for s in __cis_el9_crypto_subpolicies if __cis_rule_state[s.toggle].enabled -%}
+      {%- if s.module == 'PQ' and not __cis_crypto_pq.stat.exists -%}
+      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'passed', 'detail': 'not applicable, this release has no PQ subpolicy'}] -%}
+      {%- elif s.module in __cis_crypto.subs -%}
+      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'passed', 'detail': ''}] -%}
+      {%- elif __cis_audit -%}
+      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'failed',
+            'detail': 'not compliant, would add ' ~ s.module ~ ' to the policy ' ~ __cis_crypto.current}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': s.toggle, 'status': 'failed' if set_failed else 'changed',
+            'detail': 'set the policy to ' ~ __cis_crypto.wanted ~ ', reboot to apply it to running services'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record crypto subpolicy module results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_crypto_modules }}"
+        what: update the subpolicy module

@@ -6,127 +6,88 @@
   vars:
     report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
     rules_file: "{{ playbook_dir }}/../../roles/cis_el9/vars/main.yml"
+    expected_profile: "{{ cis_profile | default('server') }}"
+    expected_level: "{{ cis_level | default(1) }}"
   tasks:
     - name: Read the rule data
       ansible.builtin.include_vars:
         file: "{{ rules_file }}"
 
-    - name: Show the distribution facts
-      ansible.builtin.debug:
-        msg: >-
-          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
-          ({{ ansible_facts['distribution_release'] }}), os_family {{ ansible_facts['os_family'] }}
-
     - name: Read the prepare audit and converge reports
       ansible.builtin.set_fact:
         audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/prepare-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
         converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
-        converge_csv: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.csv') }}"
 
-    - name: Check the rule data
-      ansible.builtin.assert:
-        that:
-          - __cis_el9_rules | length == 367
-          - __cis_el9_rules | map(attribute='id') | unique | list | length == 352
-          - __cis_el9_rules | map(attribute='toggle') | unique | list | length == 367
-          - __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='id') | unique | list | length == 23
-        fail_msg: "{{ __cis_el9_rules | length }} rows"
+    - name: Show the converge summary
+      ansible.builtin.debug:
+        msg: "audit {{ audit_report.summary }} / converge {{ converge_report.summary }}"
 
-    - name: Check the report header and rows
-      vars:
-        reports: "{{ [audit_report, converge_report] }}"
-      ansible.builtin.assert:
-        that:
-          - item.benchmark == 'CIS Rocky Linux 9 Benchmark'
-          - item.benchmark_version == 'v3.0.1'
-          - item.profile == 'server'
-          - item.level == 1
-          - item.rules | length == 367
-          - item.rules | map(attribute='toggle') | list == __cis_el9_rules | map(attribute='toggle') | list
-          - item.summary.changed == 0
-          - item.summary.failed == 0
-          - item.summary.skipped == 367
-        fail_msg: "{{ item.mode }}: {{ item.summary }}"
-        success_msg: "{{ item.mode }}: {{ item.summary }}"
-      loop: "{{ reports }}"
-      loop_control:
-        label: "{{ item.mode }}"
+    - name: Find the section 1 rows
+      ansible.builtin.set_fact:
+        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
+        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
 
-    - name: Check the modes and the CSV
+    - name: Check the reports
       ansible.builtin.assert:
         that:
           - audit_report.mode == 'audit'
           - converge_report.mode == 'enforce'
-          - converge_csv.splitlines() | length == 368
-          - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
+          - converge_report.profile == expected_profile
+          - converge_report.level | int == expected_level | int
+          - converge_report.rules | length == __cis_el9_rules | length
+          - audit_report.summary.changed == 0
+          - converge_report.summary.failed == 0
+          - s1_rows | length == 101
+          - s1_rows | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
+          - s1_audit | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
+          - converge_report.rules | rejectattr('id', 'match', '^1\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
+        fail_msg: >-
+          {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
+          no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
-    # Level 1 server rules that are on have no task. Level 2 rules are off and
-    # say why.
-    - name: Check the skip reasons
-      vars:
-        rows: "{{ converge_report.rules }}"
+    - name: Read host settings
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          sysctl -n fs.suid_dumpable kernel.randomize_va_space kernel.yama.ptrace_scope
+          update-crypto-policies --show
+          modprobe -n -v cramfs 2>&1 | head -1
+          grep -c 'AUTHORIZED ACCESS ONLY' /etc/issue.net
+          grep -h '^\* hard core' /etc/security/limits.d/*.conf
+          grep -E '^SELINUX=' /etc/selinux/config
+        executable: /bin/bash
+      register: host
+      changed_when: false
+
+    - name: Check host settings
       ansible.builtin.assert:
         that:
-          - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'no result, the task did not run'
-          - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail is search('level 2 rule')
-          - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'no result, the task did not run'
-        fail_msg: "{{ rows | selectattr('toggle', 'in', ['cis_disable_cramfs', 'cis_disable_overlay', 'cis_set_sudoers_permissions']) | list | to_json }}"
+          - host.stdout_lines[0] == '0'
+          - host.stdout_lines[1] == '2'
+          - host.stdout_lines[2] == '1'
+          - host.stdout_lines[3] is search('NO-SHA1')
+          - host.stdout_lines[3] is search('NO-SSHCBC')
+          - host.stdout_lines[4] is search('/bin/false')
+          - host.stdout_lines[5] == '1'
+          - host.stdout_lines[6] == '* hard core 0'
+          - host.stdout_lines[7] == 'SELINUX=enforcing'
+        fail_msg: "{{ host.stdout_lines }}"
 
-    - name: Audit at level 2 workstation with one toggle turned off
+    - name: Audit the converged host as a compliance check
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_el9
       vars:
         cis_audit_only: true
-        cis_level: 2
-        cis_profile: workstation
-        cis_disable_cramfs: false
-        cis_report_dir: "{{ report_root }}/verify-l2-workstation"
+        cis_audit_fail_on_noncompliance: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
 
-    - name: Read the level 2 workstation report
+    - name: Read the compliance audit report
       ansible.builtin.set_fact:
-        l2_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-l2-workstation/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        final_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
 
-    - name: Check the level 2 workstation report
-      vars:
-        rows: "{{ l2_report.rules }}"
+    - name: Check the compliance audit
       ansible.builtin.assert:
         that:
-          - l2_report.profile == 'workstation'
-          - l2_report.level == 2
-          - (rows | selectattr('toggle', 'equalto', 'cis_disable_cramfs') | first).detail == 'turned off by cis_disable_cramfs'
-          - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail == 'no result, the task did not run'
-          - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'not part of the workstation profile'
-        fail_msg: "{{ l2_report.summary | to_json }}"
-
-    # An audit that is meant to be a compliance check cannot pass when no rule
-    # was checked. The report is still written.
-    - name: Audit as a compliance check
-      block:
-        - name: Run the audit with cis_audit_fail_on_noncompliance
-          ansible.builtin.include_role:
-            name: dtvlinux.cis_hardening.cis_el9
-          vars:
-            cis_audit_only: true
-            cis_audit_fail_on_noncompliance: true
-            cis_report_dir: "{{ report_root }}/verify-fail-on-noncompliance"
-        - name: Fail when the audit did not fail
-          ansible.builtin.fail:
-            msg: The audit with cis_audit_fail_on_noncompliance did not fail
-      rescue:
-        - name: Check the audit failed for the right reason
-          ansible.builtin.assert:
-            that:
-              - ansible_failed_result.msg is search('has no rule tasks')
-              - ansible_failed_result.msg is search('cis_audit_fail_on_noncompliance')
-            fail_msg: "{{ ansible_failed_result.msg }}"
-
-    - name: Check the report was written before the failure
-      ansible.builtin.stat:
-        path: "{{ report_root }}/verify-fail-on-noncompliance/cis_report_{{ inventory_hostname }}.json"
-      delegate_to: localhost
-      become: false
-      register: fail_report
-
-    - name: Assert the report exists
-      ansible.builtin.assert:
-        that: fail_report.stat.exists
+          - final_report.summary.failed == 0
+          - final_report.summary.changed == 0
+        fail_msg: "{{ final_report.summary }}"

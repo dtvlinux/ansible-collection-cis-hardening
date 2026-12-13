@@ -1,0 +1,147 @@
+---
+# GDM apply tasks (1.7). 09_gdm.yml includes this file only when gdm is
+# installed, so a host without GDM does not print these tasks as skipped.
+- name: Create the dconf directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/dconf/profile
+    - /etc/dconf/db/gdm.d
+    - /etc/dconf/db/local.d
+    - /etc/dconf/db/local.d/locks
+  register: __cis_gdm_dirs
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set dconf settings (1.8.1 - 1.8.5)
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    insertafter: "{{ item.insertafter | default(omit) }}"
+    insertbefore: "{{ item.insertbefore | default(omit) }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_gdm_lines }}"
+  loop_control:
+    label: "{{ item.path }}: {{ item.line | truncate(40) }}"
+  register: __cis_gdm_lines
+  when: item.toggles | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+  notify: Dconf update
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check /etc/gdm/custom.conf (1.8.7)
+  ansible.builtin.stat:
+    path: /etc/gdm/custom.conf
+  register: __cis_gdm_custom
+  check_mode: false
+
+- name: Find the GDM config files (1.8.6)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/gdm/custom.conf
+    - /etc/gdm/daemon.conf
+  register: __cis_gdm_conf
+  when: __cis_rule_state['cis_disable_xdmcp'].enabled
+  check_mode: false
+
+- name: Turn off XDMCP (1.8.6)
+  community.general.ini_file:
+    path: "{{ item.item }}"
+    section: xdmcp
+    option: Enable
+    state: absent
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_gdm_conf.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: __cis_gdm_xdmcp
+  when:
+    - __cis_rule_state['cis_disable_xdmcp'].enabled
+    - item.stat.exists | default(false)
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that no GDM config file was found (1.8.6)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_disable_xdmcp', 'status': 'manual',
+         'detail': 'gdm is installed, but /etc/gdm/custom.conf and /etc/gdm/daemon.conf were not found'}] }}
+  when:
+    - __cis_rule_state['cis_disable_xdmcp'].enabled
+    - (__cis_gdm_conf.results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | list | length) == 0
+
+- name: Comment out WaylandEnable=false so GDM uses Wayland (1.8.7)
+  ansible.builtin.replace:
+    path: /etc/gdm/custom.conf
+    regexp: '(?im)^(\s*WaylandEnable\s*=\s*false\b.*)$'
+    replace: '# \1'
+  register: __cis_gdm_wayland
+  when:
+    - __cis_rule_state['cis_enable_gdm_wayland'].enabled
+    - __cis_gdm_custom.stat.exists
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Report that /etc/gdm/custom.conf was not found (1.8.7)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {{ __cis_rows + [{'toggle': 'cis_enable_gdm_wayland', 'status': 'passed',
+         'detail': '/etc/gdm/custom.conf was not found, so Wayland is not turned off'}] }}
+  when:
+    - __cis_rule_state['cis_enable_gdm_wayland'].enabled
+    - not __cis_gdm_custom.stat.exists
+
+# dconf update runs only when a dconf file changed, so a compiled database that
+# an earlier run left at 0640 (under the CIS umask 027) stays unreadable for the
+# gdm user and desktop users. Check the compiled databases on every run and set
+# them to 0644. Audit mode only reports them.
+- name: Check the access of the compiled dconf databases (1.8.1 - 1.8.5)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      find /etc/dconf/db -maxdepth 1 -type f ! -perm 0644 -printf '%p %m\n' 2>/dev/null || true
+    executable: /bin/bash
+  register: __cis_dconf_db_modes
+  changed_when: false
+  check_mode: false
+
+- name: Set the compiled dconf databases to mode 0644 (1.8.1 - 1.8.5)
+  ansible.builtin.file:
+    path: "{{ item.split()[0] }}"
+    mode: "0644"
+  loop: "{{ __cis_dconf_db_modes.stdout_lines }}"
+  loop_control:
+    label: "{{ item }}"
+  register: __cis_dconf_db_fix
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record GDM results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_gdm_lines }}"
+        what: update dconf
+      - result: "{{ __cis_dconf_db_fix }}"
+        what: set the compiled dconf database to mode 0644
+        toggles: >-
+          {{ __cis_el9_gdm_toggles | reject('in', ['cis_disable_xdmcp', 'cis_enable_gdm_wayland']) | list }}
+      - result: "{{ __cis_gdm_xdmcp }}"
+        what: remove Enable from [xdmcp]
+        toggles: [cis_disable_xdmcp]
+      - result: "{{ __cis_gdm_wayland }}"
+        what: comment out WaylandEnable=false in /etc/gdm/custom.conf
+        toggles: [cis_enable_gdm_wayland]

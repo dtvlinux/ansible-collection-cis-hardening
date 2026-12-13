@@ -1,3 +1,4 @@
 ---
 minor_changes:
-  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1). It has the rule list, toggles and report. It has no rule tasks, so every rule is reported as skipped and nothing on the host is changed. It stops on any system other than Rocky Linux 9.
+  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1). It applies or audits the section 1 rules (initial setup) and reports the rules in sections 2 to 7 as skipped. It stops on any system other than Rocky Linux 9.
+  - cis_common - the package tasks work with dnf as well as apt, so the Enterprise Linux role can install and remove packages.

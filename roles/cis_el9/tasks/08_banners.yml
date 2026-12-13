@@ -1,0 +1,31 @@
+---
+- name: Write the banners (1.7.1 - 1.7.3)
+  ansible.builtin.template:
+    src: etc/banner.j2
+    dest: /etc/{{ item.file }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_banner_files }}"
+  loop_control:
+    label: /etc/{{ item.file }}
+  register: __cis_banners
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record banner results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_banners }}"
+        what: write the banner
+
+- name: Set access to the banners (1.7.4 - 1.7.6)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_el9_banner_access }}"

@@ -1,0 +1,116 @@
+---
+# Package manager rules (1.2). dnf reads its settings from the [main] section
+# of /etc/dnf/dnf.conf.
+- name: Set the dnf options (1.2.1.2, 1.2.1.3, 1.2.1.5)
+  community.general.ini_file:
+    path: /etc/dnf/dnf.conf
+    section: main
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ __cis_el9_dnf_options }}"
+  loop_control:
+    label: "{{ item.option }}={{ item.value }}"
+  register: __cis_dnf_options
+  when: __cis_rule_state[item.toggle].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Find repositories that turn off gpgcheck (1.2.1.2)
+  ansible.builtin.find:
+    paths: /etc/yum.repos.d
+    patterns: "*.repo"
+    contains: '(?i)^\s*gpgcheck\s*=\s*(0|false|no|off)\s*$'
+  register: __cis_repo_nogpg
+  when: __cis_rule_state['cis_enable_gpgcheck'].enabled
+
+- name: Turn on gpgcheck in those repositories (1.2.1.2)
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '(?im)^(\s*gpgcheck\s*=\s*)(0|false|no|off)\s*$'
+    replace: '\g<1>1'
+  loop: "{{ __cis_repo_nogpg.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __cis_repo_gpg
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: List the installed GPG keys (1.2.1.1)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: rpm --query gpg-pubkey --queryformat "%{VERSION}-%{RELEASE} %{SUMMARY}\n"
+  register: __cis_gpg_keys
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_check_gpg_keys'].enabled
+
+- name: List the repository sources (1.2.1.1, 1.2.1.4)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      grep -HE '^\s*(baseurl|mirrorlist|metalink|gpgkey)\s*=' /etc/yum.repos.d/*.repo /etc/dnf/dnf.conf || true
+    executable: /bin/bash
+  register: __cis_repo_sources
+  changed_when: false
+  check_mode: false
+  when: (__cis_rule_state['cis_check_gpg_keys'].enabled or __cis_rule_state['cis_check_repositories'].enabled)
+
+# dnf check-update exits with 100 when updates are available.
+- name: List pending updates (1.2.2.1)
+  ansible.builtin.command:
+    cmd: dnf --quiet check-update
+  register: __cis_dnf_updates
+  changed_when: false
+  failed_when: __cis_dnf_updates.rc not in [0, 100]
+  check_mode: false
+  ignore_errors: true
+  when: __cis_rule_state['cis_check_package_updates'].enabled
+
+- name: Record package manager checks
+  vars:
+    keys: "{{ __cis_gpg_keys.stdout_lines | default([]) }}"
+    sources: "{{ __cis_repo_sources.stdout_lines | default([]) }}"
+    gpgkey_lines: "{{ sources | select('search', ':\\s*gpgkey\\s*=') | list }}"
+    source_lines: "{{ sources | reject('search', ':\\s*gpgkey\\s*=') | list }}"
+    pending: "{{ __cis_dnf_updates.stdout_lines | default([]) | select('match', '^\\S+\\.\\S+\\s+\\S+\\s+\\S+') | map('split') | map('first') | list }}"
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- if __cis_rule_state['cis_check_gpg_keys'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_gpg_keys', 'status': 'manual',
+            'detail': 'review the keys and key URLs. Installed keys: ' ~ (keys | join('; ') | default('none', true))
+            ~ '. Key URLs: ' ~ (gpgkey_lines | join('; ') | truncate(400) | default('none', true))}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_check_repositories'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_repositories', 'status': 'manual',
+            'detail': 'check every source is trusted: ' ~ (source_lines | join('; ') | truncate(500) | default('none', true))}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_check_package_updates'].enabled -%}
+      {%- if __cis_dnf_updates is failed -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'failed',
+            'detail': 'dnf check-update failed: ' ~ (__cis_dnf_updates.stderr | default('') | truncate(300))}] -%}
+      {%- elif pending -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'manual',
+            'detail': (pending | length) ~ ' package update(s) pending: ' ~ pending[:20] | join(', ')
+            ~ (', ...' if pending | length > 20 else '')}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed', 'detail': ''}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Record package manager results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_dnf_options }}"
+        what: update /etc/dnf/dnf.conf
+      - result: "{{ __cis_repo_gpg }}"
+        what: set gpgcheck=1
+        toggles: [cis_enable_gpgcheck]

@@ -1,0 +1,177 @@
+---
+# SELinux (1.3). The packages come first, so the SELinux tools are there.
+- name: SELinux packages (1.3.1.1, 1.3.1.7, 1.3.1.8)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages: "{{ __cis_el9_packages }}"
+
+- name: Read the boot entries (1.3.1.2, 1.4.5)
+  ansible.builtin.command:
+    cmd: grubby --info=ALL
+  register: __cis_grubby
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: >-
+    __cis_rule_state['cis_selinux_not_disabled_in_bootloader'].enabled or
+    __cis_rule_state['cis_disable_interactive_boot'].enabled
+
+- name: Read the SELinux config and running mode (1.3.1.3 - 1.3.1.5)
+  ansible.builtin.shell:
+    cmd: |
+      grep -E '^\s*SELINUX(TYPE)?=' /etc/selinux/config 2>/dev/null || true
+      echo "RUNNING=$(getenforce 2>/dev/null || echo Disabled)"
+    executable: /bin/bash
+  register: __cis_selinux_read
+  changed_when: false
+  check_mode: false
+
+- name: Work out the SELinux state
+  vars:
+    lines: "{{ __cis_selinux_read.stdout_lines }}"
+    kargs: "{{ __cis_grubby.stdout | default('') | regex_findall('(?m)^args=\"?([^\"]*)\"?$') }}"
+  ansible.builtin.set_fact:
+    __cis_selinux:
+      bad_args: "{{ kargs | select('search', '(^|\\s)(selinux|enforcing)=0(\\s|$)') | list | length > 0 }}"
+      confirm_spawn: "{{ kargs | select('search', '(^|\\s)systemd\\.confirm_spawn\\S*') | list | length > 0 }}"
+      type: "{{ (lines | select('match', '^\\s*SELINUXTYPE=') | first | default('SELINUXTYPE=')).split('=', 1)[1] | trim }}"
+      mode: "{{ (lines | select('match', '^\\s*SELINUX=') | first | default('SELINUX=')).split('=', 1)[1] | trim | lower }}"
+      running: "{{ (lines | select('match', '^RUNNING=') | first).split('=', 1)[1] | lower }}"
+
+- name: Remove selinux=0 and enforcing=0 from the boot entries (1.3.1.2)
+  ansible.builtin.command:
+    cmd: grubby --update-kernel ALL --remove-args "selinux=0 enforcing=0"
+  register: __cis_selinux_args
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_selinux_not_disabled_in_bootloader'].enabled
+    - __cis_selinux.bad_args
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Remove selinux=0 and enforcing=0 from /etc/default/grub (1.3.1.2)
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX(?:_DEFAULT)?="[^"]*?)\s*\b(?:selinux|enforcing)=0\b([^"]*")'
+    replace: '\1\2'
+  register: __cis_selinux_default
+  when: __cis_rule_state['cis_selinux_not_disabled_in_bootloader'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set the SELinux policy (1.3.1.3)
+  ansible.builtin.lineinfile:
+    path: /etc/selinux/config
+    regexp: '^\s*SELINUXTYPE='
+    line: SELINUXTYPE={{ cis_selinux_policy }}
+  register: __cis_selinux_type
+  when:
+    - __cis_rule_state['cis_set_selinux_policy'].enabled
+    - __cis_selinux.type not in ['targeted', 'mls']
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 1.3.1.5 (enforcing) is stricter than 1.3.1.4 (enforcing or permissive).
+- name: Set the SELinux mode in /etc/selinux/config (1.3.1.4, 1.3.1.5)
+  ansible.builtin.lineinfile:
+    path: /etc/selinux/config
+    regexp: '^\s*SELINUX='
+    line: SELINUX={{ 'enforcing' if __cis_rule_state['cis_set_selinux_enforcing'].enabled else cis_selinux_mode }}
+  register: __cis_selinux_mode
+  when: >-
+    (__cis_rule_state['cis_set_selinux_enforcing'].enabled and __cis_selinux.mode != 'enforcing') or
+    (__cis_rule_state['cis_selinux_mode_not_disabled'].enabled and __cis_selinux.mode not in ['enforcing', 'permissive'])
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# SELinux that is off at boot can only start after a relabel and a reboot.
+- name: Ask for a relabel at the next boot (1.3.1.4, 1.3.1.5)
+  ansible.builtin.file:
+    path: /.autorelabel
+    state: touch
+    owner: root
+    group: root
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
+  register: __cis_selinux_relabel
+  when:
+    - __cis_selinux.running == 'disabled'
+    - __cis_rule_state['cis_selinux_mode_not_disabled'].enabled or __cis_rule_state['cis_set_selinux_enforcing'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Switch SELinux from permissive to enforcing (1.3.1.5)
+  ansible.builtin.command:
+    cmd: setenforce 1
+  register: __cis_selinux_setenforce
+  changed_when: true
+  when:
+    - __cis_rule_state['cis_set_selinux_enforcing'].enabled
+    - __cis_selinux.running == 'permissive'
+    - not __cis_audit
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: List unconfined services (1.3.1.6)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      ps -eZ | grep unconfined_service_t || true
+    executable: /bin/bash
+  register: __cis_unconfined
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_check_unconfined_services'].enabled
+
+- name: Record SELinux checks
+  vars:
+    unconfined: "{{ __cis_unconfined.stdout_lines | default([]) | map('split') | map('last') | unique | list }}"
+    reboot: "{{ __cis_selinux.running == 'disabled' }}"
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- if __cis_rule_state['cis_check_unconfined_services'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_unconfined_services',
+            'status': 'manual' if unconfined else 'passed',
+            'detail': ('review these unconfined services: ' ~ unconfined | join(', ')) if unconfined else ''}] -%}
+      {%- endif -%}
+      {%- for t in ['cis_selinux_mode_not_disabled', 'cis_set_selinux_enforcing'] -%}
+      {%- if reboot and __cis_rule_state[t].enabled and not __cis_audit -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'changed',
+            'detail': 'SELinux is off; it starts after a reboot, which relabels every file'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record SELinux results
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_selinux_args if (__cis_selinux.bad_args and not __cis_audit) else {'changed': __cis_selinux.bad_args} }}"
+        what: remove selinux=0 and enforcing=0 from the boot entries
+        toggles: [cis_selinux_not_disabled_in_bootloader]
+      - result: "{{ __cis_selinux_default }}"
+        what: remove selinux=0 and enforcing=0 from /etc/default/grub
+        toggles: [cis_selinux_not_disabled_in_bootloader]
+      - result: "{{ __cis_selinux_type if __cis_selinux_type is not skipped else {'changed': false} }}"
+        what: set SELINUXTYPE={{ cis_selinux_policy }}
+        toggles: [cis_set_selinux_policy]
+      - result: "{{ __cis_selinux_mode if __cis_selinux_mode is not skipped else {'changed': false} }}"
+        what: set SELINUX in /etc/selinux/config
+        toggles: >-
+          {{ (['cis_set_selinux_enforcing'] if __cis_selinux.mode != 'enforcing' else [])
+             + (['cis_selinux_mode_not_disabled'] if __cis_selinux.mode not in ['enforcing', 'permissive'] else []) }}
+      - result: {changed: false}
+        what: check SELINUX in /etc/selinux/config
+        toggles: >-
+          {{ (['cis_set_selinux_enforcing'] if __cis_selinux.mode == 'enforcing' else [])
+             + (['cis_selinux_mode_not_disabled'] if __cis_selinux.mode in ['enforcing', 'permissive'] else []) }}
+      - result: >-
+          {{ __cis_selinux_setenforce if (__cis_selinux.running == 'permissive' and not __cis_audit)
+             else {'changed': __cis_selinux.running == 'permissive'} }}
+        what: switch SELinux to enforcing
+        toggles: [cis_set_selinux_enforcing]

@@ -1,0 +1,8 @@
+---
+- name: Filesystem kernel modules (1.1.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: kernel_modules.yml
+  vars:
+    __cis_kernel_modules: "{{ __cis_el9_kernel_modules }}"
+    __cis_modprobe_file: "{{ __cis_el9_modprobe_file }}"
