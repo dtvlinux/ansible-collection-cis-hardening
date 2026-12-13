@@ -74,12 +74,28 @@
   ignore_errors: true
   when: __cis_rule_state['cis_check_package_updates'].enabled
 
+# The age of the dnf cache, for the audit mode detail (1.2.2.1).
+- name: Read the age of the dnf cache (1.2.2.1)
+  ansible.builtin.command:
+    cmd: find /var/cache/dnf -maxdepth 1 -name '*.solv' -printf '%T@\n'
+  register: __cis_dnf_cache
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_check_package_updates'].enabled
+    - __cis_audit or ansible_check_mode
+
 - name: Record package manager checks
   vars:
     keys: "{{ __cis_gpg_keys.stdout_lines | default([]) }}"
     sources: "{{ __cis_repo_sources.stdout_lines | default([]) }}"
     gpgkey_lines: "{{ sources | select('search', ':\\s*gpgkey\\s*=') | list }}"
     source_lines: "{{ sources | reject('search', ':\\s*gpgkey\\s*=') | list }}"
+    cache_times: "{{ __cis_dnf_cache.stdout_lines | default([]) | map('float') | list }}"
+    cache_note: >-
+      {{ (' (from the dnf cache, refreshed ' ~ (((now().timestamp() - cache_times | max) / 3600) | round(1)) ~ ' hours ago)')
+         if (__cis_audit or ansible_check_mode) and cache_times else '' }}
     pending: "{{ __cis_dnf_updates.stdout_lines | default([]) | select('match', '^\\S+\\.\\S+\\s+\\S+\\s+\\S+') | map('split') | map('first') | list }}"
   ansible.builtin.set_fact:
     __cis_rows: >-
@@ -104,9 +120,10 @@
       {%- elif pending -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'manual',
             'detail': (pending | length) ~ ' package update(s) pending: ' ~ pending[:20] | join(', ')
-            ~ (', ...' if pending | length > 20 else '')}] -%}
+            ~ (', ...' if pending | length > 20 else '') ~ cache_note}] -%}
       {%- else -%}
-      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed', 'detail': ''}] -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_package_updates', 'status': 'passed',
+            'detail': ('no pending updates' ~ cache_note ~ '. Run dnf check-update for current data') if cache_note else ''}] -%}
       {%- endif -%}
       {%- endif -%}
       {{ ns.out }}
