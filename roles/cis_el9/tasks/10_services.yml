@@ -1,20 +1,96 @@
 ---
 # Services (2.1 - 2.4). A service rule stops, disables and masks the units of
-# the service. The package stays installed, as other packages can need it.
+# the service. 2.1.21, 2.1.22 and the client rules in 2.2 remove packages.
 # Packages come first, so chrony is installed before chronyd is started.
+# dnf also removes every package that needs a package it removes. rpm
+# --erase --test lists them without changing anything. A package that others
+# need counts as in use (for example Xwayland for GNOME, 2.1.22).
+- name: Find what needs the packages to remove (2.1.21, 2.1.22, 2.2)
+  ansible.builtin.command: # noqa command-instead-of-module
+    cmd: "rpm --erase --test {{ item.packages | select('in', ansible_facts.packages) | join(' ') }}"
+  loop: >-
+    {{ __cis_el9_service_packages | selectattr('state', 'equalto', 'absent')
+       | selectattr('toggle', 'in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list)
+       | list }}
+  loop_control:
+    label: "{{ item.packages | join(', ') }}"
+  when: item.packages | select('in', ansible_facts.packages) | list | length > 0
+  register: __cis_svc_pkg_test
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# rpcbind (2.1.12) is needed by NFSv3 mounts and autofs (2.1.1) by automount
+# maps, so they count as in use when the host has them.
+- name: Find NFSv3 mounts and automount maps (2.1.1, 2.1.12)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      awk '$1 !~ /^#/ && $3 ~ /^nfs/ && $4 ~ /(^|,)(nfs)?vers=3(\.|,|$)/ {print "NFS3=" $2}' /etc/fstab /proc/mounts 2>/dev/null || true
+      if systemctl is-active --quiet autofs.service; then
+        awk '$1 !~ /^(#|\+)/ && NF {print "MAP=" $1}' /etc/auto.master /etc/auto.master.d/*.autofs 2>/dev/null || true
+      fi
+    executable: /bin/bash
+  register: __cis_svc_use_read
+  changed_when: false
+  check_mode: false
+  when: __cis_rule_state['cis_disable_rpcbind'].enabled or __cis_rule_state['cis_disable_autofs'].enabled
+
+- name: Work out which service rules are in use (2.1.1, 2.1.12, 2.1.21, 2.1.22, 2.2)
+  vars:
+    lines: "{{ __cis_svc_use_read.stdout_lines | default([]) }}"
+    nfs3: "{{ lines | select('match', '^NFS3=') | map('regex_replace', '^NFS3=', '') | unique | list }}"
+    maps: "{{ lines | select('match', '^MAP=') | map('regex_replace', '^MAP=', '') | unique | list }}"
+  ansible.builtin.set_fact:
+    __cis_svc_in_use: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for r in __cis_svc_pkg_test.results | default([]) if not r.skipped | default(false) -%}
+      {%- set needed = (r.stderr | default('')) | regex_findall('is needed by \(installed\) (\S+)')
+            | map('regex_replace', '-[^-]+-[^-]+$', '') | reject('in', r.item.packages) | unique | list -%}
+      {%- if needed -%}
+      {%- set ns.out = ns.out | combine({r.item.toggle: r.item.packages | join(', ') ~ ' is needed by ' ~ needed | join(', ')}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if nfs3 -%}
+      {%- set ns.out = ns.out | combine({'cis_disable_rpcbind': 'NFSv3 mounts need rpcbind: ' ~ nfs3 | join(', ')}) -%}
+      {%- endif -%}
+      {%- if maps -%}
+      {%- set ns.out = ns.out | combine({'cis_disable_autofs': 'autofs is running with automount maps for ' ~ maps | join(', ')}) -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+# cis_skip_rules_in_use (default true) skips a rule that is in use. With
+# false the rule is applied anyway and the report says what was in use.
+- name: Record service rules that are in use
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle, why in __cis_svc_in_use.items() -%}
+      {%- if cis_skip_rules_in_use | bool -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'skipped', 'detail': 'in use: ' ~ why}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'passed', 'detail': 'in use: ' ~ why ~ '; applied anyway'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
 - name: Packages for services and clients (2.1.21, 2.1.22, 2.2, 2.3.1)
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
     tasks_from: packages.yml
   vars:
-    __cis_packages: "{{ __cis_el9_service_packages }}"
+    __cis_packages: >-
+      {{ __cis_el9_service_packages | rejectattr('toggle', 'in', __cis_svc_in_use.keys() | list) | list
+         if cis_skip_rules_in_use | bool else __cis_el9_service_packages }}
 
 - name: Server services (2.1, 2.4.1.1)
   ansible.builtin.import_role:
     name: dtvlinux.cis_hardening.cis_common
     tasks_from: services.yml
   vars:
-    __cis_services: "{{ __cis_el9_services }}"
+    __cis_services: >-
+      {{ __cis_el9_services | rejectattr('toggle', 'in', __cis_svc_in_use.keys() | list) | list
+         if cis_skip_rules_in_use | bool else __cis_el9_services }}
 
 - name: Read the default boot target (2.1.20)
   ansible.builtin.command: # noqa command-instead-of-module
