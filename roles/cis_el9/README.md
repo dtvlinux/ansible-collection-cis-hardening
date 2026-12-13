@@ -2,7 +2,7 @@
 
 This role checks a Rocky Linux 9 host against the CIS Rocky Linux 9 Benchmark v3.0.1. CIS is the Center for Internet Security. A benchmark is its security settings guide for one operating system. Each item in the guide is a rule with an ID such as 5.1.20.
 
-The role has the rule list for the whole benchmark: 352 rules, with one toggle for each (367 toggles, because a few rules cover several items). It has no tasks that check or change a rule. A run checks that the host is Rocky Linux 9, works out which rules are on, and writes the report. Every rule that is on is reported as `skipped` with the detail `no result, the task did not run`. Nothing on the host is changed.
+The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. It has no tasks that check or change a rule. A run checks that the host is Rocky Linux 9, works out which rules are on, and writes the report. Every rule that is on is reported as `skipped` with the detail `no result, the task did not run`. Nothing on the host is changed.
 
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this role at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
@@ -63,7 +63,7 @@ If you set `cis_report_dir`, the full report for every rule is also written to `
 | manual | The role cannot decide, or needs a value from you. The detail says which. |
 | skipped | The rule is turned off, is not part of your level or profile, or has no task. The detail says which. |
 
-At the moment no rule has a task, so a run reports every rule that is on as `skipped` and the rest as `skipped` with the reason they are off.
+No rule has a task, so every rule is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
 
 The `type` field in the JSON and CSV files is the assessment type the benchmark gives the rule, `automated` or `manual`. The `status` field is the result of this run.
 
@@ -108,4 +108,4 @@ Every rule has a toggle: a variable that turns that rule on or off. If you do no
 
 The name says what the rule is about, for example `cis_disable_cramfs` for rule 1.1.1.1. A rule that is the same in the Ubuntu and Debian roles has the same toggle name there.
 
-`defaults/main.yml` in this role lists every toggle with its CIS ID and title, one per rule. The same list, with each toggle's description, is in the role's `meta/argument_specs.yml` and in the role documentation on Galaxy.
+`defaults/main.yml` in this role lists every toggle with its CIS ID and title. The same list, with each toggle's description, is in the role's `meta/argument_specs.yml` and in the role documentation on Galaxy.
