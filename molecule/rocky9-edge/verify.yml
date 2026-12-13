@@ -49,7 +49,7 @@
           set -o pipefail
           grep -E '^SELINUX(TYPE)?=' /etc/selinux/config
           grubby --info=ALL | grep -E '^args='
-          rpm --query selinux-policy-mls
+          rpm --query selinux-policy-targeted
         executable: /bin/bash
       register: host
       changed_when: false
@@ -60,11 +60,11 @@
       loop: [/.autorelabel, /boot/grub2/user.cfg]
       register: files
 
-    - name: Check permissive, mls, a relabel and no GRUB password were set
+    - name: Check permissive, targeted, a relabel and no GRUB password were set
       ansible.builtin.assert:
         that:
           - "'SELINUX=permissive' in host.stdout_lines"
-          - "'SELINUXTYPE=mls' in host.stdout_lines"
+          - "'SELINUXTYPE=targeted' in host.stdout_lines"
           - host.stdout is not search('selinux=0')
           - files.results[0].stat.exists
           - not files.results[1].stat.exists
