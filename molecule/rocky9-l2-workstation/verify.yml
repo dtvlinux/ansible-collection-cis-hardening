@@ -90,4 +90,4 @@
         that:
           - final_report.summary.failed == 0
           - final_report.summary.changed == 0
-        fail_msg: "{{ final_report.summary }}"
+        fail_msg: "{{ final_report.summary | to_json }}"
