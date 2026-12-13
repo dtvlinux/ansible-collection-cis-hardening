@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - cis_common - the package tasks now also work with dnf, for Enterprise Linux. The apt tasks are unchanged and the roles for Debian and Ubuntu behave as before.

@@ -6,7 +6,11 @@
   vars_files:
     - ../shared/vars/package_test.yml
   vars:
+    cis_test_present: ~
+    cis_test_absent: ~
+    cis_test_latest: ~
     cis_test_off: false
+    cis_test_bogus: ~
     report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
   tasks:
     - name: Read the installed packages

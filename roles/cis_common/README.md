@@ -6,7 +6,7 @@ The operating system roles use it to:
 
 - Decide which rules run. It reads `cis_level`, `cis_profile` and each rule's toggle (the variable that turns one rule on or off).
 - Record the result of every rule and print the report at the end of the run. It can also write the report to JSON and CSV files.
-- Do common jobs: block kernel modules, set mount options, install or remove packages, enable or disable services, set kernel parameters (sysctl) and set file owners and permissions.
+- Do common jobs: block kernel modules, set mount options, install or remove packages (with apt on Debian and Ubuntu, with dnf on Enterprise Linux), enable or disable services, set kernel parameters (sysctl) and set file owners and permissions.
 
 ## Settings
 
