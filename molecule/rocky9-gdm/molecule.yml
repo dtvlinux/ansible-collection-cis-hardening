@@ -49,6 +49,9 @@ provisioner:
           -o ConnectTimeout=10
           -o ServerAliveInterval=30
           -o ServerAliveCountMax=4
+        # 1.8.4 is level 2 for a workstation. Turn it on so every GDM rule runs.
+        cis_disable_gdm_automount: true
+        cis_lock_gdm_automount: true
 verifier:
   name: ansible
 scenario:
