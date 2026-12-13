@@ -2,7 +2,7 @@
 
 This role checks a Rocky Linux 9 host against the CIS Rocky Linux 9 Benchmark v3.0.1. CIS is the Center for Internet Security. A benchmark is its security settings guide for one operating system. Each item in the guide is a rule with an ID such as 5.1.20.
 
-The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. It has no tasks that check or change a rule. A run checks that the host is Rocky Linux 9, works out which rules are on, and writes the report. Every rule that is on is reported as `skipped` with the detail `no result, the task did not run`. Nothing on the host is changed.
+The role has the rule list for the whole benchmark: 352 rules and 367 toggles, because a few rules cover several items. Section 1 (initial setup, 101 toggles) has tasks that check the host and, in apply mode, change it to match. The rules in sections 2 to 7 have no tasks in this version: a rule there that is on is reported as `skipped` with the detail `no result, the task did not run`, and the role does not check or change it.
 
 This is a hobby project. Support is best effort only, through the [contact page](https://dtvlinux.com/contact). You use this role at your own risk. See the [GPL no-warranty terms](https://www.gnu.org/licenses/gpl-3.0.txt).
 
@@ -63,7 +63,7 @@ If you set `cis_report_dir`, the full report for every rule is also written to `
 | manual | The role cannot decide, or needs a value from you. The detail says which. |
 | skipped | The rule is turned off, is not part of your level or profile, or has no task. The detail says which. |
 
-No rule has a task, so every rule is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
+A rule in sections 2 to 7 is reported as `skipped`. The detail says whether the rule is off, and why, or is on but has no task.
 
 The `type` field in the JSON and CSV files is the assessment type the benchmark gives the rule, `automated` or `manual`. The `status` field is the result of this run.
 
@@ -71,10 +71,13 @@ The `type` field in the JSON and CSV files is the assessment type the benchmark 
 
 Audit mode reads the host and reports. It changes nothing. Start it with `cis_audit_only: true`, or run `ansible-playbook` with `--check`. The default is apply mode, which is meant to change the host to match the rules.
 
-Because this role has no rule tasks, both modes report the same way and neither changes anything. Two settings behave differently from what you might expect:
+With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed when a rule is reported as `failed`. Only section 1 is checked, so a passing audit does not cover sections 2 to 7. Every run shows a warning about this.
 
-- With `cis_audit_only: true` and `cis_audit_fail_on_noncompliance: true` the play ends as failed. The role checked no rule, so it cannot say the host is compliant.
-- In any other run the role shows a warning that no rule was checked.
+Some section 1 changes need a reboot to take full effect:
+
+- The crypto policy (1.6): running services keep the old policy until they restart.
+- The `/boot/efi` mount options (1.4.2, UEFI only): they apply after a remount.
+- SELinux (1.3.1.4, 1.3.1.5): when SELinux was off at boot, it starts after a reboot, which relabels every file and can take a long time.
 
 ## Levels and profiles
 
@@ -101,6 +104,22 @@ Set these in your playbook or inventory.
 | `cis_allow_containers` | `false` | The role stops at the start when the host is a container, because a container shares the kernel of the host that runs it. `true` runs the role anyway and shows a warning. |
 | `cis_report_dir` | `""` (empty) | A folder on the control node for the report files. Empty means no files. A relative path starts from the folder that holds the playbook. An absolute path is used as written. |
 | `cis_report_formats` | `[json, csv]` | The file formats written to `cis_report_dir`. |
+
+## Rule settings
+
+These change how some section 1 rules are applied.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `cis_banner_text` | a warning banner | The text written to `/etc/motd`, `/etc/issue` and `/etc/issue.net` (1.7.1 to 1.7.3). Do not put the OS name or version in it. |
+| `cis_gdm_banner_text` | a warning banner | The text on the GDM login screen (1.8.1). |
+| `cis_grub_password_hash` | `""` (empty) | The GRUB password hash for the root GRUB user (1.4.1). Make it with `grub2-mkpasswd-pbkdf2`. While empty, GRUB is not changed and 1.4.1 shows as manual. Keep it encrypted, for example with Ansible Vault. |
+| `cis_selinux_policy` | `targeted` | The SELinux policy set when `/etc/selinux/config` has neither `targeted` nor `mls` (1.3.1.3). |
+| `cis_selinux_mode` | `enforcing` | The SELinux mode set when SELinux is disabled (1.3.1.4): `enforcing` or `permissive`. 1.3.1.5 (level 2) always sets `enforcing`. |
+| `cis_crypto_policy` | `DEFAULT` | The base crypto policy set when the policy is `LEGACY` (1.6.1). Subpolicies already set are kept. |
+| `cis_ptrace_scope` | `1` | `kernel.yama.ptrace_scope` (1.5.7). `1`: a process can inspect only its own child processes. `2`: only administrators can attach a debugger. `3`: nobody can. |
+
+Rules 1.2.1.1, 1.2.1.4, 1.2.2.1 and 1.3.1.6 list what to review (GPG keys, repository sources, pending updates, unconfined services) and report `manual`. The role does not install updates.
 
 ## Rule toggles
 
