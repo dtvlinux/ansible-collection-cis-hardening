@@ -1,0 +1,100 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Read the prepare audit and converge reports
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/prepare-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Find the rows to check
+      ansible.builtin.set_fact:
+        row: "{{ dict(converge_report.rules | map(attribute='id') | zip(converge_report.rules)) }}"
+        audit_row: "{{ dict(audit_report.rules | map(attribute='id') | zip(audit_report.rules)) }}"
+
+    - name: Check the audit read the updates without a false failure (1.2.2.1)
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - audit_report.summary.changed == 0
+          - audit_row['1.2.2.1'].status in ['passed', 'manual']
+        fail_msg: "{{ audit_row['1.2.2.1'] | to_json }}"
+
+    - name: Check the SELinux and GRUB rows
+      ansible.builtin.assert:
+        that:
+          - row['1.3.1.2'].status == 'changed'
+          - row['1.3.1.3'].status == 'changed'
+          - row['1.3.1.4'].status == 'failed'
+          - row['1.3.1.4'].detail is search('SELinux is disabled')
+          - row['1.4.1'].status == 'failed'
+          - row['1.4.1'].detail is search('not a hash from grub2-mkpasswd-pbkdf2')
+        fail_msg: "{{ ['1.3.1.2', '1.3.1.3', '1.3.1.4', '1.4.1'] | map('extract', row) | list | to_json }}"
+
+    - name: Check every skipped rule says why
+      vars:
+        no_reason: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}"
+      ansible.builtin.assert:
+        that:
+          - no_reason | length == 0
+        fail_msg: "skipped without a reason: {{ no_reason }}"
+
+    - name: Read the SELinux config and kernel arguments
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          grep -E '^SELINUX(TYPE)?=' /etc/selinux/config
+          grubby --info=ALL | grep -E '^args='
+          rpm --query selinux-policy-mls
+        executable: /bin/bash
+      register: host
+      changed_when: false
+
+    - name: Read the relabel flag and the GRUB user file
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/.autorelabel, /boot/grub2/user.cfg]
+      register: files
+
+    - name: Check permissive, mls, a relabel and no GRUB password were set
+      ansible.builtin.assert:
+        that:
+          - "'SELINUX=permissive' in host.stdout_lines"
+          - "'SELINUXTYPE=mls' in host.stdout_lines"
+          - host.stdout is not search('selinux=0')
+          - files.results[0].stat.exists
+          - not files.results[1].stat.exists
+        fail_msg: "{{ host.stdout_lines }}"
+
+    - name: Apply the role with cis_fail_on_error on
+      block:
+        - name: Apply the role again
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_el9
+          vars:
+            cis_fail_on_error: true
+            cis_report_dir: "{{ report_root }}/verify-apply"
+
+        - name: The run must not pass
+          ansible.builtin.fail:
+            msg: the run passed with SELinux disabled and a bad GRUB hash
+      rescue:
+        - name: Check the run failed on the rules, not on an error
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('CIS rule\(s\) failed')
+            fail_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Check the GRUB user file is still absent
+      ansible.builtin.stat:
+        path: /boot/grub2/user.cfg
+      register: usercfg
+
+    - name: Check nothing was written for GRUB
+      ansible.builtin.assert:
+        that:
+          - not usercfg.stat.exists

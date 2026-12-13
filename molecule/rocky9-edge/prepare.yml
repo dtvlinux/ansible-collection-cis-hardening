@@ -1,0 +1,39 @@
+---
+# Turn SELinux off at boot and set a policy type the role must change, then
+# audit the VM. The audit also runs dnf check-update without importing keys.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Turn SELinux off at boot
+      ansible.builtin.command:
+        cmd: grubby --update-kernel ALL --args selinux=0
+      changed_when: true
+
+    - name: Set the minimal SELinux policy type
+      ansible.builtin.lineinfile:
+        path: /etc/selinux/config
+        regexp: '^\s*SELINUXTYPE='
+        line: SELINUXTYPE=minimal
+
+    - name: Reboot with SELinux off
+      ansible.builtin.reboot:
+        reboot_timeout: 900
+
+    - name: Read the SELinux state
+      ansible.builtin.stat:
+        path: /sys/fs/selinux/enforce
+      register: enforce
+
+    - name: Check SELinux is off
+      ansible.builtin.assert:
+        that:
+          - not enforce.stat.exists
+
+    - name: Audit the VM
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_el9
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
