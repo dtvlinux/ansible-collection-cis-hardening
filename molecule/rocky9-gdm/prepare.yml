@@ -7,10 +7,11 @@
   become: true
   gather_facts: true
   tasks:
+    # The dnf module does not find environment groups on this image.
     - name: Install the Server with GUI environment
-      ansible.builtin.dnf:
-        name: "@^graphical-server-environment"
-        state: present
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: dnf --assumeyes group install "Server with GUI"
+      changed_when: true
 
     - name: Boot to the graphical target
       ansible.builtin.command:
