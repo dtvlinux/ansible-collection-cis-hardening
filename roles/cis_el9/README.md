@@ -131,7 +131,7 @@ These change how some rules are applied.
 | `cis_gdm_banner_text` | a warning banner | The text on the GDM login screen (1.8.1). |
 | `cis_grub_password_hash` | `""` (empty) | The GRUB password hash for the root GRUB user (1.4.1). Make it with `grub2-mkpasswd-pbkdf2`. While empty, GRUB is not changed and 1.4.1 shows as manual. Keep it encrypted, for example with Ansible Vault. |
 | `cis_selinux_policy` | `targeted` | The SELinux policy set when `/etc/selinux/config` has neither `targeted` nor `mls` (1.3.1.3). |
-| `cis_selinux_mode` | `enforcing` | The SELinux mode set when SELinux is disabled (1.3.1.4): `enforcing` or `permissive`. 1.3.1.5 (level 2) always sets `enforcing`. |
+| `cis_selinux_mode` | `enforcing` | The SELinux mode written to `/etc/selinux/config` when SELinux is running but the file does not say `enforcing` or `permissive` (1.3.1.4): `enforcing` or `permissive`. When SELinux is disabled, the role always writes `permissive` and asks for a relabel. 1.3.1.5 (level 2) always sets `enforcing`. |
 | `cis_crypto_policy` | `DEFAULT` | The base crypto policy set when the policy is `LEGACY` (1.6.1). Subpolicies already set are kept. |
 | `cis_ptrace_scope` | `1` | `kernel.yama.ptrace_scope` (1.5.7). `1`: a process can inspect only its own child processes. `2`: only administrators can attach a debugger. `3`: nobody can. |
 | `cis_ntp_pools` | `[]` | Time pools for `/etc/chrony.conf` (2.3.2), for example `[{name: 2.rocky.pool.ntp.org, options: iburst}]`. While this and `cis_ntp_servers` are empty, the time sources already in `/etc/chrony.conf` are kept. |

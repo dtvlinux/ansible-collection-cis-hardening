@@ -148,7 +148,8 @@ argument_specs:
         choices: [enforcing, permissive]
         default: enforcing
         description:
-          - 'The SELinux mode set when SELinux is disabled (1.3.1.4). 1.3.1.5 (level 2) always sets C(enforcing).'
+          - 'The SELinux mode written to C(/etc/selinux/config) when SELinux is running but the file does not say C(enforcing) or C(permissive) (1.3.1.4).'
+          - 'When SELinux is disabled, the role always writes C(permissive) and asks for a relabel. 1.3.1.5 (level 2) always sets C(enforcing).'
           - 'When SELinux was off at boot, it starts after a reboot, which relabels every file and can take a long time.'
       cis_crypto_policy:
         type: str

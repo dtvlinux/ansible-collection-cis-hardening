@@ -50,9 +50,11 @@ cis_grub_password_hash: ""
 # neither targeted nor mls: targeted or mls.
 cis_selinux_policy: targeted
 
-# SELinux mode set by cis_selinux_mode_not_disabled (1.3.1.4) when SELinux is
-# disabled: enforcing or permissive. cis_set_selinux_enforcing (1.3.1.5, level
-# 2) always sets enforcing.
+# SELinux mode written by cis_selinux_mode_not_disabled (1.3.1.4) when SELinux
+# is running but /etc/selinux/config does not say enforcing or permissive:
+# enforcing or permissive. When SELinux is disabled, the role always writes
+# permissive and asks for a relabel. cis_set_selinux_enforcing (1.3.1.5,
+# level 2) always sets enforcing.
 cis_selinux_mode: enforcing
 
 # Base crypto policy set by cis_crypto_policy_not_legacy (1.6.1) when the
