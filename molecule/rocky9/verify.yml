@@ -138,7 +138,7 @@
           set -o pipefail
           sysctl -n net.ipv4.conf.all.send_redirects net.ipv4.conf.all.accept_redirects net.ipv4.conf.all.rp_filter \
             net.ipv4.conf.all.log_martians net.ipv4.tcp_syncookies net.ipv4.conf.all.route_localnet \
-            net.ipv6.conf.all.accept_ra net.ipv6.conf.all.accept_source_route | tr '\n' ' '
+            net.ipv6.conf.all.accept_source_route | tr '\n' ' '
           echo
           grep -cE '^(install|blacklist) dccp( |$)' /etc/modprobe.d/cis_hardening.conf
         executable: /bin/bash
@@ -148,6 +148,16 @@
     - name: Check the network settings (3.2, 3.3)
       ansible.builtin.assert:
         that:
-          - network.stdout_lines[0] | trim == '0 0 1 1 1 0 0 0'
+          - network.stdout_lines[0] | trim == '0 0 1 1 1 0 0'
           - network.stdout_lines[1] | int >= 1
         fail_msg: "{{ network.stdout_lines }}"
+
+    # QEMU user networking sends IPv6 router advertisements, so the VM can
+    # have an IPv6 route from them and 3.3.2.7 is then skipped as in use.
+    - name: Check the router advertisement rule (3.3.2.7)
+      vars:
+        ra: "{{ converge_report.rules | selectattr('id', 'equalto', '3.3.2.7') | first }}"
+      ansible.builtin.assert:
+        that:
+          - ra.status == 'passed' or (ra.status == 'skipped' and ra.detail is search('^in use: the IPv6'))
+        fail_msg: "{{ ra | to_json }}"

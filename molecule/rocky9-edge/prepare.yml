@@ -82,6 +82,12 @@
         that:
           - not enforce.stat.exists
 
+    # A libvirt-style bridge: IP forwarding (3.3.1.2) must be skipped as in use.
+    - name: Add a virbr9 bridge
+      ansible.builtin.command:
+        cmd: ip link add virbr9 type bridge
+      changed_when: true
+
     - name: List the GPG keys before the audit
       ansible.builtin.command: # noqa command-instead-of-module
         cmd: rpm --query gpg-pubkey

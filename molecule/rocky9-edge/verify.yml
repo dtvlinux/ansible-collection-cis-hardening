@@ -56,6 +56,14 @@
           - "row['2.1.1'].detail is search('in use: autofs is running or enabled with automount maps for .*/mnt/cis-auto')"
         fail_msg: "{{ ['2.1.1', '2.1.12', '2.1.19', '2.1.21'] | map('extract', row) | list | to_json }}"
 
+    - name: Check forwarding is kept for the bridge (3.3.1.2, 3.3.2.1)
+      ansible.builtin.assert:
+        that:
+          - row['3.3.1.2'].status == 'skipped'
+          - "row['3.3.1.2'].detail is search('in use: forwarding is needed by virbr9')"
+          - row['3.3.2.1'].status == 'skipped'
+        fail_msg: "{{ ['3.3.1.2', '3.3.2.1'] | map('extract', row) | list | to_json }}"
+
     - name: Check Xvfb is still installed (2.1.21)
       ansible.builtin.command: # noqa command-instead-of-module
         cmd: rpm --query xorg-x11-server-Xvfb xorg-x11-server-common
