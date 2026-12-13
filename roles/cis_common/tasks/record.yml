@@ -12,7 +12,8 @@
 #            text names the owner, group and mode fields that differ, for
 #            example "set group", and falls back to what otherwise.
 #
-# Status per row: skipped task = skipped, failed task = failed, changed task =
+# Status per row: skipped task = skipped (the detail says audit mode when the
+# task only runs in enforce mode; report.yml fills in other reasons), failed task = failed, changed task =
 # changed (failed in audit mode, as the host is not compliant), else passed.
 # Rows are only kept for rules that are on.
 - name: Record rule results
@@ -42,7 +43,9 @@
       {%- set what = base ~ ((' (' ~ label ~ ')') if label | length > 0 else '') -%}
       {%- if r.skipped | default(false) -%}
       {%- set status = 'skipped' -%}
-      {%- set detail = '' -%}
+      {%- set cond = r.false_condition | default('') | string -%}
+      {%- set detail = ('audit mode, ' ~ what ~ ' only runs in enforce mode')
+            if cond is match('^not +(__cis_audit|ansible_check_mode)( |$)') else '' -%}
       {%- elif r.failed | default(false) -%}
       {%- set status = 'failed' -%}
       {%- set detail = what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300)) -%}
