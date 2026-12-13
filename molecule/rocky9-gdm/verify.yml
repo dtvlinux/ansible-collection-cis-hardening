@@ -1,0 +1,148 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+    rules_file: "{{ playbook_dir }}/../../roles/cis_el9/vars/main.yml"
+    expected_profile: workstation
+    expected_level: "{{ cis_level | default(1) }}"
+  tasks:
+    - name: Read the rule data
+      ansible.builtin.include_vars:
+        file: "{{ rules_file }}"
+
+    - name: Read the prepare audit and converge reports
+      ansible.builtin.set_fact:
+        audit_report: "{{ lookup('ansible.builtin.file', report_root ~ '/prepare-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+        converge_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Show the converge summary
+      ansible.builtin.debug:
+        msg: "audit {{ audit_report.summary }} / converge {{ converge_report.summary }}"
+
+    - name: Find the section 1 rows
+      ansible.builtin.set_fact:
+        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
+        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^1\\.') | list }}"
+
+    - name: Check the reports
+      ansible.builtin.assert:
+        that:
+          - audit_report.mode == 'audit'
+          - converge_report.mode == 'enforce'
+          - converge_report.profile == expected_profile
+          - converge_report.level | int == expected_level | int
+          - converge_report.rules | length == __cis_el9_rules | length
+          - audit_report.summary.changed == 0
+          - converge_report.summary.failed == 0
+          - s1_rows | length == 101
+          - s1_rows | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
+          - s1_audit | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
+          - converge_report.rules | rejectattr('id', 'match', '^1\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
+        fail_msg: >-
+          {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
+          no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
+
+    - name: Read host settings
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          sysctl -n fs.suid_dumpable kernel.randomize_va_space kernel.yama.ptrace_scope
+          update-crypto-policies --show
+          modprobe -n -v cramfs 2>&1 | head -1
+          grep -c 'AUTHORIZED ACCESS ONLY' /etc/issue.net
+          grep -h '^\* hard core' /etc/security/limits.d/*.conf
+          grep -E '^SELINUX=' /etc/selinux/config
+        executable: /bin/bash
+      register: host
+      changed_when: false
+
+    - name: Check host settings
+      ansible.builtin.assert:
+        that:
+          - host.stdout_lines[0] == '0'
+          - host.stdout_lines[1] == '2'
+          - host.stdout_lines[2] == '1'
+          - host.stdout_lines[3] is search('NO-SHA1')
+          - host.stdout_lines[3] is search('NO-SSHCBC')
+          - host.stdout_lines[4] is search('/bin/false')
+          - host.stdout_lines[5] == '1'
+          - host.stdout_lines[6] == '* hard core 0'
+          - host.stdout_lines[7] == 'SELINUX=enforcing'
+        fail_msg: "{{ host.stdout_lines }}"
+
+    - name: Check the GDM rules ran on the desktop
+      vars:
+        gdm_rows: "{{ converge_report.rules | selectattr('id', 'match', '^1\\.8\\.') | list }}"
+        audit_gdm: "{{ audit_report.rules | selectattr('id', 'match', '^1\\.8\\.') | list }}"
+      ansible.builtin.assert:
+        that:
+          - gdm_rows | length == 12
+          - gdm_rows | selectattr('detail', 'search', 'not installed|not found') | list | length == 0
+          - gdm_rows | rejectattr('status', 'equalto', 'passed') | list | length == 0
+          - audit_gdm | selectattr('status', 'equalto', 'failed') | list | length == 12
+        fail_msg: "{{ (gdm_rows + audit_gdm) | to_json }}"
+
+    - name: Read the GDM settings
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          DCONF_PROFILE=user dconf read /org/gnome/login-screen/banner-message-enable
+          DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/banner-message-enable
+          DCONF_PROFILE=gdm dconf read /org/gnome/login-screen/disable-user-list
+          DCONF_PROFILE=user dconf read /org/gnome/desktop/session/idle-delay
+          DCONF_PROFILE=user dconf read /org/gnome/desktop/screensaver/lock-delay
+          DCONF_PROFILE=user dconf read /org/gnome/desktop/media-handling/automount
+          DCONF_PROFILE=user dconf read /org/gnome/desktop/media-handling/automount-open
+          DCONF_PROFILE=user dconf read /org/gnome/desktop/media-handling/autorun-never
+          cat /etc/dconf/db/local.d/locks/* | sort | tr '\n' ' '; echo
+          grep -cE '^\s*Enable\s*=' /etc/gdm/custom.conf || true
+          grep -cE '^\s*WaylandEnable\s*=\s*false' /etc/gdm/custom.conf || true
+          systemctl is-active gdm
+          stat -c '%a' /etc/dconf/db/local /etc/dconf/db/gdm | sort -u
+        executable: /bin/bash
+      register: gdm
+      changed_when: false
+
+    - name: Check the GDM settings are in force
+      ansible.builtin.assert:
+        that:
+          - gdm.stdout_lines[0] == 'true'
+          - gdm.stdout_lines[1] == 'true'
+          - gdm.stdout_lines[2] == 'true'
+          - gdm.stdout_lines[3] is search('uint32')
+          - gdm.stdout_lines[4] is search('uint32 0')
+          - gdm.stdout_lines[5] == 'false'
+          - gdm.stdout_lines[6] == 'false'
+          - gdm.stdout_lines[7] == 'true'
+          - gdm.stdout_lines[8] is search('banner-message-text')
+          - gdm.stdout_lines[8] is search('disable-user-list')
+          - gdm.stdout_lines[8] is search('lock-delay')
+          - gdm.stdout_lines[8] is search('automount-open')
+          - gdm.stdout_lines[8] is search('autorun-never')
+          - gdm.stdout_lines[9] == '0'
+          - gdm.stdout_lines[10] == '0'
+          - gdm.stdout_lines[11] == 'active'
+          - gdm.stdout_lines[12:] == ['644']
+        fail_msg: "{{ gdm.stdout_lines }}"
+
+    - name: Audit the converged host as a compliance check
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_el9
+      vars:
+        cis_audit_only: true
+        cis_audit_fail_on_noncompliance: true
+        cis_report_dir: "{{ report_root }}/verify-audit"
+
+    - name: Read the compliance audit report
+      ansible.builtin.set_fact:
+        final_report: "{{ lookup('ansible.builtin.file', report_root ~ '/verify-audit/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check the compliance audit
+      ansible.builtin.assert:
+        that:
+          - final_report.summary.failed == 0
+          - final_report.summary.changed == 0
+        fail_msg: "{{ final_report.summary | to_json }}"

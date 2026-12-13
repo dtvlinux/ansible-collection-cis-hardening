@@ -1,0 +1,53 @@
+---
+# Install the Server with GUI environment, so the GDM rules (1.8) run on a
+# real desktop host with GDM running. XDMCP is turned on and Wayland off in
+# /etc/gdm/custom.conf, so 1.8.6 and 1.8.7 have something to fix.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Install the Server with GUI environment
+      ansible.builtin.dnf:
+        name: "@^graphical-server-environment"
+        state: present
+
+    - name: Boot to the graphical target
+      ansible.builtin.command:
+        cmd: systemctl set-default graphical.target
+      changed_when: true
+
+    - name: Start GDM
+      ansible.builtin.systemd_service:
+        name: gdm
+        state: started
+        enabled: true
+
+    - name: Turn on XDMCP and turn off Wayland
+      community.general.ini_file:
+        path: /etc/gdm/custom.conf
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        no_extra_spaces: true
+        mode: "0644"
+      loop:
+        - {section: xdmcp, option: Enable, value: "true"}
+        - {section: daemon, option: WaylandEnable, value: "false"}
+
+    - name: Read the installed packages
+      ansible.builtin.package_facts:
+
+    - name: Check GDM and dconf are installed
+      ansible.builtin.assert:
+        that:
+          - "'gdm' in ansible_facts.packages"
+          - "'gnome-shell' in ansible_facts.packages"
+          - "'dconf' in ansible_facts.packages"
+
+    - name: Audit the desktop host before converge
+      ansible.builtin.include_role:
+        name: dtvlinux.cis_hardening.cis_el9
+      vars:
+        cis_audit_only: true
+        cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"

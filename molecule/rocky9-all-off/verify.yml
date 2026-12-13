@@ -1,0 +1,57 @@
+---
+# With every toggle false the role changes nothing and skips every rule.
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Read the converge report
+      ansible.builtin.set_fact:
+        off_report: "{{ lookup('ansible.builtin.file', report_root ~ '/converge/cis_report_' ~ inventory_hostname ~ '.json') | from_json }}"
+
+    - name: Check every rule was skipped because it was turned off
+      vars:
+        not_off: "{{ off_report.rules | rejectattr('status', 'equalto', 'skipped') | map(attribute='id') | list
+                     + off_report.rules | rejectattr('detail', 'match', 'turned off by ') | map(attribute='id') | list }}"
+      ansible.builtin.assert:
+        that:
+          - off_report.mode == 'enforce'
+          - off_report.rules | length == 367
+          - off_report.summary.changed == 0
+          - off_report.summary.skipped == off_report.rules | length
+          - not_off | length == 0
+        fail_msg: "summary={{ off_report.summary | to_json }} not off={{ not_off | unique }}"
+
+    - name: Look for files the role writes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/modprobe.d/cis_hardening.conf
+        - /etc/sysctl.d/99-cis_hardening.conf
+        - /etc/security/limits.d/60-cis_hardening-hard_core.conf
+        - /etc/systemd/coredump.conf.d/60-cis_hardening.conf
+        - /etc/crypto-policies/policies/modules/NO-WEAKMAC.pmod
+      register: off_files
+
+    - name: Read the host state
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          update-crypto-policies --show
+          grep -cE '^(repo_gpgcheck|install_weak_deps)=' /etc/dnf/dnf.conf || true
+          getenforce
+          dnf --quiet --cacheonly repolist --enabled | wc -l
+        executable: /bin/bash
+      register: off_host
+      changed_when: false
+
+    - name: Check the role wrote nothing and the host still works
+      ansible.builtin.assert:
+        that:
+          - off_files.results | selectattr('stat.exists') | list | length == 0
+          - off_host.stdout_lines[0] == 'DEFAULT'
+          - off_host.stdout_lines[1] == '0'
+          - off_host.stdout_lines[2] == 'Enforcing'
+        fail_msg: "written: {{ off_files.results | selectattr('stat.exists') | map(attribute='item') | list }} host: {{ off_host.stdout_lines }}"
