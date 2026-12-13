@@ -105,6 +105,21 @@ Set these in your playbook or inventory.
 | `cis_report_dir` | `""` (empty) | A folder on the control node for the report files. Empty means no files. A relative path starts from the folder that holds the playbook. An absolute path is used as written. |
 | `cis_report_formats` | `[json, csv]` | The file formats written to `cis_report_dir`. |
 
+## Terms used in this README
+
+- **Crypto policy**: one setting in `/etc/crypto-policies` that decides which encryption methods every program on the host may use, for example SSH, TLS and Kerberos. `update-crypto-policies --show` prints it.
+- **Base policy**: the main part of the crypto policy: `DEFAULT`, `LEGACY`, `FUTURE` or `FIPS`. `LEGACY` allows old, weak methods so that old systems can still connect, which is why 1.6.1 does not allow it.
+- **Subpolicy**: a small change added to the base policy, written after a colon, for example `DEFAULT:NO-SHA1`. Each one turns off one weak method. The role writes its own subpolicies to `/etc/crypto-policies/policies/modules`.
+- **FIPS**: `cis_crypto_policy: FIPS` only sets the crypto policy. It does not turn on FIPS mode for the kernel. That needs `fips-mode-setup --enable` and a reboot, which this role does not do.
+- **SELinux policy**: the set of rules SELinux uses. Rocky Linux uses `targeted` unless you install and choose `mls`. Each one comes in its own package, `selinux-policy-targeted` or `selinux-policy-mls`.
+- **SELinux relabel**: SELinux keeps a label on every file. When SELinux was off, or the policy changes, the labels are missing or wrong. A relabel sets them all again at the next boot. The role asks for it by creating the empty file `/.autorelabel`. It can take a long time on a large disk. When SELinux was disabled, the role sets `permissive` first, reports the rules as not compliant and asks you to reboot and run the role again. It never goes straight from disabled to enforcing.
+- **GRUB superuser**: the user name GRUB asks for before anyone can edit a boot entry or open the GRUB command line. On Rocky Linux it is `root`. It is not the Linux root account, and its password is only stored as a hash.
+
+## Impact on other software
+
+- `repo_gpgcheck` (1.2.1.3, level 2) makes dnf check the signature of each repository's metadata. Repositories that do not sign their metadata, such as EPEL and many third-party repositories, stop working. Set `repo_gpgcheck=0` in that repository's `.repo` file if you need it.
+- The 1.1.1 kernel module rules block filesystem types that are not in use. A module counts as in use when a filesystem of that type is mounted or listed in `/etc/fstab` (also when it is not mounted), when the module is loaded and used by another module, or when a package that needs it is installed (for example `nfs-utils` for the NFS modules and `fscache`, and `fuse` or `flatpak` for `fuse`).
+
 ## Rule settings
 
 These change how some section 1 rules are applied.
