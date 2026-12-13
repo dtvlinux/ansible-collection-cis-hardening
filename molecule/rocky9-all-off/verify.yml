@@ -55,3 +55,33 @@
           - off_host.stdout_lines[1] == '0'
           - off_host.stdout_lines[2] == 'Enforcing'
         fail_msg: "written: {{ off_files.results | selectattr('stat.exists') | map(attribute='item') | list }} host: {{ off_host.stdout_lines }}"
+
+    - name: Record the host state again
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          for f in /etc/selinux/config /etc/default/grub /etc/fstab /etc/motd /etc/issue /etc/issue.net /etc/dnf/dnf.conf \
+                   /boot/grub2/user.cfg /etc/kernel/cmdline /.autorelabel /etc/dconf/profile/user /etc/dconf/profile/gdm \
+                   /etc/gdm/custom.conf /etc/modprobe.d/cis_hardening.conf; do
+            if [ -e "$f" ]; then sha256sum "$f"; else echo "missing $f"; fi
+          done
+          ls /etc/dconf/db/local.d /etc/dconf/db/gdm.d 2>&1 | sort
+          grubby --info=ALL | grep -E '^args='
+          update-crypto-policies --show
+          getenforce
+        executable: /bin/bash
+      register: after
+      changed_when: false
+
+    - name: Read the host state from prepare
+      ansible.builtin.slurp:
+        src: /root/cis-all-off-before.txt
+      register: before
+
+    - name: Check GRUB, the kernel arguments, SELinux, fstab, the banners and the GDM files did not change
+      vars:
+        old: "{{ (before.content | b64decode).splitlines() }}"
+      ansible.builtin.assert:
+        that:
+          - old == after.stdout_lines
+        fail_msg: "changed: {{ after.stdout_lines | reject('in', old) | list }} was: {{ old | reject('in', after.stdout_lines) | list }}"

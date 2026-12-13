@@ -45,6 +45,14 @@
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
+    - name: Check no manual rule is reported as passed
+      vars:
+        manual: "{{ __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='toggle') | list }}"
+      ansible.builtin.assert:
+        that:
+          - converge_report.rules | selectattr('toggle', 'in', manual) | selectattr('status', 'equalto', 'passed') | list | length == 0
+        fail_msg: "{{ converge_report.rules | selectattr('toggle', 'in', manual) | selectattr('status', 'equalto', 'passed') | list | to_json }}"
+
     - name: Read host settings
       ansible.builtin.shell:
         cmd: |

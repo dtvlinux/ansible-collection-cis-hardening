@@ -45,6 +45,23 @@
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
+    - name: Check no manual rule is reported as passed
+      vars:
+        manual: "{{ __cis_el9_rules | selectattr('type', 'equalto', 'manual') | map(attribute='toggle') | list }}"
+      ansible.builtin.assert:
+        that:
+          - converge_report.rules | selectattr('toggle', 'in', manual) | selectattr('status', 'equalto', 'passed') | list | length == 0
+        fail_msg: "{{ converge_report.rules | selectattr('toggle', 'in', manual) | selectattr('status', 'equalto', 'passed') | list | to_json }}"
+
+    - name: Check ext4 in fstab counts as in use (1.1.1.11)
+      vars:
+        row: "{{ converge_report.rules | selectattr('toggle', 'equalto', 'cis_disable_ext4') | first }}"
+      ansible.builtin.assert:
+        that:
+          - row.status == 'skipped'
+          - row.detail is search('ext4 in fstab for /mnt/cis-test')
+        fail_msg: "{{ row | to_json }}"
+
     - name: Read host settings
       ansible.builtin.shell:
         cmd: |

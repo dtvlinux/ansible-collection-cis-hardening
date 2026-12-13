@@ -53,6 +53,7 @@ scenario:
   name: rocky9-all-off
   test_sequence:
     - create
+    - prepare
     - converge
     - idempotence
     - verify

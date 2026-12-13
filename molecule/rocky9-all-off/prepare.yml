@@ -1,0 +1,32 @@
+---
+# Record the files and settings the role can change, so verify can check
+# that nothing changed.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Record the host state
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          for f in /etc/selinux/config /etc/default/grub /etc/fstab /etc/motd /etc/issue /etc/issue.net /etc/dnf/dnf.conf \
+                   /boot/grub2/user.cfg /etc/kernel/cmdline /.autorelabel /etc/dconf/profile/user /etc/dconf/profile/gdm \
+                   /etc/gdm/custom.conf /etc/modprobe.d/cis_hardening.conf; do
+            if [ -e "$f" ]; then sha256sum "$f"; else echo "missing $f"; fi
+          done
+          ls /etc/dconf/db/local.d /etc/dconf/db/gdm.d 2>&1 | sort
+          grubby --info=ALL | grep -E '^args='
+          update-crypto-policies --show
+          getenforce
+        executable: /bin/bash
+      register: before
+      changed_when: false
+
+    - name: Save the host state
+      ansible.builtin.copy:
+        content: "{{ before.stdout }}\n"
+        dest: /root/cis-all-off-before.txt
+        owner: root
+        group: root
+        mode: "0600"
