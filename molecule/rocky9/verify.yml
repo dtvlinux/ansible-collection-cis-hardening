@@ -60,8 +60,8 @@
           - converge_csv.splitlines() | length == 368
           - converge_csv.splitlines()[0] == 'id,toggle,title,level,status,detail,warning'
 
-    # Level 1 server rules that are on have no tasks yet. Level 2 rules are
-    # off and say why.
+    # Level 1 server rules that are on have no task. Level 2 rules are off and
+    # say why.
     - name: Check the skip reasons
       vars:
         rows: "{{ converge_report.rules }}"
@@ -97,3 +97,36 @@
           - (rows | selectattr('toggle', 'equalto', 'cis_disable_overlay') | first).detail == 'no result, the task did not run'
           - (rows | selectattr('toggle', 'equalto', 'cis_set_sudoers_permissions') | first).detail == 'not part of the workstation profile'
         fail_msg: "{{ l2_report.summary | to_json }}"
+
+    # An audit that is meant to be a compliance check cannot pass when no rule
+    # was checked. The report is still written.
+    - name: Audit as a compliance check
+      block:
+        - name: Run the audit with cis_audit_fail_on_noncompliance
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_el9
+          vars:
+            cis_audit_only: true
+            cis_audit_fail_on_noncompliance: true
+            cis_report_dir: "{{ report_root }}/verify-fail-on-noncompliance"
+        - name: Fail when the audit did not fail
+          ansible.builtin.fail:
+            msg: The audit with cis_audit_fail_on_noncompliance did not fail
+      rescue:
+        - name: Check the audit failed for the right reason
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('has no rule tasks')
+              - ansible_failed_result.msg is search('cis_audit_fail_on_noncompliance')
+            fail_msg: "{{ ansible_failed_result.msg }}"
+
+    - name: Check the report was written before the failure
+      ansible.builtin.stat:
+        path: "{{ report_root }}/verify-fail-on-noncompliance/cis_report_{{ inventory_hostname }}.json"
+      delegate_to: localhost
+      become: false
+      register: fail_report
+
+    - name: Assert the report exists
+      ansible.builtin.assert:
+        that: fail_report.stat.exists

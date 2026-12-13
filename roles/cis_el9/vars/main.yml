@@ -56,12 +56,12 @@ __cis_el9_rules:
     title: "Ensure usb-storage kernel module is not available"
     type: automated
     levels: {server: 1, workstation: 2}
-  - toggle: cis_disable_afs
+  - toggle: cis_disable_ceph
     id: "1.1.1.11"
     title: "Ensure unused filesystems kernel modules are not available"
     type: manual
     levels: {server: 1, workstation: 1}
-  - toggle: cis_disable_ceph
+  - toggle: cis_disable_cifs
     id: "1.1.1.11"
     title: "Ensure unused filesystems kernel modules are not available"
     type: manual
@@ -96,7 +96,7 @@ __cis_el9_rules:
     title: "Ensure unused filesystems kernel modules are not available"
     type: manual
     levels: {server: 1, workstation: 1}
-  - toggle: cis_disable_nfs
+  - toggle: cis_disable_nfs_common
     id: "1.1.1.11"
     title: "Ensure unused filesystems kernel modules are not available"
     type: manual
@@ -261,7 +261,7 @@ __cis_el9_rules:
     title: "Ensure package manager repositories are configured"
     type: manual
     levels: {server: 1, workstation: 1}
-  - toggle: cis_disable_apt_weak_dependencies
+  - toggle: cis_disable_dnf_weak_dependencies
     id: "1.2.1.5"
     title: "Ensure weak dependencies are configured"
     type: automated
@@ -1126,7 +1126,7 @@ __cis_el9_rules:
     title: "Ensure access to the su command is restricted"
     type: automated
     levels: {server: 1, workstation: 1}
-  - toggle: cis_install_pam_runtime
+  - toggle: cis_install_pam
     id: "5.3.1.1"
     title: "Ensure latest version of pam is installed"
     type: automated

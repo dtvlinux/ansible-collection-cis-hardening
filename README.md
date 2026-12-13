@@ -1,10 +1,10 @@
 # dtvlinux.cis_hardening
 
-This collection checks Ubuntu and Debian hosts against the CIS Benchmark and, if you choose, changes them to match it.
+This collection checks Ubuntu, Debian and Rocky Linux hosts against the CIS Benchmark and, if you choose, changes them to match it.
 
 CIS is the Center for Internet Security, a non-profit that publishes security settings guides. A benchmark is one of those guides, written for one operating system. Each item in it is a rule with an ID such as 5.1.20. Hardening means changing a system's settings to make it harder to attack.
 
-This release includes a role for the CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0, a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, a role for the CIS Debian Linux 12 Benchmark v2.0.0 and a role for the CIS Debian Linux 13 Benchmark v1.1.0.
+This release includes a role for the CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0, a role for the CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0, a role for the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0, a role for the CIS Debian Linux 12 Benchmark v2.0.0, a role for the CIS Debian Linux 13 Benchmark v1.1.0 and a role for the CIS Rocky Linux 9 Benchmark v3.0.1. The Rocky Linux 9 role has the rule list and the report but no rule tasks, so it reports every rule as skipped and changes nothing.
 
 A guide to this collection is on [dtvlinux.com](https://dtvlinux.com/automation/ansible/cis-hardening/).
 
@@ -19,6 +19,7 @@ This is a hobby project. Support is best effort only, through the [contact page]
 | Ubuntu 22.04 LTS (jammy) | CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0 | `cis_ubuntu_2204` |
 | Debian 12 (bookworm) | CIS Debian Linux 12 Benchmark v2.0.0 | `cis_debian_12` |
 | Debian 13 (trixie) | CIS Debian Linux 13 Benchmark v1.1.0 | `cis_debian_13` |
+| Rocky Linux 9 | CIS Rocky Linux 9 Benchmark v3.0.1 | `cis_el9` |
 
 ## What it does and why
 
@@ -38,7 +39,7 @@ Some rules change how you log in to the host, for example SSH, sudo, the firewal
 ## Requirements
 
 - A control node: the computer you run Ansible from. It needs ansible-core 2.17 or later.
-- One or more managed hosts running Ubuntu 26.04 LTS, Ubuntu 24.04 LTS, Ubuntu 22.04 LTS, Debian 12 or Debian 13. Each role stops at the start on any other system.
+- One or more managed hosts running Ubuntu 26.04 LTS, Ubuntu 24.04 LTS, Ubuntu 22.04 LTS, Debian 12, Debian 13 or Rocky Linux 9. Each role stops at the start on any other system.
 - An SSH login on each managed host for an account that can use sudo. The play sets `become: true`, which makes Ansible run its tasks as root through sudo.
 - The `ansible.posix` (1.5.4 or later) and `community.general` (8.0.0 or later) collections. `ansible-galaxy` installs them with this collection.
 
@@ -174,7 +175,7 @@ See [Using Ansible collections](https://docs.ansible.com/ansible/latest/user_gui
 - `cis_ubuntu_2204`: the role that checks and hardens Ubuntu 22.04 LTS hosts against the CIS Ubuntu Linux 22.04 LTS Benchmark v3.0.0. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_ubuntu_2204/) lists every variable.
 - `cis_debian_12`: the role that checks and hardens Debian 12 hosts against the CIS Debian Linux 12 Benchmark v2.0.0. Its toggles have the same names as the `cis_ubuntu_2404` toggles, because the two benchmarks have the same rules. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_12/) lists every variable.
 - `cis_debian_13`: the role that checks and hardens Debian 13 hosts against the CIS Debian Linux 13 Benchmark v1.1.0. Rules that are the same as in the Debian 12 benchmark keep the `cis_debian_12` toggle names, so your variables carry over. The [role documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/role/cis_debian_13/) lists every variable.
-- `cis_el9`: a role for Rocky Linux 9 and the CIS Rocky Linux 9 Benchmark v3.0.1. It is in development: it has the rule list, the toggles and the report, but no rule tasks yet, so it changes nothing on the host.
+- `cis_el9`: the role for Rocky Linux 9 and the CIS Rocky Linux 9 Benchmark v3.0.1. It has the rule list, the toggles and the report, and no rule tasks: it reports every rule as skipped and changes nothing on the host. It stops on any system other than Rocky Linux 9.
 - `cis_common`: code that the operating system roles share. You do not run it yourself.
 - `apparmor_mode`: a module that sets every AppArmor profile in `/etc/apparmor.d/` to enforce mode or complain mode. The Ubuntu and Debian roles use it. See the [module documentation](https://galaxy.ansible.com/ui/repo/published/dtvlinux/cis_hardening/content/module/apparmor_mode/).
 - `sudoers_passwordless`: a module that finds sudo settings which let a user run commands without typing a password (the `NOPASSWD` tag and the `!authenticate` option) and removes them. Users and groups you list are skipped. The module checks each changed file with `visudo`, the sudo syntax checker, and restores the files if a change fails. The Ubuntu and Debian roles use it for rules 5.2.4 and 5.2.5.

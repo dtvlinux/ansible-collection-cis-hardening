@@ -11,8 +11,9 @@ argument_specs:
       - If you do not set a toggle, O(cis_level) and O(cis_profile) decide. Set it to C(true) to always run the rule, or to C(false) to
         never run it.
       - Both modes end with a report that lists every rule and its result.
-      - This role is in development. It has the rule list and the report, but no rule tasks yet, so every rule that is on is
-        reported as skipped with the detail "no result, the task did not run".
+      - The role has the rule list and the report but no rule tasks. Every rule is reported as skipped, with the detail "no result, the
+        task did not run" for a rule that is on, and nothing on the host is changed.
+      - With O(cis_audit_only=true) and O(cis_audit_fail_on_noncompliance=true) the play ends as failed, because no rule was checked.
       - Rocky Linux 9 is the only supported distribution. The role stops at the start on any other system.
     author:
       - Michael Lucraft (@dtvlinux)
@@ -130,11 +131,11 @@ argument_specs:
         type: bool
         description:
           - "1.1.1.10 Ensure usb-storage kernel module is not available."
-      cis_disable_afs:
+      cis_disable_ceph:
         type: bool
         description:
           - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
-      cis_disable_ceph:
+      cis_disable_cifs:
         type: bool
         description:
           - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
@@ -162,7 +163,7 @@ argument_specs:
         type: bool
         description:
           - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
-      cis_disable_nfs:
+      cis_disable_nfs_common:
         type: bool
         description:
           - "1.1.1.11 Ensure unused filesystems kernel modules are not available."
@@ -294,7 +295,7 @@ argument_specs:
         type: bool
         description:
           - "1.2.1.4 Ensure package manager repositories are configured."
-      cis_disable_apt_weak_dependencies:
+      cis_disable_dnf_weak_dependencies:
         type: bool
         description:
           - "1.2.1.5 Ensure weak dependencies are configured."
@@ -986,7 +987,7 @@ argument_specs:
         type: bool
         description:
           - "5.2.12 Ensure access to the su command is restricted."
-      cis_install_pam_runtime:
+      cis_install_pam:
         type: bool
         description:
           - "5.3.1.1 Ensure latest version of pam is installed."

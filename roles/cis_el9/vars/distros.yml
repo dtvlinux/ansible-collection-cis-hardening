@@ -1,7 +1,7 @@
 ---
 # One entry per supported distribution, keyed by the Ansible fact
 # ansible_facts['distribution']. The report header names the benchmark of the
-# entry the run used. Rocky Linux 9 is the only supported distribution for now.
+# entry the run used. Rocky Linux 9 is the only supported distribution.
 __cis_el9_distros:
   Rocky:
     name: Rocky Linux 9

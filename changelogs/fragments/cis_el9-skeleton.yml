@@ -1,3 +1,3 @@
 ---
 minor_changes:
-  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1), in development. It has the rule list, toggles and report, and stops on any system other than Rocky Linux 9. No rule tasks yet.
+  - cis_el9 - new role for Rocky Linux 9 (CIS Rocky Linux 9 Benchmark v3.0.1). It has the rule list, toggles and report. It has no rule tasks, so every rule is reported as skipped and nothing on the host is changed. It stops on any system other than Rocky Linux 9.
