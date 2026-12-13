@@ -54,6 +54,8 @@ provisioner:
         cis_selinux_policy: mls
         # Not a grub2-mkpasswd-pbkdf2 hash. 1.4.1 must fail and write nothing.
         cis_grub_password_hash: "not-a-grub-hash\n"
+        # Level 2 server rule, turned on so the in-use check for Xvfb runs.
+        cis_remove_xserver: true
         # The failed rules above are expected, so the run carries on.
         cis_fail_on_error: false
 verifier:

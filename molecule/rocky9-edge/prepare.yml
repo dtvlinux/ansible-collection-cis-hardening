@@ -6,6 +6,27 @@
   become: true
   gather_facts: true
   tasks:
+    # Xvfb needs xorg-x11-server-common, so 2.1.21 must skip it as in use.
+    - name: Install Xvfb
+      ansible.builtin.dnf:
+        name: xorg-x11-server-Xvfb
+        state: present
+
+    # rpcbind (2.1.12) must be skipped while an NFSv3 mount is in fstab.
+    - name: Add an NFSv3 entry to fstab
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: nfs.example.invalid:/export /mnt/cis-nfs3 nfs vers=3,noauto,nofail 0 0
+
+    - name: Turn on repo_gpgcheck
+      community.general.ini_file:
+        path: /etc/dnf/dnf.conf
+        section: main
+        option: repo_gpgcheck
+        value: "1"
+        no_extra_spaces: true
+        mode: "0644"
+
     - name: Turn SELinux off at boot
       ansible.builtin.command:
         cmd: grubby --update-kernel ALL --args selinux=0
@@ -31,9 +52,29 @@
         that:
           - not enforce.stat.exists
 
+    - name: List the GPG keys before the audit
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query gpg-pubkey
+      register: keys_before
+      changed_when: false
+      failed_when: false
+
     - name: Audit the VM
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_el9
       vars:
         cis_audit_only: true
         cis_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports/prepare-audit"
+
+    - name: List the GPG keys after the audit
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query gpg-pubkey
+      register: keys_after
+      changed_when: false
+      failed_when: false
+
+    - name: Check the audit imported no GPG key
+      ansible.builtin.assert:
+        that:
+          - keys_before.stdout == keys_after.stdout
+        fail_msg: "before: {{ keys_before.stdout_lines }} after: {{ keys_after.stdout_lines }}"

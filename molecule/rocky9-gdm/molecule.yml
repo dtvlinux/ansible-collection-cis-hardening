@@ -52,6 +52,10 @@ provisioner:
         # 1.8.4 is level 2 for a workstation. Turn it on so every GDM rule runs.
         cis_disable_gdm_automount: true
         cis_lock_gdm_automount: true
+        # Not in the workstation profile. Turned on to show that GNOME keeps
+        # the X server and Xwayland, which it needs (2.1.21, 2.1.22).
+        cis_remove_xserver: true
+        cis_disable_xwayland: true
 verifier:
   name: ansible
 scenario:

@@ -45,6 +45,19 @@
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
 
+    - name: Check GNOME keeps the X server and Xwayland (2.1.21, 2.1.22)
+      vars:
+        xrows: "{{ converge_report.rules | selectattr('id', 'in', ['2.1.21', '2.1.22']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - xrows | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'search', '^in use: .* is needed by ') | list | length == 2
+        fail_msg: "{{ xrows | to_json }}"
+
+    - name: Check gnome-shell and GDM are still installed (2.1.21, 2.1.22)
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query gnome-shell gdm xorg-x11-server-Xwayland
+      changed_when: false
+
     - name: Check every skipped rule says why
       vars:
         no_reason: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}"

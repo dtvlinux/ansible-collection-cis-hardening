@@ -41,6 +41,21 @@
           - row['1.4.1'].detail is search('not a hash from grub2-mkpasswd-pbkdf2')
         fail_msg: "{{ ['1.3.1.2', '1.3.1.3', '1.3.1.4', '1.3.1.7', '1.4.1'] | map('extract', row) | list | to_json }}"
 
+    - name: Check the in-use service rules and the mail ports (2.1.12, 2.1.19, 2.1.21)
+      ansible.builtin.assert:
+        that:
+          - row['2.1.21'].status == 'skipped'
+          - "row['2.1.21'].detail is search('in use: xorg-x11-server-common is needed by .*xorg-x11-server-Xvfb')"
+          - row['2.1.12'].status == 'skipped'
+          - "row['2.1.12'].detail is search('in use: NFSv3 mounts need rpcbind: /mnt/cis-nfs3')"
+          - row['2.1.19'].status == 'passed'
+        fail_msg: "{{ ['2.1.12', '2.1.19', '2.1.21'] | map('extract', row) | list | to_json }}"
+
+    - name: Check Xvfb is still installed (2.1.21)
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query xorg-x11-server-Xvfb xorg-x11-server-common
+      changed_when: false
+
     - name: Check every skipped rule says why
       vars:
         no_reason: "{{ converge_report.rules | selectattr('status', 'equalto', 'skipped') | selectattr('detail', 'equalto', '') | map(attribute='id') | list }}"
