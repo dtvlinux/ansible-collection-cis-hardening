@@ -4,62 +4,30 @@
 #   purge, autoremove
 # An entry with toggles runs when any of them is on.
 #
-# apt only runs for an entry that dpkg shows is not compliant yet, or that
-# asks for the latest version. An entry that is compliant is recorded as
-# passed, as apt would make no change.
+# The package manager comes from the pkg_mgr fact: apt (Debian and Ubuntu) or
+# dnf (Enterprise Linux). packages_apt.yml and packages_dnf.yml each work out
+# which entries need a change (__cis_pkg_todo) and run the install or remove
+# (__cis_pkg_results). The rest of this file is the same for both.
+#   purge:      apt only. On dnf it has no effect, as rpm has no state for a
+#               package that is removed but keeps its configuration files.
+#   autoremove: apt and dnf.
+# Package names are real package names. A dnf group such as @core is not one.
 
-# One line per package dpkg knows, for example "rsyslog ii". The second
-# letter is the state: i installed, c only its config files are left.
-# A package that is not listed is not installed and has no files left.
-- name: Read the package states
-  ansible.builtin.command:
-    argv: [dpkg-query, --show, "--showformat=${Package} ${db:Status-Abbrev}\\n"]
-  register: __cis_dpkg
-  changed_when: false
-  check_mode: false
-
-# One true or false per entry, in the same order as __cis_packages.
-# regex_replace(' .*$', '') keeps the package name from each line.
-- name: Work out which package entries need apt
+- name: Find the package manager
   ansible.builtin.set_fact:
-    __cis_pkg_todo: >-
-      {%- set listed = __cis_dpkg.stdout_lines | map('regex_replace', ' .*$', '') | list -%}
-      {%- set installed = __cis_dpkg.stdout_lines | select('match', '^\\S+ .i') | map('regex_replace', ' .*$', '') | list -%}
-      {%- set config_only = __cis_dpkg.stdout_lines | select('match', '^\\S+ .c') | map('regex_replace', ' .*$', '') | list -%}
-      {%- set ns = namespace(out=[]) -%}
-      {%- for it in __cis_packages -%}
-      {%- if it.state == 'latest' -%}
-      {%- set todo = true -%}
-      {%- elif it.state == 'present' -%}
-      {%- set todo = it.packages | reject('in', installed) | list | length > 0 -%}
-      {%- elif it.purge | default(false) | bool -%}
-      {%- set todo = it.packages | select('in', listed) | list | length > 0 -%}
-      {%- else -%}
-      {%- set todo = it.packages | select('in', listed) | reject('in', config_only) | list | length > 0 -%}
-      {%- endif -%}
-      {%- set ns.out = ns.out + [todo] -%}
-      {%- endfor -%}
-      {{ ns.out }}
+    __cis_pkg_tool: "{{ ansible_facts['pkg_mgr'] | default('unknown') }}"
 
-- name: Install or remove packages
-  ansible.builtin.apt:
-    name: "{{ item.packages }}"
-    state: "{{ item.state }}"
-    purge: "{{ item.purge | default(false) | bool }}"
-    autoremove: "{{ item.autoremove | default(false) | bool }}"
-  loop: "{{ __cis_packages }}"
-  loop_control:
-    label: "{{ item.state }} {{ item.packages | join(', ') }}"
-    index_var: __cis_pkg_index
-  when:
-    - (item.toggles | default([item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
-    - __cis_pkg_todo[__cis_pkg_index]
-  register: __cis_pkg_results
-  check_mode: "{{ __cis_audit }}"
-  ignore_errors: "{{ cis_continue_on_error | bool }}"
+- name: Check the package manager is supported
+  ansible.builtin.assert:
+    that: __cis_pkg_tool in ['apt', 'dnf']
+    fail_msg: "The package manager is {{ __cis_pkg_tool }}. The roles support apt and dnf. Nothing was changed."
+    quiet: true
+
+- name: Work out which package entries need a change and run them
+  ansible.builtin.include_tasks: "packages_{{ __cis_pkg_tool }}.yml"
 
 # The detail names the packages, for example "would install chrony" or
-# "would install latest libpam-pwquality". An audit on a host with no APT
+# "would install latest libpam-pwquality". An audit on a host with no package
 # lists cannot check a missing package, so it is still reported as one that
 # would be installed or upgraded.
 - name: Record package results
@@ -73,7 +41,7 @@
       {%- set what = verbs.get(r.item.state, r.item.state) ~ ' ' ~ r.item.packages | join(', ') -%}
       {%- set missing = r.item.packages | reject('in', ansible_facts.packages | default({})) | list -%}
       {%- if r.failed | default(false) and __cis_audit and r.item.state in ['present', 'latest'] and missing -%}
-      {%- set row = {'status': 'failed', 'detail': 'not compliant, would ' ~ what ~ ' (apt could not check: '
+      {%- set row = {'status': 'failed', 'detail': 'not compliant, would ' ~ what ~ ' (' ~ __cis_pkg_tool ~ ' could not check: '
             ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(200)) ~ ')'} -%}
       {%- elif r.failed | default(false) -%}
       {%- set row = {'status': 'failed', 'detail': what ~ ': ' ~ (r.msg | default('task failed') | string | replace('\n', ' ') | truncate(300))} -%}

@@ -1,0 +1,16 @@
+---
+# telnet is installed so the remove entry has something to remove.
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../shared/vars/package_test.yml
+  vars:
+    cis_test_off: false
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Install telnet
+      ansible.builtin.dnf:
+        name: telnet
+        state: present

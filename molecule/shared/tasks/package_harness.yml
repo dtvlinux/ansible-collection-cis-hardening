@@ -1,0 +1,40 @@
+---
+# Used by the rocky9-packages scenario. Runs the cis_common steps an OS role runs: preflight, the package tasks and
+# the report. Needs: test_audit (bool), test_report_dir, test_extra_packages
+# (list, can be empty). test_fail_on_error (bool) is optional.
+- name: Set the test operating system entry
+  ansible.builtin.set_fact:
+    test_os:
+      name: Package test
+      distribution: "{{ ansible_facts['distribution'] }}"
+      release: "{{ ansible_facts['distribution_release'] }}"
+      benchmark: cis_common package test
+      benchmark_version: none
+      desktop_packages: []
+
+- name: Preflight
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: preflight.yml
+  vars:
+    __cis_os: "{{ test_os }}"
+    __cis_rules: "{{ test_rules }}"
+    cis_audit_only: "{{ test_audit }}"
+    cis_report_dir: "{{ test_report_dir }}"
+
+- name: Install or remove the test packages
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages: "{{ test_packages + test_extra_packages }}"
+
+- name: Report
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: report.yml
+  vars:
+    __cis_os: "{{ test_os }}"
+    __cis_rules: "{{ test_rules }}"
+    cis_report_dir: "{{ test_report_dir }}"
+    cis_fail_on_error: "{{ test_fail_on_error | default(true) }}"

@@ -1,0 +1,51 @@
+---
+# The dnf side of packages.yml. Needs __cis_packages. Sets __cis_pkg_todo, one
+# true or false per entry in the same order as __cis_packages, and
+# __cis_pkg_results.
+#
+# dnf only runs for an entry that rpm shows is not compliant yet, or that asks
+# for the latest version. An entry that is compliant is recorded as passed, as
+# dnf would make no change. purge has no effect on dnf, see packages.yml.
+
+# One package name per line, for example "chrony". A package with two
+# architectures is listed twice.
+- name: Read the installed packages
+  ansible.builtin.command:
+    argv: [rpm, --query, --all, --queryformat, "%{NAME}\\n"]
+  register: __cis_rpm
+  changed_when: false
+  check_mode: false
+
+# One true or false per entry, in the same order as __cis_packages.
+- name: Work out which package entries need dnf
+  ansible.builtin.set_fact:
+    __cis_pkg_todo: >-
+      {%- set installed = __cis_rpm.stdout_lines -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for it in __cis_packages -%}
+      {%- if it.state == 'latest' -%}
+      {%- set todo = true -%}
+      {%- elif it.state == 'present' -%}
+      {%- set todo = it.packages | reject('in', installed) | list | length > 0 -%}
+      {%- else -%}
+      {%- set todo = it.packages | select('in', installed) | list | length > 0 -%}
+      {%- endif -%}
+      {%- set ns.out = ns.out + [todo] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Install or remove packages
+  ansible.builtin.dnf:
+    name: "{{ item.packages }}"
+    state: "{{ item.state }}"
+    autoremove: "{{ item.autoremove | default(false) | bool }}"
+  loop: "{{ __cis_packages }}"
+  loop_control:
+    label: "{{ item.state }} {{ item.packages | join(', ') }}"
+    index_var: __cis_pkg_index
+  when:
+    - (item.toggles | default([item.toggle])) | map('extract', __cis_rule_state) | selectattr('enabled') | list | length > 0
+    - __cis_pkg_todo[__cis_pkg_index]
+  register: __cis_pkg_results
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"

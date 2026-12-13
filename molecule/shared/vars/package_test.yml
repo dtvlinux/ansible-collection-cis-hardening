@@ -1,0 +1,18 @@
+---
+# Test data for the cis_common package tasks. Four rules, each with one
+# package entry. They are not CIS rules.
+test_rules:
+  - {toggle: cis_test_present, id: "9.1", title: "Test: install packages", type: automated, levels: {server: 1, workstation: 1}}
+  - {toggle: cis_test_absent, id: "9.2", title: "Test: remove a package", type: automated, levels: {server: 1, workstation: 1}}
+  - {toggle: cis_test_latest, id: "9.3", title: "Test: install the latest version", type: automated, levels: {server: 1, workstation: 1}}
+  - {toggle: cis_test_off, id: "9.4", title: "Test: a rule that is turned off", type: automated, levels: {server: 1, workstation: 1}}
+  - {toggle: cis_test_bogus, id: "9.5", title: "Test: a package that does not exist", type: automated, levels: {server: 1, workstation: 1}}
+
+test_packages:
+  - {toggle: cis_test_present, packages: [tree, zip], state: present}
+  - {toggle: cis_test_absent, packages: [telnet], state: absent}
+  - {toggle: cis_test_latest, packages: [zip], state: latest}
+  - {toggle: cis_test_off, packages: [bc], state: present}
+
+test_packages_bogus:
+  - {toggle: cis_test_bogus, packages: [cis-no-such-package], state: present}

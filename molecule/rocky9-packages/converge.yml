@@ -1,0 +1,17 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../shared/vars/package_test.yml
+  vars:
+    cis_test_off: false
+    report_root: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/reports"
+  tasks:
+    - name: Install, remove and update the test packages
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../shared/tasks/package_harness.yml"
+      vars:
+        test_audit: false
+        test_report_dir: "{{ report_root }}/converge"
+        test_extra_packages: []
