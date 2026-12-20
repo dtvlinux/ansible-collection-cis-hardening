@@ -161,3 +161,30 @@
         that:
           - ra.status == 'passed' or (ra.status == 'skipped' and ra.detail is search('^in use: the IPv6'))
         fail_msg: "{{ ra | to_json }}"
+
+    - name: Read IP forwarding and bluetooth (3.3.1.1, 3.1.3)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          sysctl -n net.ipv4.ip_forward
+          systemctl is-enabled bluetooth.service 2>/dev/null || true
+          systemctl is-active bluetooth.service 2>/dev/null || true
+        executable: /bin/bash
+      register: net2
+      changed_when: false
+
+    - name: Check IP forwarding is off and bluetooth is not in use (3.3.1.1, 3.1.3)
+      vars:
+        fwd: "{{ converge_report.rules | selectattr('id', 'equalto', '3.3.1.1') | first }}"
+        bt: "{{ converge_report.rules | selectattr('id', 'equalto', '3.1.3') | first }}"
+        ipv6: "{{ converge_report.rules | selectattr('id', 'equalto', '3.1.1') | first }}"
+      ansible.builtin.assert:
+        that:
+          - fwd.status in ['passed', 'changed'] or (fwd.status == 'skipped' and fwd.detail is search('^in use: forwarding'))
+          - fwd.status == 'skipped' or net2.stdout_lines[0] == '0'
+          - bt.status in ['passed', 'changed', 'skipped']
+          - net2.stdout_lines[1] != 'enabled'
+          - net2.stdout_lines[2] != 'active'
+          - ipv6.status == 'manual'
+          - ipv6.detail is search('^IPv6 is (on|off) in the kernel')
+        fail_msg: "{{ [fwd, bt, ipv6] | to_json }} {{ net2.stdout_lines }}"

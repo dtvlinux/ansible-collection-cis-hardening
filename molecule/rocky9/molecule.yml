@@ -52,6 +52,8 @@ provisioner:
         cis_disable_gui: true
         cis_remove_xserver: true
         cis_disable_xwayland: true
+        # Level 2 server rule, turned on so net.ipv4.ip_forward (3.3.1.1) is checked.
+        cis_disable_ip_forward: true
 verifier:
   name: ansible
 scenario:
