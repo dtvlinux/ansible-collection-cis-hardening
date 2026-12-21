@@ -154,12 +154,26 @@
 
     # QEMU user networking sends IPv6 router advertisements, so the VM can
     # have an IPv6 route from them and 3.3.2.7 is then skipped as in use.
+    - name: Read the IPv6 router advertisement state (3.3.2.7)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          echo "IP6=$(ip -6 route show default 2>/dev/null | grep -c 'proto ra')"
+          echo "IP6DYN=$(ip -6 addr show scope global dynamic 2>/dev/null | grep -c inet6)"
+          sysctl -n net.ipv6.conf.all.accept_ra 2>/dev/null || echo absent
+        executable: /bin/bash
+      register: ra_state
+      changed_when: false
+
     - name: Check the router advertisement rule (3.3.2.7)
       vars:
         ra: "{{ converge_report.rules | selectattr('id', 'equalto', '3.3.2.7') | first }}"
+        ra_in_use: "{{ (ra_state.stdout_lines[0] != 'IP6=0') or (ra_state.stdout_lines[1] != 'IP6DYN=0') }}"
       ansible.builtin.assert:
         that:
-          - "ra.status == 'passed' or (ra.status == 'skipped' and ra.detail is search('^in use: the IPv6'))"
+          - ra.status == ('skipped' if ra_in_use | bool else 'passed')
+          - not ra_in_use | bool or ra.detail == 'in use: the IPv6 address or default route comes from router advertisements'
+          - ra_in_use | bool or ra_state.stdout_lines[2] in ['0', 'absent']
         fail_msg: "{{ ra | to_json }}"
 
     - name: Read IP forwarding and bluetooth (3.3.1.1, 3.1.3)
@@ -180,11 +194,33 @@
         ipv6: "{{ converge_report.rules | selectattr('id', 'equalto', '3.1.1') | first }}"
       ansible.builtin.assert:
         that:
-          - "fwd.status in ['passed', 'changed'] or (fwd.status == 'skipped' and fwd.detail is search('^in use: forwarding'))"
-          - fwd.status == 'skipped' or net2.stdout_lines[0] == '0'
-          - bt.status in ['passed', 'changed', 'skipped']
+          # 3.3.1.1 is turned on in this scenario, and the VM has no bridge.
+          - fwd.status == 'passed'
+          - net2.stdout_lines[0] == '0'
+          - bt.status == 'passed'
           - net2.stdout_lines[1] != 'enabled'
           - net2.stdout_lines[2] != 'active'
           - ipv6.status == 'manual'
           - ipv6.detail is search('^IPv6 is (on|off) in the kernel')
         fail_msg: "{{ [fwd, bt, ipv6] | to_json }} {{ net2.stdout_lines }}"
+
+    - name: Check Xwayland and the X server were removed together (2.1.21, 2.1.22)
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query xorg-x11-server-Xwayland xorg-x11-server-common
+      register: xpkgs
+      changed_when: false
+      failed_when: false
+
+    - name: Check the Xwayland removal chain (2.1.21, 2.1.22)
+      vars:
+        xrows: "{{ converge_report.rules | selectattr('id', 'in', ['2.1.21', '2.1.22']) | list }}"
+        xaudit: "{{ audit_report.rules | selectattr('id', 'in', ['2.1.21', '2.1.22']) | list }}"
+      ansible.builtin.assert:
+        that:
+          - xpkgs.stdout_lines | length == 2
+          - xpkgs.stdout_lines | select('search', 'is not installed') | list | length == 2
+          - xrows | length == 2
+          - xrows | rejectattr('status', 'equalto', 'passed') | list | length == 0
+          - xaudit | length == 2
+          - xaudit | rejectattr('status', 'equalto', 'failed') | list | length == 0
+        fail_msg: "{{ [xrows, xaudit] | to_json }} {{ xpkgs.stdout_lines }}"

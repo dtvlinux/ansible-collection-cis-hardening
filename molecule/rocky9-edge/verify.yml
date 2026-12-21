@@ -176,3 +176,94 @@
       ansible.builtin.assert:
         that:
           - not usercfg.stat.exists
+
+    # Files applied after the role file override it, so these rules must be
+    # failed and name the file. A file applied before it does not count.
+    - name: Check sysctl files that override the role file (3.3.1.4, 3.3.1.8, 3.3.1.9)
+      ansible.builtin.assert:
+        that:
+          - row['3.3.1.9'].status == 'failed'
+          - "'/etc/sysctl.d/99-zzz-conflict.conf' in row['3.3.1.9'].detail"
+          - row['3.3.1.8'].status == 'failed'
+          - "'/etc/sysctl.conf' in row['3.3.1.8'].detail"
+          - audit_row['3.3.1.9'].status == 'failed'
+          - "'/etc/sysctl.d/99-zzz-conflict.conf' in audit_row['3.3.1.9'].detail"
+          - audit_row['3.3.1.8'].status == 'failed'
+          - row['3.3.1.4'].status == 'passed'
+        fail_msg: "{{ ['3.3.1.4', '3.3.1.8', '3.3.1.9'] | map('extract', row) | list | to_json }} {{ ['3.3.1.8', '3.3.1.9'] | map('extract', audit_row) | list | to_json }}"
+
+    # 2.1.23 lists the ports for a person to review. Without ss or netstat it
+    # is manual, as the README says.
+    - name: Check 2.1.23 is manual without ss
+      ansible.builtin.set_fact:
+        nossh_review: >-
+          {{ (lookup('ansible.builtin.file', report_root ~ '/verify-apply/cis_report_' ~ inventory_hostname ~ '.json') | from_json).rules
+             | selectattr('id', 'equalto', '2.1.23') | first }}
+
+    - name: Assert 2.1.23 is manual without ss
+      ansible.builtin.assert:
+        that:
+          - nossh_review.status == 'manual'
+          - nossh_review.detail is search('ss or netstat is needed')
+        fail_msg: "{{ nossh_review | to_json }}"
+
+    # An rpm error that is not about dependencies: the ftp client rule must
+    # be skipped as in use, with the error, and ftp must stay installed.
+    - name: Install the ftp client
+      ansible.builtin.dnf:
+        name: ftp
+        state: present
+
+    # /usr/bin/rpm is moved aside, so the wrapper runs whatever PATH sudo uses.
+    # rpm is put back even when the role run fails.
+    - name: Run the role with a failing rpm test
+      block:
+        - name: Move rpm aside
+          ansible.builtin.command:
+            cmd: mv /usr/bin/rpm /usr/bin/rpm.cis-real
+            creates: /usr/bin/rpm.cis-real
+
+        - name: Make rpm --erase --test fail for the ftp client
+          ansible.builtin.copy:
+            dest: /usr/bin/rpm
+            mode: "0755"
+            content: |
+              #!/bin/bash
+              if [ "$1" = --erase ] && [ "$2" = --test ] && [[ " $* " == *" ftp "* ]]; then
+                echo "error: cis test: cannot open Packages database" >&2
+                exit 1
+              fi
+              exec /usr/bin/rpm.cis-real "$@"
+
+        - name: Apply the role with the failing rpm test
+          ansible.builtin.include_role:
+            name: dtvlinux.cis_hardening.cis_el9
+          vars:
+            cis_report_dir: "{{ report_root }}/verify-rpm"
+      always:
+        - name: Put rpm back
+          ansible.builtin.command:
+            cmd: mv -f /usr/bin/rpm.cis-real /usr/bin/rpm
+            removes: /usr/bin/rpm.cis-real
+
+    - name: Read the report of the run with the failing rpm test
+      ansible.builtin.set_fact:
+        rpm_row: >-
+          {{ (lookup('ansible.builtin.file', report_root ~ '/verify-rpm/cis_report_' ~ inventory_hostname ~ '.json') | from_json).rules
+             | selectattr('id', 'equalto', '2.2.1') | first }}
+
+    - name: Check the ftp client is kept and skipped (2.2.1)
+      ansible.builtin.command: # noqa command-instead-of-module
+        cmd: rpm --query ftp
+      register: ftp_pkg
+      changed_when: false
+      failed_when: false
+
+    - name: Assert the rpm error counts as in use (2.2.1)
+      ansible.builtin.assert:
+        that:
+          - rpm_row.status == 'skipped'
+          - rpm_row.detail is search('rpm --erase --test failed')
+          - rpm_row.detail is search('cannot open Packages database')
+          - ftp_pkg.rc == 0
+        fail_msg: "{{ rpm_row | to_json }} {{ ftp_pkg.stdout }}"

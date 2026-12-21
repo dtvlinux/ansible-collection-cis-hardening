@@ -82,6 +82,31 @@
         that:
           - not enforce.stat.exists
 
+    # A sysctl file applied after the role file puts accept_redirects back.
+    # 3.3.1.9 must be failed and name this file.
+    - name: Add a sysctl file that overrides the role file
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-zzz-conflict.conf
+        content: "net.ipv4.conf.default.accept_redirects = 1
+"
+        mode: "0644"
+
+    # The same in /etc/sysctl.conf, which sysctl --system reads last.
+    - name: Add an overriding setting to sysctl.conf
+      ansible.builtin.lineinfile:
+        path: /etc/sysctl.conf
+        line: net.ipv4.conf.all.accept_redirects = 1
+        create: true
+        mode: "0644"
+
+    # A sysctl file applied before the role file does not override it.
+    - name: Add a sysctl file that the role file overrides
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/10-cis-early.conf
+        content: "net.ipv4.conf.all.send_redirects = 1
+"
+        mode: "0644"
+
     # A libvirt-style bridge: IP forwarding (3.3.1.2) must be skipped as in use.
     - name: Add a virbr9 bridge
       ansible.builtin.command:

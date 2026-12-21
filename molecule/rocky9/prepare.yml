@@ -30,6 +30,13 @@
         state: started
         enabled: true
 
+    # Xwayland without GNOME needs xorg-x11-server-common. Both are removed
+    # by this run (2.1.22 and 2.1.21), so neither rule is in use.
+    - name: Install Xwayland
+      ansible.builtin.dnf:
+        name: xorg-x11-server-Xwayland
+        state: present
+
     - name: Audit the fresh VM
       ansible.builtin.include_role:
         name: dtvlinux.cis_hardening.cis_el9
