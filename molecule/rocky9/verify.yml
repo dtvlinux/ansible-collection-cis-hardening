@@ -172,7 +172,7 @@
       ansible.builtin.assert:
         that:
           - ra.status == ('skipped' if ra_in_use | bool else 'passed')
-          - not ra_in_use | bool or ra.detail == 'in use: the IPv6 address or default route comes from router advertisements'
+          - "not ra_in_use | bool or ra.detail == 'in use: the IPv6 address or default route comes from router advertisements'"
           - ra_in_use | bool or ra_state.stdout_lines[2] in ['0', 'absent']
         fail_msg: "{{ ra | to_json }}"
 
