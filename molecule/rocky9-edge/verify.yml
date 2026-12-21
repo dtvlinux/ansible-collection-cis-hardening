@@ -190,7 +190,9 @@
           - "'/etc/sysctl.d/99-zzz-conflict.conf' in audit_row['3.3.1.9'].detail"
           - audit_row['3.3.1.8'].status == 'failed'
           - row['3.3.1.4'].status == 'passed'
-        fail_msg: "{{ ['3.3.1.4', '3.3.1.8', '3.3.1.9'] | map('extract', row) | list | to_json }} {{ ['3.3.1.8', '3.3.1.9'] | map('extract', audit_row) | list | to_json }}"
+        fail_msg: >-
+          {{ ['3.3.1.4', '3.3.1.8', '3.3.1.9'] | map('extract', row) | list | to_json }}
+          {{ ['3.3.1.8', '3.3.1.9'] | map('extract', audit_row) | list | to_json }}
 
     # 2.1.23 lists the ports for a person to review. Without ss or netstat it
     # is manual, as the README says.
