@@ -23,3 +23,110 @@
     __cis_results:
       - result: "{{ __cis_sysctl_results }}"
         what: set the kernel parameter
+
+# systemd-sysctl reads the files in /etc/sysctl.d, /run/sysctl.d,
+# /usr/local/lib/sysctl.d and /usr/lib/sysctl.d. Files are applied in name
+# order, and a file in an earlier directory hides a file of the same name in
+# a later one. "sysctl --system" also reads /etc/sysctl.conf last. A file
+# applied after the role file can put back another value at the next boot,
+# even though the running value is right now. A pattern such as
+# net.ipv4.conf.*.rp_filter matches every interface.
+#
+# Each line on stdin: toggle, key and value, separated by tabs.
+# Each line of output: toggle, key, the value applied later, and its file.
+# In audit mode the role file counts as if the role had written it.
+- name: Find kernel parameters that another sysctl file overrides
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      export LC_ALL=C
+      role_file='{{ __cis_sysctl_file }}'
+      role_name=${role_file##*/}
+      audit={{ 1 if __cis_audit else 0 }}
+      declare -A want_key=() want_value=() names=()
+      input=$(cat)
+      while IFS=$'\t' read -r toggle key value; do
+        [ -n "$toggle" ] || continue
+        want_key[$toggle]=$key
+        want_value[$toggle]=$value
+      done <<< "$input"
+      for dir in /etc/sysctl.d /run/sysctl.d /usr/local/lib/sysctl.d /usr/lib/sysctl.d /lib/sysctl.d; do
+        for f in "$dir"/*.conf; do
+          [ -e "$f" ] || [ -L "$f" ] || continue
+          name=${f##*/}
+          [ -n "${names[$name]:-}" ] || names[$name]=$f
+        done
+      done
+      if [ "$audit" = 1 ] && [ -z "${names[$role_name]:-}" ]; then
+        names[$role_name]=$role_file
+      fi
+      files=()
+      while IFS= read -r name; do
+        [ -n "$name" ] && files+=("${names[$name]}")
+      done < <(printf '%s\n' "${!names[@]}" | sort)
+      # /etc/sysctl.conf counts last, unless it is a link to a file already read.
+      if [ -f /etc/sysctl.conf ]; then
+        real=$(readlink -f /etc/sysctl.conf)
+        seen=0
+        for f in "${files[@]}"; do
+          [ "$(readlink -f "$f")" = "$real" ] && seen=1
+        done
+        [ "$seen" = 1 ] || files+=(/etc/sysctl.conf)
+      fi
+      declare -A last_value=() last_file=()
+      for f in "${files[@]}"; do
+        if [ "$audit" = 1 ] && [ "$f" = "$role_file" ]; then
+          for toggle in "${!want_key[@]}"; do
+            last_value[$toggle]=${want_value[$toggle]}
+            last_file[$toggle]=$role_file
+          done
+        fi
+        [ -f "$f" ] || continue
+        # In audit mode the wanted values above stand for the role file.
+        [ "$audit" = 1 ] && [ "$f" = "$role_file" ] && continue
+        while IFS= read -r line || [ -n "$line" ]; do
+          [[ $line =~ ^[[:space:]]*(-?)([^[:space:]=]+)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+          name=${BASH_REMATCH[2]}
+          value=${BASH_REMATCH[3]}
+          value=${value%%#*}
+          value=${value%"${value##*[![:space:]]}"}
+          slash=${name//\//.}
+          for toggle in "${!want_key[@]}"; do
+            key=${want_key[$toggle]}
+            # shellcheck disable=SC2053
+            if [[ $key == $slash ]]; then
+              last_value[$toggle]=$value
+              last_file[$toggle]=$f
+            fi
+          done
+        done < "$f"
+      done
+      for toggle in "${!want_key[@]}"; do
+        if [ -n "${last_file[$toggle]:-}" ] && [ "${last_value[$toggle]}" != "${want_value[$toggle]}" ]; then
+          printf '%s\t%s\t%s\t%s\n' "$toggle" "${want_key[$toggle]}" "${last_value[$toggle]}" "${last_file[$toggle]}"
+        fi
+      done
+    executable: /bin/bash
+    stdin: |-
+      {%- for p in __cis_sysctl if __cis_rule_state[p.toggle].enabled %}
+      {{ p.toggle }}	{{ p.key }}	{{ p.value }}
+      {%- endfor %}
+  register: __cis_sysctl_override
+  changed_when: false
+  check_mode: false
+  when: __cis_sysctl | selectattr('toggle', 'in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list) | list | length > 0
+
+- name: Record kernel parameters overridden by another sysctl file
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for line in __cis_sysctl_override.stdout_lines | default([]) -%}
+      {%- set f = line.split('\t') -%}
+      {%- if f | length == 4 -%}
+      {%- set ns.out = ns.out + [{'toggle': f[0], 'status': 'failed',
+            'detail': f[3] ~ ' sets ' ~ f[1] ~ ' = ' ~ f[2] ~ ' and is applied after '
+                      ~ __cis_sysctl_file ~ ', so the value comes back after a reboot; change or remove that line'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: __cis_sysctl_override.stdout_lines | default([]) | length > 0
