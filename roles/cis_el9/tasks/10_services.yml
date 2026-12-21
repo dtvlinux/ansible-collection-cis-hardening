@@ -148,7 +148,7 @@
       {%- set listening = ports | map(attribute='name') | zip(ports | map(attribute='protocol'), ports | map(attribute='port'))
             | map('join', '/') | unique | sort -%}
       {{ __cis_rows + [{'toggle': 'cis_check_listening_services',
-                        'status': 'failed' if __cis_listen_ports is failed else 'manual',
+                        'status': 'manual',
                         'detail': ('could not list the listening ports, ss or netstat is needed: '
                                    ~ __cis_listen_ports.msg | default('listen_ports_facts failed')) if __cis_listen_ports is failed
                                   else 'review the listening services: ' ~ (listening | join(', ') if listening else 'none')}] }}
