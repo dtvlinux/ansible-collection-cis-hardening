@@ -107,10 +107,12 @@
         fi
       done
     executable: /bin/bash
+    # One line per parameter. The loop tags must not strip newlines
+    # ({%- or -%}), or the lines run together and the first value is misread.
     stdin: |-
-      {%- for p in __cis_sysctl if __cis_rule_state[p.toggle].enabled %}
+      {% for p in __cis_sysctl if __cis_rule_state[p.toggle].enabled %}
       {{ p.toggle }}	{{ p.key }}	{{ p.value }}
-      {%- endfor %}
+      {% endfor %}
   register: __cis_sysctl_override
   changed_when: false
   check_mode: false
