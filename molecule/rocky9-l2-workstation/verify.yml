@@ -107,3 +107,40 @@
           - final_report.summary.failed == 0
           - final_report.summary.changed == 0
         fail_msg: "{{ final_report.summary | to_json }}"
+
+    - name: Read firewalld level 2 state (4.1)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          firewall-cmd --get-default-zone
+          firewall-cmd --get-log-denied
+          firewall-cmd --get-zone-of-interface=lo
+          firewall-cmd --permanent --zone=drop --list-services
+          firewall-cmd --permanent --zone=trusted --list-rich-rules
+        executable: /bin/bash
+      register: fw_l2
+      changed_when: false
+
+    - name: Check section 4 level 2 firewalld rules (4.1)
+      vars:
+        fw_row: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
+      ansible.builtin.assert:
+        that:
+          - fw_row['4.1.1'] == 'passed'
+          - fw_row['4.1.2'] == 'passed'
+          - fw_row['4.1.3'] == 'passed'
+          - fw_row['4.1.4'] == 'passed'
+          - fw_row['4.1.5'] == 'manual'
+          - fw_row['4.1.6'] == 'manual'
+          - fw_row['4.1.7'] == 'manual'
+          - fw_row['4.1.8'] == 'manual'
+          - fw_row['4.1.9'] == 'passed'
+          - fw_row['4.1.10'] == 'passed'
+          - fw_row['4.1.11'] == 'passed'
+          - fw_l2.stdout_lines[0] == 'drop'
+          - fw_l2.stdout_lines[1] == 'all'
+          - fw_l2.stdout_lines[2] == 'trusted'
+          - "fw_l2.stdout_lines[3] is search('\\bssh\\b')"
+          - "fw_l2.stdout is search('127\\.0\\.0\\.0/8')"
+          - "fw_l2.stdout is search('::1')"
+        fail_msg: "{{ fw_row | to_json }} {{ fw_l2.stdout_lines }}"

@@ -60,6 +60,13 @@ provisioner:
         cis_enable_repo_gpgcheck: true
         # Level 2 server rule, turned on so the virbr9 bridge skips it as in use (3.3.1.1).
         cis_disable_ip_forward: true
+        # Level 2 rule, turned on to test ICMP timestamp blocking on a default-target zone (4.1.11).
+        cis_block_icmp_timestamp: true
+        # Custom service/port rules to test 4.1.7 apply and idempotence.
+        cis_firewalld_allow_ports:
+          - 8443/tcp
+        cis_firewalld_remove_services:
+          - cockpit
         # The failed rules above are expected, so the run carries on.
         cis_fail_on_error: false
 verifier:

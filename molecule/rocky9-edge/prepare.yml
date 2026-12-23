@@ -107,6 +107,26 @@
 "
         mode: "0644"
 
+    # A later sysctl file with an inline semicolon comment must not count as an override (S38).
+    - name: Add a sysctl file with an inline semicolon comment
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-zzz-semicolon.conf
+        content: "net.ipv4.conf.all.log_martians = 1 ; CIS ok\n"
+        mode: "0644"
+
+    # Set FirewallBackend=iptables so 4.1.2 fails in audit and changes to nftables on converge.
+    - name: Set FirewallBackend to iptables for 4.1.2 test
+      ansible.builtin.replace:
+        path: /etc/firewalld/firewalld.conf
+        regexp: '(?im)^([ \t]*FirewallBackend[ \t]*=[ \t]*)nftables\b'
+        replace: '\g<1>iptables'
+
+    # Enable nftables.service (without starting it) so 4.1.9 skips it as in use.
+    - name: Enable nftables.service for 4.1.9 in-use test
+      ansible.builtin.systemd_service:
+        name: nftables.service
+        enabled: true
+
     # A libvirt-style bridge: IP forwarding (3.3.1.2) must be skipped as in use.
     - name: Add a virbr9 bridge
       ansible.builtin.command:
