@@ -85,10 +85,11 @@
         # In audit mode the wanted values above stand for the role file.
         [ "$audit" = 1 ] && [ "$f" = "$role_file" ] && continue
         while IFS= read -r line || [ -n "$line" ]; do
+          [[ $line =~ ^[[:space:]]*[#\;] ]] && continue
           [[ $line =~ ^[[:space:]]*(-?)([^[:space:]=]+)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
           name=${BASH_REMATCH[2]}
           value=${BASH_REMATCH[3]}
-          value=${value%%#*}
+          value=${value%%[#;]*}
           value=${value%"${value##*[![:space:]]}"}
           slash=${name//\//.}
           for toggle in "${!want_key[@]}"; do
@@ -116,6 +117,7 @@
   register: __cis_sysctl_override
   changed_when: false
   check_mode: false
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
   when: __cis_sysctl | selectattr('toggle', 'in', __cis_rule_state | dict2items | selectattr('value.enabled') | map(attribute='key') | list) | list | length > 0
 
 - name: Record kernel parameters overridden by another sysctl file
@@ -131,4 +133,20 @@
       {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}
-  when: __cis_sysctl_override.stdout_lines | default([]) | length > 0
+  when:
+    - __cis_sysctl_override is not failed
+    - __cis_sysctl_override.stdout_lines | default([]) | length > 0
+
+- name: Record a failure of the sysctl override check
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- set msg = (__cis_sysctl_override.stderr | default('') | trim)
+            or (__cis_sysctl_override.msg | default('') | trim)
+            or 'sysctl override check failed' -%}
+      {%- for p in __cis_sysctl if __cis_rule_state[p.toggle].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': p.toggle, 'status': 'failed',
+            'detail': 'could not check other sysctl files for overrides: ' ~ msg}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: __cis_sysctl_override is failed
