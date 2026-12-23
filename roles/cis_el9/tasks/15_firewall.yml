@@ -1,0 +1,873 @@
+---
+# Host based firewall (4.1, firewalld).
+# Order matters: install firewalld (4.1.1), set the nftables backend (4.1.2),
+# handle conflicting firewalls (4.1.9), enable and start firewalld (4.1.3),
+# configure loopback (4.1.5, 4.1.6), switch default zone to drop when enabled
+# (4.1.8, allowing SSH first), check active zone targets (4.1.4), review or
+# adjust services and ports (4.1.7), enable LogDenied (4.1.10) and block ICMP
+# timestamp messages on default-target zones (4.1.11).
+
+- name: Set firewalld rule toggles (4.1)
+  ansible.builtin.set_fact:
+    __cis_fw_toggles:
+      - cis_install_firewalld
+      - cis_set_firewalld_backend
+      - cis_enable_firewalld
+      - cis_set_firewalld_zone_target
+      - cis_set_firewalld_loopback
+      - cis_set_firewalld_loopback_source
+      - cis_set_firewalld_services_ports
+      - cis_set_firewalld_default_zone_drop
+      - cis_remove_conflicting_firewalls
+      - cis_enable_firewalld_log_denied
+      - cis_block_icmp_timestamp
+    __cis_fw_need_pkg:
+      - cis_set_firewalld_backend
+      - cis_enable_firewalld
+      - cis_set_firewalld_zone_target
+      - cis_set_firewalld_loopback
+      - cis_set_firewalld_loopback_source
+      - cis_set_firewalld_services_ports
+      - cis_set_firewalld_default_zone_drop
+      - cis_enable_firewalld_log_denied
+      - cis_block_icmp_timestamp
+    __cis_fw_need_running:
+      - cis_set_firewalld_zone_target
+      - cis_set_firewalld_loopback
+      - cis_set_firewalld_loopback_source
+      - cis_set_firewalld_services_ports
+      - cis_set_firewalld_default_zone_drop
+      - cis_enable_firewalld_log_denied
+      - cis_block_icmp_timestamp
+
+- name: Find enabled firewalld rules (4.1)
+  ansible.builtin.set_fact:
+    __cis_fw_on: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for t in __cis_fw_toggles if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [t] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Firewalld rules (4.1)
+  when: __cis_fw_on | length > 0
+  block:
+    # 4.1.1 Ensure firewalld is installed
+    - name: Install firewalld (4.1.1)
+      ansible.builtin.dnf:
+        name: firewalld
+        state: present
+      register: __cis_fw_install
+      when: __cis_rule_state['cis_install_firewalld'].enabled
+      check_mode: "{{ __cis_audit }}"
+      ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+    - name: Record firewalld package result (4.1.1)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{
+              'toggle': 'cis_install_firewalld',
+              'status': 'failed' if (__cis_fw_install is failed)
+                        else ('failed' if (__cis_audit and (__cis_fw_install is changed))
+                              else ('changed' if (__cis_fw_install is changed) else 'passed')),
+              'detail': (__cis_fw_install.msg | default('could not install firewalld')) if (__cis_fw_install is failed)
+                        else ('firewalld is not installed' if (__cis_audit and (__cis_fw_install is changed)) else '')
+            }] }}
+      when: __cis_rule_state['cis_install_firewalld'].enabled
+
+    - name: Record whether firewalld is installed (4.1)
+      ansible.builtin.set_fact:
+        __cis_firewalld_installed: >-
+          {{ ('firewalld' in ansible_facts.packages)
+             or (not __cis_audit
+                 and __cis_rule_state['cis_install_firewalld'].enabled
+                 and (__cis_fw_install is not failed)) }}
+
+    # 4.1.9 Ensure conflicting firewall utilities are not in use with firewalld
+    - name: Check conflicting firewall services (4.1.9)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          for svc in nftables.service iptables.service ip6tables.service ufw.service; do
+            en=$(systemctl is-enabled "$svc" 2>/dev/null || true)
+            ac=$(systemctl is-active "$svc" 2>/dev/null || true)
+            if [ "$en" = "enabled" ] || [ "$ac" = "active" ]; then
+              printf '%s\t%s\t%s\n' "$svc" "$en" "$ac"
+            fi
+          done
+        executable: /bin/bash
+      register: __cis_fw_conflict_read
+      changed_when: false
+      check_mode: false
+
+    - name: Work out conflicting firewall state (4.1.9)
+      vars:
+        active_lines: "{{ __cis_fw_conflict_read.stdout_lines | default([]) }}"
+      ansible.builtin.set_fact:
+        __cis_fw_conflict_active: >-
+          {{ active_lines | map('split', '\t') | map('first') | list }}
+        __cis_fw_conflict_pkgs: >-
+          {{ ['iptables-services', 'ufw'] | select('in', ansible_facts.packages) | list }}
+        __cis_fw_nftables_active: >-
+          {{ 'nftables.service' in (active_lines | map('split', '\t') | map('first') | list) }}
+
+    - name: Warn when another firewall is active and 4.1.9 will not remove it (4.1)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {%- set target = 'cis_enable_firewalld' if 'cis_enable_firewalld' in __cis_fw_on else (__cis_fw_on | first) -%}
+          {{ __cis_warnings | combine({
+              target: 'conflicting firewall is active or enabled: '
+                      ~ (__cis_fw_conflict_active | join(', '))
+                      ~ '; migrate its rules to firewalld so only one firewall manages traffic'
+            }) }}
+      when:
+        - __cis_fw_conflict_active | length > 0
+        - not __cis_rule_state['cis_remove_conflicting_firewalls'].enabled
+
+    - name: Skip 4.1.9 when a conflicting firewall is active or enabled (4.1.9)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {{ __cis_rows + [{
+              'toggle': 'cis_remove_conflicting_firewalls',
+              'status': 'skipped',
+              'detail': 'in use: conflicting firewall is active or enabled ('
+                        ~ (__cis_fw_conflict_active | join(', '))
+                        ~ '); migrate its rules to firewalld first, or set cis_skip_rules_in_use to false'
+            }] }}
+      when:
+        - __cis_rule_state['cis_remove_conflicting_firewalls'].enabled
+        - __cis_fw_conflict_active | length > 0
+        - cis_skip_rules_in_use | bool
+
+    - name: Warn when applying 4.1.9 with an active conflicting firewall (4.1.9)
+      ansible.builtin.set_fact:
+        __cis_warnings: >-
+          {{ __cis_warnings | combine({
+              'cis_remove_conflicting_firewalls': 'applied anyway (cis_skip_rules_in_use is false); conflicting firewall was active or enabled: '
+                                                  ~ (__cis_fw_conflict_active | join(', '))
+            }) }}
+      when:
+        - __cis_rule_state['cis_remove_conflicting_firewalls'].enabled
+        - __cis_fw_conflict_active | length > 0
+        - not (cis_skip_rules_in_use | bool)
+
+    - name: Handle conflicting firewall utilities (4.1.9)
+      when:
+        - __cis_rule_state['cis_remove_conflicting_firewalls'].enabled
+        - (__cis_fw_conflict_active | length == 0) or (not (cis_skip_rules_in_use | bool))
+      block:
+        - name: Stop, disable and mask nftables.service (4.1.9)
+          ansible.builtin.systemd_service:
+            name: nftables.service
+            state: stopped
+            enabled: false
+            masked: true
+          register: __cis_fw_mask_nft
+          when: __cis_fw_nftables_active | bool
+          check_mode: "{{ __cis_audit }}"
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Remove conflicting firewall packages (4.1.9)
+          ansible.builtin.dnf:
+            name: "{{ __cis_fw_conflict_pkgs }}"
+            state: absent
+          register: __cis_fw_rm_pkgs
+          when: __cis_fw_conflict_pkgs | length > 0
+          check_mode: "{{ __cis_audit }}"
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Reload firewalld after removing conflicting firewalls (4.1.9)
+          ansible.builtin.shell:
+            cmd: |
+              if systemctl is-active --quiet firewalld.service; then
+                firewall-cmd --reload
+              fi
+            executable: /bin/bash
+          changed_when: false
+          failed_when: false
+          when:
+            - not __cis_audit
+            - (__cis_fw_mask_nft is changed) or (__cis_fw_rm_pkgs is changed)
+            - __cis_firewalld_installed | bool
+
+        - name: Record conflicting firewall result (4.1.9)
+          vars:
+            failed_nft: "{{ __cis_fw_mask_nft is failed }}"
+            failed_pkg: "{{ __cis_fw_rm_pkgs is failed }}"
+            changed_any: "{{ (__cis_fw_mask_nft is changed) or (__cis_fw_rm_pkgs is changed) }}"
+            audit_issues: >-
+              {{ (['nftables.service is active or enabled'] if (__cis_fw_nftables_active | bool) else [])
+                 + (__cis_fw_conflict_pkgs | map('regex_replace', '^', 'package installed: ') | list) }}
+          ansible.builtin.set_fact:
+            __cis_rows: >-
+              {{ __cis_rows + [{
+                  'toggle': 'cis_remove_conflicting_firewalls',
+                  'status': 'failed' if (failed_nft or failed_pkg)
+                            else ('failed' if (__cis_audit and (audit_issues | length > 0))
+                                  else ('changed' if changed_any else 'passed')),
+                  'detail': ((__cis_fw_mask_nft.msg | default('')) if failed_nft else (__cis_fw_rm_pkgs.msg | default('')))
+                            if (failed_nft or failed_pkg)
+                            else (audit_issues | join('; ') if (__cis_audit and (audit_issues | length > 0)) else '')
+                }] }}
+
+    # Remaining rules need the firewalld package.
+    - name: Report that firewalld is not installed (4.1.2 - 4.1.8, 4.1.10, 4.1.11)
+      ansible.builtin.set_fact:
+        __cis_rows: >-
+          {%- set ns = namespace(out=__cis_rows) -%}
+          {%- for t in __cis_fw_need_pkg if __cis_rule_state[t].enabled -%}
+          {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'firewalld is not installed'}] -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: not (__cis_firewalld_installed | bool)
+
+    - name: Configure firewalld (4.1.2 - 4.1.8, 4.1.10, 4.1.11)
+      when: __cis_firewalld_installed | bool
+      block:
+        - name: Read active SSH ports for lockout protection (4.1)
+          ansible.builtin.shell:
+            cmd: set -o pipefail; sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u
+            executable: /bin/bash
+          register: __cis_fw_sshd_ports_cmd
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          when:
+            - cis_firewalld_allow_ssh | bool
+            - "'openssh-server' in ansible_facts.packages"
+
+        - name: Set SSH ports list (4.1)
+          ansible.builtin.set_fact:
+            __cis_fw_ssh_ports: >-
+              {{ (__cis_fw_sshd_ports_cmd.stdout_lines | default([]) | select | list or ['22'])
+                 if (cis_firewalld_allow_ssh | bool and 'openssh-server' in ansible_facts.packages)
+                 else [] }}
+
+        # 4.1.2 Ensure firewalld backend is configured
+        - name: Ensure FirewallBackend is not set to iptables (4.1.2)
+          ansible.builtin.replace:
+            path: /etc/firewalld/firewalld.conf
+            regexp: '(?im)^([ \t]*FirewallBackend[ \t]*=[ \t]*)iptables\b'
+            replace: '\g<1>nftables'
+          register: __cis_fw_backend
+          when: __cis_rule_state['cis_set_firewalld_backend'].enabled
+          check_mode: "{{ __cis_audit }}"
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Restart firewalld after changing FirewallBackend (4.1.2)
+          ansible.builtin.shell:
+            cmd: |
+              if systemctl is-active --quiet firewalld.service; then
+                systemctl restart firewalld.service
+              fi
+            executable: /bin/bash
+          changed_when: false
+          when:
+            - not __cis_audit
+            - __cis_rule_state['cis_set_firewalld_backend'].enabled
+            - __cis_fw_backend is changed
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Record firewalld backend result (4.1.2)
+          ansible.builtin.set_fact:
+            __cis_rows: >-
+              {{ __cis_rows + [{
+                  'toggle': 'cis_set_firewalld_backend',
+                  'status': 'failed' if (__cis_fw_backend is failed)
+                            else ('failed' if (__cis_audit and (__cis_fw_backend is changed))
+                                  else ('changed' if (__cis_fw_backend is changed) else 'passed')),
+                  'detail': (__cis_fw_backend.msg | default('could not update /etc/firewalld/firewalld.conf'))
+                            if (__cis_fw_backend is failed)
+                            else ('FirewallBackend is set to iptables in /etc/firewalld/firewalld.conf'
+                                  if (__cis_audit and (__cis_fw_backend is changed)) else '')
+                }] }}
+          when: __cis_rule_state['cis_set_firewalld_backend'].enabled
+
+        # 4.1.3 Ensure firewalld.service is configured
+        - name: Ensure SSH is allowed in the default zone before starting firewalld (4.1.3)
+          ansible.builtin.shell:
+            cmd: |
+              set -e
+              if systemctl is-active --quiet firewalld.service; then
+                exit 0
+              fi
+              def_zone=$(firewall-offline-cmd --get-default-zone)
+              for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
+                if [ "$p" = "22" ]; then
+                  if ! firewall-offline-cmd --zone="$def_zone" --query-service=ssh >/dev/null 2>&1 \
+                     && ! firewall-offline-cmd --zone="$def_zone" --query-port=22/tcp >/dev/null 2>&1; then
+                    firewall-offline-cmd --zone="$def_zone" --add-service=ssh >/dev/null
+                  fi
+                else
+                  if ! firewall-offline-cmd --zone="$def_zone" --query-port="${p}/tcp" >/dev/null 2>&1; then
+                    firewall-offline-cmd --zone="$def_zone" --add-port="${p}/tcp" >/dev/null
+                  fi
+                fi
+              done
+            executable: /bin/bash
+          changed_when: false
+          when:
+            - not __cis_audit
+            - __cis_rule_state['cis_enable_firewalld'].enabled
+            - __cis_fw_ssh_ports | length > 0
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Unmask, enable and start firewalld.service (4.1.3)
+          ansible.builtin.systemd_service:
+            name: firewalld.service
+            masked: false
+            enabled: true
+            state: started
+          register: __cis_fw_service
+          when: __cis_rule_state['cis_enable_firewalld'].enabled
+          check_mode: "{{ __cis_audit }}"
+          ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+        - name: Record firewalld.service result (4.1.3)
+          ansible.builtin.set_fact:
+            __cis_rows: >-
+              {{ __cis_rows + [{
+                  'toggle': 'cis_enable_firewalld',
+                  'status': 'failed' if (__cis_fw_service is failed)
+                            else ('failed' if (__cis_audit and (__cis_fw_service is changed))
+                                  else ('changed' if (__cis_fw_service is changed) else 'passed')),
+                  'detail': (__cis_fw_service.msg | default('could not enable or start firewalld.service'))
+                            if (__cis_fw_service is failed)
+                            else ('firewalld.service is not enabled and active'
+                                  if (__cis_audit and (__cis_fw_service is changed)) else '')
+                }] }}
+          when: __cis_rule_state['cis_enable_firewalld'].enabled
+
+        - name: Check whether firewalld.service is running (4.1)
+          ansible.builtin.command:
+            cmd: systemctl is-active firewalld.service
+          register: __cis_fw_running
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          when: __cis_fw_need_running | select('in', __cis_fw_on) | list | length > 0
+
+        - name: Report that firewalld.service is not running (4.1.4 - 4.1.8, 4.1.10, 4.1.11)
+          ansible.builtin.set_fact:
+            __cis_rows: >-
+              {%- set ns = namespace(out=__cis_rows) -%}
+              {%- for t in __cis_fw_need_running if __cis_rule_state[t].enabled -%}
+              {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'firewalld.service is not running'}] -%}
+              {%- endfor -%}
+              {{ ns.out }}
+          when:
+            - __cis_fw_need_running | select('in', __cis_fw_on) | list | length > 0
+            - __cis_fw_running.rc | default(1) != 0
+
+        # Live firewalld rules (4.1.4 - 4.1.8, 4.1.10, 4.1.11).
+        - name: Configure live firewalld rules (4.1.4 - 4.1.8, 4.1.10, 4.1.11)
+          when:
+            - __cis_fw_need_running | select('in', __cis_fw_on) | list | length > 0
+            - __cis_fw_running.rc | default(1) == 0
+          block:
+            # 4.1.5 Ensure firewalld loopback traffic is configured (Manual)
+            - name: Check or configure loopback zone in firewalld (4.1.5)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  rt_zone=$(firewall-cmd --get-zone-of-interface=lo 2>/dev/null | xargs || true)
+                  pm_zone=$(firewall-cmd --permanent --get-zone-of-interface=lo 2>/dev/null | xargs || true)
+                  rt_target=""
+                  pm_target=""
+                  if [ -n "$rt_zone" ] && [ "$rt_zone" != "no zone" ]; then
+                    rt_target=$(firewall-cmd --zone="$rt_zone" --get-target 2>/dev/null | xargs || true)
+                  fi
+                  if [ -n "$pm_zone" ] && [ "$pm_zone" != "no zone" ]; then
+                    pm_target=$(firewall-cmd --permanent --zone="$pm_zone" --get-target 2>/dev/null | xargs || true)
+                  fi
+                  if [ -n "$rt_zone" ] && [ "$rt_zone" != "no zone" ] && [ "$rt_zone" = "$pm_zone" ] \
+                     && [ "${rt_target,,}" = "accept" ] && [ "${pm_target,,}" = "accept" ]; then
+                    printf 'OK\tlo is in zone %s with target ACCEPT\n' "$rt_zone"
+                    exit 0
+                  fi
+                  if [ "$audit" = 1 ]; then
+                    printf 'FAIL\tlo runtime zone=%s (target=%s), permanent zone=%s (target=%s)\n' \
+                      "${rt_zone:-none}" "${rt_target:-none}" "${pm_zone:-none}" "${pm_target:-none}"
+                    exit 0
+                  fi
+                  if [ -z "$pm_zone" ] || [ "$pm_zone" = "no zone" ]; then
+                    firewall-cmd --permanent --zone=trusted --add-interface=lo >/dev/null
+                  else
+                    firewall-cmd --permanent --zone=trusted --change-interface=lo >/dev/null
+                  fi
+                  firewall-cmd --reload >/dev/null
+                  printf 'CHANGED\tassigned lo to zone trusted (target ACCEPT)\n'
+                executable: /bin/bash
+              register: __cis_fw_loopback
+              changed_when: (__cis_fw_loopback.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_set_firewalld_loopback'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld loopback traffic result (4.1.5)
+              vars:
+                parts: "{{ (__cis_fw_loopback.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_set_firewalld_loopback',
+                      'status': 'failed' if (__cis_fw_loopback is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_loopback.stderr | default('') | trim) or (__cis_fw_loopback.msg | default('could not configure loopback zone')))
+                                if (__cis_fw_loopback is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_set_firewalld_loopback'].enabled
+
+            # 4.1.6 Ensure firewalld loopback source address traffic is configured (Manual)
+            - name: Check or configure loopback source rich rules in firewalld (4.1.6)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  lo_zone=$(firewall-cmd --get-zone-of-interface=lo 2>/dev/null | xargs || true)
+                  if [ -z "$lo_zone" ] || [ "$lo_zone" = "no zone" ]; then
+                    printf 'FAIL\tlo is not assigned to a firewalld zone\n'
+                    exit 0
+                  fi
+                  rt_rules=$(firewall-cmd --zone="$lo_zone" --list-rich-rules 2>/dev/null || true)
+                  pm_rules=$(firewall-cmd --permanent --zone="$lo_zone" --list-rich-rules 2>/dev/null || true)
+                  re4='rule family="ipv4" source address="127\.0\.0\.0/8" destination [Nn][Oo][Tt] address="127\.0\.0\.0/8" drop'
+                  re6='rule family="ipv6" source address="::1" destination [Nn][Oo][Tt] address="::1" drop'
+                  miss=()
+                  (grep -Eq "$re4" <<< "$rt_rules" && grep -Eq "$re4" <<< "$pm_rules") || miss+=(ipv4)
+                  (grep -Eq "$re6" <<< "$rt_rules" && grep -Eq "$re6" <<< "$pm_rules") || miss+=(ipv6)
+                  if [ "${#miss[@]}" -eq 0 ]; then
+                    printf 'OK\tloopback source drop rich rules are set on zone %s\n' "$lo_zone"
+                    exit 0
+                  fi
+                  if [ "$audit" = 1 ]; then
+                    printf 'FAIL\tzone %s is missing permanent and runtime loopback source drop rich rules for: %s\n' "$lo_zone" "${miss[*]}"
+                    exit 0
+                  fi
+                  for fam in "${miss[@]}"; do
+                    if [ "$fam" = "ipv4" ]; then
+                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule='rule family="ipv4" source address="127.0.0.0/8" destination not address="127.0.0.0/8" drop' >/dev/null
+                    else
+                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule='rule family="ipv6" source address="::1" destination not address="::1" drop' >/dev/null
+                    fi
+                  done
+                  firewall-cmd --reload >/dev/null
+                  printf 'CHANGED\tadded loopback source drop rich rules (%s) to zone %s\n' "${miss[*]}" "$lo_zone"
+                executable: /bin/bash
+              register: __cis_fw_loopback_src
+              changed_when: (__cis_fw_loopback_src.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_set_firewalld_loopback_source'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld loopback source result (4.1.6)
+              vars:
+                parts: "{{ (__cis_fw_loopback_src.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_set_firewalld_loopback_source',
+                      'status': 'failed' if (__cis_fw_loopback_src is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_loopback_src.stderr | default('') | trim) or (__cis_fw_loopback_src.msg | default('could not configure loopback source rules')))
+                                if (__cis_fw_loopback_src is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_set_firewalld_loopback_source'].enabled
+
+            # 4.1.8 Ensure firewalld default zone is set to drop (Manual, L2)
+            # Runs before 4.1.4, 4.1.7 and 4.1.11 so those rules inspect the final active zone.
+            - name: Check or set firewalld default zone to drop (4.1.8)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  cur=$(firewall-cmd --get-default-zone 2>/dev/null | xargs || true)
+                  if [ "$cur" = "drop" ]; then
+                    printf 'OK\tdefault zone is drop\n'
+                    exit 0
+                  fi
+                  if [ "$audit" = 1 ]; then
+                    printf 'FAIL\tdefault zone is %s, expected drop\n' "${cur:-unknown}"
+                    exit 0
+                  fi
+                  reloaded=0
+                  for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
+                    if [ "$p" = "22" ]; then
+                      if ! firewall-cmd --permanent --zone=drop --query-service=ssh >/dev/null 2>&1 \
+                         && ! firewall-cmd --permanent --zone=drop --query-port=22/tcp >/dev/null 2>&1; then
+                        firewall-cmd --permanent --zone=drop --add-service=ssh >/dev/null
+                        reloaded=1
+                      fi
+                    else
+                      if ! firewall-cmd --permanent --zone=drop --query-port="${p}/tcp" >/dev/null 2>&1; then
+                        firewall-cmd --permanent --zone=drop --add-port="${p}/tcp" >/dev/null
+                        reloaded=1
+                      fi
+                    fi
+                  done
+                  {% if (cis_firewalld_zone | default('') | trim) in ['', 'drop'] %}
+                  for svc in {{ cis_firewalld_allow_services | map('quote') | join(' ') }}; do
+                    if ! firewall-cmd --permanent --zone=drop --query-service="$svc" >/dev/null 2>&1; then
+                      firewall-cmd --permanent --zone=drop --add-service="$svc" >/dev/null
+                      reloaded=1
+                    fi
+                  done
+                  for port in {{ cis_firewalld_allow_ports | map('quote') | join(' ') }}; do
+                    if ! firewall-cmd --permanent --zone=drop --query-port="$port" >/dev/null 2>&1; then
+                      firewall-cmd --permanent --zone=drop --add-port="$port" >/dev/null
+                      reloaded=1
+                    fi
+                  done
+                  {% endif %}
+                  if [ "$reloaded" = 1 ]; then
+                    firewall-cmd --reload >/dev/null
+                  fi
+                  firewall-cmd --set-default-zone=drop >/dev/null
+                  printf 'CHANGED\tset default zone from %s to drop\n' "${cur:-unknown}"
+                executable: /bin/bash
+              register: __cis_fw_default_drop
+              changed_when: (__cis_fw_default_drop.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_set_firewalld_default_zone_drop'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld default zone result (4.1.8)
+              vars:
+                parts: "{{ (__cis_fw_default_drop.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_set_firewalld_default_zone_drop',
+                      'status': 'failed' if (__cis_fw_default_drop is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_default_drop.stderr | default('') | trim) or (__cis_fw_default_drop.msg | default('could not set default zone to drop')))
+                                if (__cis_fw_default_drop is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_set_firewalld_default_zone_drop'].enabled
+
+            # 4.1.4 Ensure firewalld active zone target is configured
+            - name: Check or configure firewalld active zone targets (4.1.4)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  want_target={{ cis_firewalld_zone_target | quote }}
+                  zones=()
+                  while IFS= read -r line; do
+                    [[ $line =~ ^([^[:space:]\(]+) ]] && zones+=("${BASH_REMATCH[1]}")
+                  done < <(firewall-cmd --get-active-zones 2>/dev/null)
+                  checked=0
+                  bad=()
+                  bad_zones=()
+                  bad_targets=()
+                  for z in "${zones[@]}"; do
+                    ifaces=$(firewall-cmd --zone="$z" --list-interfaces 2>/dev/null | xargs || true)
+                    if [[ $ifaces =~ ^(lo|virbr[^[:space:]]+)$ ]]; then
+                      continue
+                    fi
+                    checked=$((checked + 1))
+                    rt=$(firewall-cmd --zone="$z" --get-target 2>/dev/null | xargs || true)
+                    pm=$(firewall-cmd --permanent --zone="$z" --get-target 2>/dev/null | xargs || true)
+                    if [ -z "$rt" ] || [ "${rt,,}" = "accept" ]; then
+                      bad+=("zone $z has target ${rt:-none}")
+                      bad_zones+=("$z")
+                      bad_targets+=("$want_target")
+                    elif [ -z "$pm" ] || [ "${pm,,}" = "accept" ] || [ "${rt,,}" != "${pm,,}" ]; then
+                      bad+=("zone $z runtime target ($rt) does not match permanent target (${pm:-none})")
+                      bad_zones+=("$z")
+                      bad_targets+=("$rt")
+                    fi
+                  done
+                  if [ "$checked" -eq 0 ]; then
+                    printf 'FAIL\tno active firewalld zone is configured for a non-loopback interface\n'
+                    exit 0
+                  fi
+                  if [ "${#bad[@]}" -eq 0 ]; then
+                    printf 'OK\tactive zone targets are configured and permanent\n'
+                    exit 0
+                  fi
+                  if [ "$audit" = 1 ]; then
+                    printf 'FAIL\t%s\n' "$(IFS='; '; echo "${bad[*]}")"
+                    exit 0
+                  fi
+                  for i in "${!bad_zones[@]}"; do
+                    z="${bad_zones[$i]}"
+                    tgt="${bad_targets[$i]}"
+                    for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
+                      if [ "$p" = "22" ]; then
+                        if ! firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                           && ! firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-service=ssh >/dev/null
+                        fi
+                      else
+                        if ! firewall-cmd --permanent --zone="$z" --query-port="${p}/tcp" >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-port="${p}/tcp" >/dev/null
+                        fi
+                      fi
+                    done
+                    firewall-cmd --permanent --zone="$z" --set-target="$tgt" >/dev/null
+                  done
+                  firewall-cmd --reload >/dev/null
+                  printf 'CHANGED\tupdated permanent target on: %s\n' "${bad_zones[*]}"
+                executable: /bin/bash
+              register: __cis_fw_zone_target
+              changed_when: (__cis_fw_zone_target.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_set_firewalld_zone_target'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld active zone target result (4.1.4)
+              vars:
+                parts: "{{ (__cis_fw_zone_target.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_set_firewalld_zone_target',
+                      'status': 'failed' if (__cis_fw_zone_target is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_zone_target.stderr | default('') | trim) or (__cis_fw_zone_target.msg | default('could not configure active zone target')))
+                                if (__cis_fw_zone_target is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_set_firewalld_zone_target'].enabled
+
+            # 4.1.7 Ensure firewalld services and ports are configured (Manual)
+            - name: Check or configure firewalld services and ports (4.1.7)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  target_zone={{ (cis_firewalld_zone | default('') | trim) | quote }}
+                  if [ -z "$target_zone" ]; then
+                    target_zone=$(firewall-cmd --get-default-zone 2>/dev/null | xargs || true)
+                  fi
+                  changed=0
+                  issues=()
+                  for svc in {{ cis_firewalld_allow_services | map('quote') | join(' ') }}; do
+                    if ! firewall-cmd --zone="$target_zone" --query-service="$svc" >/dev/null 2>&1 \
+                       || ! firewall-cmd --permanent --zone="$target_zone" --query-service="$svc" >/dev/null 2>&1; then
+                      if [ "$audit" = 1 ]; then
+                        issues+=("zone $target_zone is missing service $svc")
+                      else
+                        firewall-cmd --permanent --zone="$target_zone" --add-service="$svc" >/dev/null
+                        changed=1
+                      fi
+                    fi
+                  done
+                  for port in {{ cis_firewalld_allow_ports | map('quote') | join(' ') }}; do
+                    if ! firewall-cmd --zone="$target_zone" --query-port="$port" >/dev/null 2>&1 \
+                       || ! firewall-cmd --permanent --zone="$target_zone" --query-port="$port" >/dev/null 2>&1; then
+                      if [ "$audit" = 1 ]; then
+                        issues+=("zone $target_zone is missing port $port")
+                      else
+                        firewall-cmd --permanent --zone="$target_zone" --add-port="$port" >/dev/null
+                        changed=1
+                      fi
+                    fi
+                  done
+                  for svc in {{ cis_firewalld_remove_services | map('quote') | join(' ') }}; do
+                    if firewall-cmd --zone="$target_zone" --query-service="$svc" >/dev/null 2>&1 \
+                       || firewall-cmd --permanent --zone="$target_zone" --query-service="$svc" >/dev/null 2>&1; then
+                      if [ "$audit" = 1 ]; then
+                        issues+=("zone $target_zone still allows service $svc")
+                      else
+                        firewall-cmd --permanent --zone="$target_zone" --remove-service="$svc" >/dev/null
+                        changed=1
+                      fi
+                    fi
+                  done
+                  for port in {{ cis_firewalld_remove_ports | map('quote') | join(' ') }}; do
+                    if firewall-cmd --zone="$target_zone" --query-port="$port" >/dev/null 2>&1 \
+                       || firewall-cmd --permanent --zone="$target_zone" --query-port="$port" >/dev/null 2>&1; then
+                      if [ "$audit" = 1 ]; then
+                        issues+=("zone $target_zone still allows port $port")
+                      else
+                        firewall-cmd --permanent --zone="$target_zone" --remove-port="$port" >/dev/null
+                        changed=1
+                      fi
+                    fi
+                  done
+                  if [ "$changed" = 1 ]; then
+                    firewall-cmd --reload >/dev/null
+                  fi
+                  summary=()
+                  while IFS= read -r line; do
+                    if [[ $line =~ ^([^[:space:]\(]+) ]]; then
+                      z="${BASH_REMATCH[1]}"
+                      svcs=$(firewall-cmd --zone="$z" --list-services 2>/dev/null | xargs || true)
+                      pts=$(firewall-cmd --zone="$z" --list-ports 2>/dev/null | xargs || true)
+                      summary+=("$z (services: ${svcs:-none}; ports: ${pts:-none})")
+                    fi
+                  done < <(firewall-cmd --get-active-zones 2>/dev/null)
+                  if [ "${#issues[@]}" -gt 0 ]; then
+                    printf 'FAIL\t%s\n' "$(IFS='; '; echo "${issues[*]}")"
+                  elif [ "$changed" = 1 ]; then
+                    printf 'CHANGED\tupdated zone %s; active zones: %s\n' "$target_zone" "$(IFS='; '; echo "${summary[*]}")"
+                  else
+                    printf 'OK\tactive zones: %s\n' "$(IFS='; '; echo "${summary[*]}")"
+                  fi
+                executable: /bin/bash
+              register: __cis_fw_services_ports
+              changed_when: (__cis_fw_services_ports.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_set_firewalld_services_ports'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld services and ports result (4.1.7)
+              vars:
+                parts: "{{ (__cis_fw_services_ports.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_set_firewalld_services_ports',
+                      'status': 'failed' if (__cis_fw_services_ports is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_services_ports.stderr | default('') | trim) or (__cis_fw_services_ports.msg | default('could not check firewalld services and ports')))
+                                if (__cis_fw_services_ports is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_set_firewalld_services_ports'].enabled
+
+            # 4.1.10 Ensure firewalld logs denied packets (L2)
+            - name: Check or configure firewalld LogDenied (4.1.10)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  want={{ cis_firewalld_log_denied | quote }}
+                  cur=$(firewall-cmd --get-log-denied 2>/dev/null | xargs || true)
+                  if [ "$audit" = 1 ]; then
+                    case "$cur" in
+                      all|unicast|broadcast|multicast)
+                        printf 'OK\tLogDenied is %s\n' "$cur"
+                        ;;
+                      *)
+                        printf 'FAIL\tLogDenied is %s, expected one of all, unicast, broadcast or multicast\n' "${cur:-unknown}"
+                        ;;
+                    esac
+                    exit 0
+                  fi
+                  if [ "$cur" = "$want" ]; then
+                    printf 'OK\tLogDenied is %s\n' "$cur"
+                    exit 0
+                  fi
+                  firewall-cmd --set-log-denied="$want" >/dev/null
+                  printf 'CHANGED\tset LogDenied from %s to %s\n' "${cur:-unknown}" "$want"
+                executable: /bin/bash
+              register: __cis_fw_log_denied
+              changed_when: (__cis_fw_log_denied.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_enable_firewalld_log_denied'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld LogDenied result (4.1.10)
+              vars:
+                parts: "{{ (__cis_fw_log_denied.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_enable_firewalld_log_denied',
+                      'status': 'failed' if (__cis_fw_log_denied is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_log_denied.stderr | default('') | trim) or (__cis_fw_log_denied.msg | default('could not configure LogDenied')))
+                                if (__cis_fw_log_denied is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_enable_firewalld_log_denied'].enabled
+
+            # 4.1.11 Ensure firewalld blocks ICMP timestamp requests and replies (L2)
+            - name: Check or block ICMP timestamp messages in firewalld (4.1.11)
+              ansible.builtin.shell:
+                cmd: |
+                  set -e
+                  set -o pipefail
+                  audit={{ 1 if __cis_audit else 0 }}
+                  zones=()
+                  while IFS= read -r line; do
+                    [[ $line =~ ^([^[:space:]\(]+) ]] && zones+=("${BASH_REMATCH[1]}")
+                  done < <(firewall-cmd --get-active-zones 2>/dev/null)
+                  default_zones=0
+                  changed_zones=()
+                  issues=()
+                  for z in "${zones[@]}"; do
+                    tgt=$(firewall-cmd --permanent --zone="$z" --get-target 2>/dev/null | xargs || true)
+                    if [ "${tgt,,}" != "default" ]; then
+                      continue
+                    fi
+                    default_zones=$((default_zones + 1))
+                    inv=0
+                    firewall-cmd --permanent --zone="$z" --query-icmp-block-inversion >/dev/null 2>&1 && inv=1 || true
+                    pm_blocks=" $(firewall-cmd --permanent --zone="$z" --list-icmp-blocks 2>/dev/null | xargs || true) "
+                    rt_blocks=" $(firewall-cmd --zone="$z" --list-icmp-blocks 2>/dev/null | xargs || true) "
+                    z_changed=0
+                    for msg in timestamp-request timestamp-reply; do
+                      if [ "$inv" = 0 ]; then
+                        if [[ "$pm_blocks" != *" $msg "* ]] || [[ "$rt_blocks" != *" $msg "* ]]; then
+                          if [ "$audit" = 1 ]; then
+                            issues+=("zone $z does not block $msg")
+                          else
+                            firewall-cmd --permanent --zone="$z" --add-icmp-block="$msg" >/dev/null
+                            z_changed=1
+                          fi
+                        fi
+                      else
+                        if [[ "$pm_blocks" == *" $msg "* ]] || [[ "$rt_blocks" == *" $msg "* ]]; then
+                          if [ "$audit" = 1 ]; then
+                            issues+=("zone $z allows $msg with icmp-block-inversion enabled")
+                          else
+                            firewall-cmd --permanent --zone="$z" --remove-icmp-block="$msg" >/dev/null
+                            z_changed=1
+                          fi
+                        fi
+                      fi
+                    done
+                    [ "$z_changed" = 1 ] && changed_zones+=("$z")
+                  done
+                  if [ "${#issues[@]}" -gt 0 ]; then
+                    printf 'FAIL\t%s\n' "$(IFS='; '; echo "${issues[*]}")"
+                  elif [ "${#changed_zones[@]}" -gt 0 ]; then
+                    firewall-cmd --reload >/dev/null
+                    printf 'CHANGED\tblocked ICMP timestamp messages on zone(s): %s\n' "${changed_zones[*]}"
+                  elif [ "$default_zones" -eq 0 ]; then
+                    printf 'OK\tno active zone has target default; active zones already handle ICMP timestamp messages\n'
+                  else
+                    printf 'OK\tICMP timestamp messages are blocked on all default-target active zones\n'
+                  fi
+                executable: /bin/bash
+              register: __cis_fw_icmp_ts
+              changed_when: (__cis_fw_icmp_ts.stdout | default('')).startswith('CHANGED\t')
+              check_mode: false
+              when: __cis_rule_state['cis_block_icmp_timestamp'].enabled
+              ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+            - name: Record firewalld ICMP timestamp result (4.1.11)
+              vars:
+                parts: "{{ (__cis_fw_icmp_ts.stdout | default('') | trim).split('\t', 1) }}"
+                tag: "{{ parts[0] | default('') }}"
+                detail: "{{ parts[1] | default('') }}"
+              ansible.builtin.set_fact:
+                __cis_rows: >-
+                  {{ __cis_rows + [{
+                      'toggle': 'cis_block_icmp_timestamp',
+                      'status': 'failed' if (__cis_fw_icmp_ts is failed or tag == 'FAIL')
+                                else ('changed' if tag == 'CHANGED' else 'passed'),
+                      'detail': ((__cis_fw_icmp_ts.stderr | default('') | trim) or (__cis_fw_icmp_ts.msg | default('could not block ICMP timestamp messages')))
+                                if (__cis_fw_icmp_ts is failed) else detail
+                    }] }}
+              when: __cis_rule_state['cis_block_icmp_timestamp'].enabled

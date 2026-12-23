@@ -11,7 +11,7 @@ argument_specs:
       - If you do not set a toggle, O(cis_level) and O(cis_profile) decide. Set it to C(true) to always run the rule, or to C(false) to
         never run it.
       - Both modes end with a report that lists every rule and its result.
-      - The role has rule tasks for section 1 (initial setup), section 2 (services) and section 3 (network). The rules in sections 4 to 7 have no tasks in
+      - The role has rule tasks for section 1 (initial setup), section 2 (services), section 3 (network) and section 4 (host based firewall). The rules in sections 5 to 7 have no tasks in
         this version. They are reported as skipped, with the detail "no result, the task did not run" for a rule that is on, and are not checked.
       - Rocky Linux 9 is the only supported distribution. The role stops at the start on any other system.
     author:
@@ -201,6 +201,54 @@ argument_specs:
         description:
           - 'Time servers written to C(/etc/chrony.conf) as C(server) lines (2.3.2). Each item has C(name) and optional C(options), default
             C(iburst).'
+      cis_firewalld_allow_ssh:
+        type: bool
+        default: true
+        description:
+          - 'Allow the SSH ports read from C(sshd -T) before enabling firewalld (4.1.3), tightening an active zone target (4.1.4) or setting the default zone to C(drop) (4.1.8).'
+          - 'Set to C(false) only if your firewalld rules already allow SSH.'
+      cis_firewalld_zone_target:
+        type: str
+        choices: [default, DROP, "%%REJECT%%"]
+        default: default
+        description:
+          - 'Target written by C(cis_set_firewalld_zone_target) (4.1.4) to any active non-loopback zone whose target is C(ACCEPT).'
+      cis_firewalld_zone:
+        type: str
+        default: ""
+        description:
+          - 'Firewalld zone updated by O(cis_firewalld_allow_services), O(cis_firewalld_allow_ports), O(cis_firewalld_remove_services) and O(cis_firewalld_remove_ports) (4.1.7).'
+          - 'Empty uses the current default zone.'
+      cis_firewalld_allow_services:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Firewalld service names to allow permanently in O(cis_firewalld_zone) (4.1.7), for example C([https]).'
+      cis_firewalld_allow_ports:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Ports to allow permanently in O(cis_firewalld_zone) (4.1.7), for example C([8443/tcp]).'
+      cis_firewalld_remove_services:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Firewalld service names to remove permanently from O(cis_firewalld_zone) (4.1.7), for example C([cockpit]).'
+      cis_firewalld_remove_ports:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Ports to remove permanently from O(cis_firewalld_zone) (4.1.7), for example C([25/tcp]).'
+      cis_firewalld_log_denied:
+        type: str
+        choices: [all, unicast, broadcast, multicast]
+        default: all
+        description:
+          - 'Value set for C(LogDenied) by C(cis_enable_firewalld_log_denied) (4.1.10, level 2).'
       cis_disable_cramfs:
         type: bool
         description:
