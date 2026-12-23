@@ -261,6 +261,7 @@
                 systemctl restart firewalld.service
               fi
             executable: /bin/bash
+          register: __cis_fw_restart
           changed_when: false
           when:
             - not __cis_audit
@@ -305,6 +306,7 @@
                 fi
               done
             executable: /bin/bash
+          register: __cis_fw_offline_ssh
           changed_when: false
           when:
             - not __cis_audit
@@ -339,7 +341,7 @@
           when: __cis_rule_state['cis_enable_firewalld'].enabled
 
         - name: Check whether firewalld.service is running (4.1)
-          ansible.builtin.command:
+          ansible.builtin.command: # noqa command-instead-of-module
             cmd: systemctl is-active firewalld.service
           register: __cis_fw_running
           changed_when: false
@@ -417,7 +419,8 @@
                       'toggle': 'cis_set_firewalld_loopback',
                       'status': 'failed' if (__cis_fw_loopback is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_loopback.stderr | default('') | trim) or (__cis_fw_loopback.msg | default('could not configure loopback zone')))
+                      'detail': ((__cis_fw_loopback.stderr | default('') | trim)
+                                 or (__cis_fw_loopback.msg | default('could not configure loopback zone')))
                                 if (__cis_fw_loopback is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_set_firewalld_loopback'].enabled
@@ -441,7 +444,7 @@
                   miss=()
                   (grep -Eq "$re4" <<< "$rt_rules" && grep -Eq "$re4" <<< "$pm_rules") || miss+=(ipv4)
                   (grep -Eq "$re6" <<< "$rt_rules" && grep -Eq "$re6" <<< "$pm_rules") || miss+=(ipv6)
-                  if [ "${#miss[@]}" -eq 0 ]; then
+                  if [ -z "${miss[*]}" ]; then
                     printf 'OK\tloopback source drop rich rules are set on zone %s\n' "$lo_zone"
                     exit 0
                   fi
@@ -451,9 +454,11 @@
                   fi
                   for fam in "${miss[@]}"; do
                     if [ "$fam" = "ipv4" ]; then
-                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule='rule family="ipv4" source address="127.0.0.0/8" destination not address="127.0.0.0/8" drop' >/dev/null
+                      r4='rule family="ipv4" source address="127.0.0.0/8" destination not address="127.0.0.0/8" drop'
+                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule="$r4" >/dev/null
                     else
-                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule='rule family="ipv6" source address="::1" destination not address="::1" drop' >/dev/null
+                      r6='rule family="ipv6" source address="::1" destination not address="::1" drop'
+                      firewall-cmd --permanent --zone="$lo_zone" --add-rich-rule="$r6" >/dev/null
                     fi
                   done
                   firewall-cmd --reload >/dev/null
@@ -476,7 +481,8 @@
                       'toggle': 'cis_set_firewalld_loopback_source',
                       'status': 'failed' if (__cis_fw_loopback_src is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_loopback_src.stderr | default('') | trim) or (__cis_fw_loopback_src.msg | default('could not configure loopback source rules')))
+                      'detail': ((__cis_fw_loopback_src.stderr | default('') | trim)
+                                 or (__cis_fw_loopback_src.msg | default('could not configure loopback source rules')))
                                 if (__cis_fw_loopback_src is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_set_firewalld_loopback_source'].enabled
@@ -550,7 +556,8 @@
                       'toggle': 'cis_set_firewalld_default_zone_drop',
                       'status': 'failed' if (__cis_fw_default_drop is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_default_drop.stderr | default('') | trim) or (__cis_fw_default_drop.msg | default('could not set default zone to drop')))
+                      'detail': ((__cis_fw_default_drop.stderr | default('') | trim)
+                                 or (__cis_fw_default_drop.msg | default('could not set default zone to drop')))
                                 if (__cis_fw_default_drop is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_set_firewalld_default_zone_drop'].enabled
@@ -593,7 +600,7 @@
                     printf 'FAIL\tno active firewalld zone is configured for a non-loopback interface\n'
                     exit 0
                   fi
-                  if [ "${#bad[@]}" -eq 0 ]; then
+                  if [ -z "${bad[*]}" ]; then
                     printf 'OK\tactive zone targets are configured and permanent\n'
                     exit 0
                   fi
@@ -638,7 +645,8 @@
                       'toggle': 'cis_set_firewalld_zone_target',
                       'status': 'failed' if (__cis_fw_zone_target is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_zone_target.stderr | default('') | trim) or (__cis_fw_zone_target.msg | default('could not configure active zone target')))
+                      'detail': ((__cis_fw_zone_target.stderr | default('') | trim)
+                                 or (__cis_fw_zone_target.msg | default('could not configure active zone target')))
                                 if (__cis_fw_zone_target is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_set_firewalld_zone_target'].enabled
@@ -712,7 +720,7 @@
                       summary+=("$z (services: ${svcs:-none}; ports: ${pts:-none})")
                     fi
                   done < <(firewall-cmd --get-active-zones 2>/dev/null)
-                  if [ "${#issues[@]}" -gt 0 ]; then
+                  if [ -n "${issues[*]}" ]; then
                     printf 'FAIL\t%s\n' "$(IFS='; '; echo "${issues[*]}")"
                   elif [ "$changed" = 1 ]; then
                     printf 'CHANGED\tupdated zone %s; active zones: %s\n' "$target_zone" "$(IFS='; '; echo "${summary[*]}")"
@@ -737,7 +745,8 @@
                       'toggle': 'cis_set_firewalld_services_ports',
                       'status': 'failed' if (__cis_fw_services_ports is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_services_ports.stderr | default('') | trim) or (__cis_fw_services_ports.msg | default('could not check firewalld services and ports')))
+                      'detail': ((__cis_fw_services_ports.stderr | default('') | trim)
+                                 or (__cis_fw_services_ports.msg | default('could not check firewalld services and ports')))
                                 if (__cis_fw_services_ports is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_set_firewalld_services_ports'].enabled
@@ -786,7 +795,8 @@
                       'toggle': 'cis_enable_firewalld_log_denied',
                       'status': 'failed' if (__cis_fw_log_denied is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_log_denied.stderr | default('') | trim) or (__cis_fw_log_denied.msg | default('could not configure LogDenied')))
+                      'detail': ((__cis_fw_log_denied.stderr | default('') | trim)
+                                 or (__cis_fw_log_denied.msg | default('could not configure LogDenied')))
                                 if (__cis_fw_log_denied is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_enable_firewalld_log_denied'].enabled
@@ -839,9 +849,9 @@
                     done
                     [ "$z_changed" = 1 ] && changed_zones+=("$z")
                   done
-                  if [ "${#issues[@]}" -gt 0 ]; then
+                  if [ -n "${issues[*]}" ]; then
                     printf 'FAIL\t%s\n' "$(IFS='; '; echo "${issues[*]}")"
-                  elif [ "${#changed_zones[@]}" -gt 0 ]; then
+                  elif [ -n "${changed_zones[*]}" ]; then
                     firewall-cmd --reload >/dev/null
                     printf 'CHANGED\tblocked ICMP timestamp messages on zone(s): %s\n' "${changed_zones[*]}"
                   elif [ "$default_zones" -eq 0 ]; then
@@ -867,7 +877,8 @@
                       'toggle': 'cis_block_icmp_timestamp',
                       'status': 'failed' if (__cis_fw_icmp_ts is failed or tag == 'FAIL')
                                 else ('changed' if tag == 'CHANGED' else 'passed'),
-                      'detail': ((__cis_fw_icmp_ts.stderr | default('') | trim) or (__cis_fw_icmp_ts.msg | default('could not block ICMP timestamp messages')))
+                      'detail': ((__cis_fw_icmp_ts.stderr | default('') | trim)
+                                 or (__cis_fw_icmp_ts.msg | default('could not block ICMP timestamp messages')))
                                 if (__cis_fw_icmp_ts is failed) else detail
                     }] }}
               when: __cis_rule_state['cis_block_icmp_timestamp'].enabled
