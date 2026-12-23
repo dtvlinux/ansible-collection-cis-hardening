@@ -114,6 +114,14 @@
         content: "net.ipv4.conf.all.log_martians = 1 ; CIS ok\n"
         mode: "0644"
 
+    # The Rocky cloud image has no firewalld or nftables, so install both first.
+    - name: Install firewalld and nftables for the section 4 edge tests
+      ansible.builtin.dnf:
+        name:
+          - firewalld
+          - nftables
+        state: present
+
     # Set FirewallBackend=iptables so 4.1.2 fails in audit and changes to nftables on converge.
     - name: Set FirewallBackend to iptables for 4.1.2 test
       ansible.builtin.replace:

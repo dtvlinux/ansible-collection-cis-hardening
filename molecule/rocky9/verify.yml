@@ -235,7 +235,7 @@
           firewall-cmd --permanent --get-zone-of-interface=lo
           firewall-cmd --permanent --zone=trusted --get-target
           firewall-cmd --permanent --zone=trusted --list-rich-rules
-          firewall-cmd --zone=public --get-target
+          firewall-cmd --list-all --zone=public | awk '/^[[:space:]]*target:/ { print $2; exit }'
           firewall-cmd --permanent --zone=public --get-target
         executable: /bin/bash
       register: fw

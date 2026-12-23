@@ -379,7 +379,7 @@
                   rt_target=""
                   pm_target=""
                   if [ -n "$rt_zone" ] && [ "$rt_zone" != "no zone" ]; then
-                    rt_target=$(firewall-cmd --zone="$rt_zone" --get-target 2>/dev/null | xargs || true)
+                    rt_target=$(firewall-cmd --list-all --zone="$rt_zone" | awk '/^[[:space:]]*target:/ { print $2; exit }')
                   fi
                   if [ -n "$pm_zone" ] && [ "$pm_zone" != "no zone" ]; then
                     pm_target=$(firewall-cmd --permanent --zone="$pm_zone" --get-target 2>/dev/null | xargs || true)
@@ -584,7 +584,7 @@
                       continue
                     fi
                     checked=$((checked + 1))
-                    rt=$(firewall-cmd --zone="$z" --get-target 2>/dev/null | xargs || true)
+                    rt=$(firewall-cmd --list-all --zone="$z" | awk '/^[[:space:]]*target:/ { print $2; exit }')
                     pm=$(firewall-cmd --permanent --zone="$z" --get-target 2>/dev/null | xargs || true)
                     if [ -z "$rt" ] || [ "${rt,,}" = "accept" ]; then
                       bad+=("zone $z has target ${rt:-none}")
