@@ -293,22 +293,22 @@
 
     - name: Check firewalld edge cases (4.1.2, 4.1.7, 4.1.9, 4.1.11)
       vars:
-        row: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
+        fw_edge_row: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
         detail: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='detail') }}"
         audit: "{{ audit_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
       ansible.builtin.assert:
         that:
           - audit['4.1.2'] == 'failed'
-          - row['4.1.2'] == 'passed'
+          - fw_edge_row['4.1.2'] == 'passed'
           - "fw_edge.stdout_lines[0] is search('FirewallBackend=nftables')"
           - audit['4.1.11'] == 'failed'
-          - row['4.1.11'] == 'passed'
+          - fw_edge_row['4.1.11'] == 'passed'
           - "fw_edge.stdout_lines[1] is search('timestamp-request')"
           - "fw_edge.stdout_lines[1] is search('timestamp-reply')"
-          - row['4.1.7'] == 'manual'
+          - fw_edge_row['4.1.7'] == 'manual'
           - "fw_edge.stdout_lines[2] is search('8443/tcp')"
           - "fw_edge.stdout_lines[3] is not search('(^| )cockpit( |$)')"
-          - row['4.1.9'] == 'skipped'
+          - fw_edge_row['4.1.9'] == 'skipped'
           - "detail['4.1.9'] is search('nftables\\.service')"
           - fw_edge.stdout_lines[4] == 'enabled'
-        fail_msg: "row={{ row | to_json }} audit={{ audit | to_json }} detail={{ detail | to_json }} host={{ fw_edge.stdout_lines }}"
+        fail_msg: "row={{ fw_edge_row | to_json }} audit={{ audit | to_json }} detail={{ detail | to_json }} host={{ fw_edge.stdout_lines }}"
