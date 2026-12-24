@@ -307,7 +307,7 @@
           - "fw_edge.stdout_lines[1] is search('timestamp-reply')"
           - row['4.1.7'] == 'manual'
           - "fw_edge.stdout_lines[2] is search('8443/tcp')"
-          - "fw_edge.stdout_lines[3] is not search('\\bcockpit\\b')"
+          - "fw_edge.stdout_lines[3] is not search('(^| )cockpit( |$)')"
           - row['4.1.9'] == 'skipped'
           - "detail['4.1.9'] is search('nftables\\.service')"
           - fw_edge.stdout_lines[4] == 'enabled'

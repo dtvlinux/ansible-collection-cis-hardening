@@ -140,7 +140,7 @@
           - fw_l2.stdout_lines[0] == 'drop'
           - fw_l2.stdout_lines[1] == 'all'
           - fw_l2.stdout_lines[2] == 'trusted'
-          - "fw_l2.stdout_lines[3] is search('\\bssh\\b')"
+          - "fw_l2.stdout_lines[3] is search('(^| )ssh( |$)')"
           - "fw_l2.stdout is search('127\\.0\\.0\\.0/8')"
           - "fw_l2.stdout is search('::1')"
         fail_msg: "{{ fw_row | to_json }} {{ fw_l2.stdout_lines }}"
