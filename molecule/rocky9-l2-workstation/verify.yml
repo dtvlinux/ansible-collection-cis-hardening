@@ -22,10 +22,10 @@
       ansible.builtin.debug:
         msg: "audit {{ audit_report.summary }} / converge {{ converge_report.summary }}"
 
-    - name: Find the section 1 rows
+    - name: Find the section 1 to 4 rows
       ansible.builtin.set_fact:
-        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^[123]\\.') | list }}"
-        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^[123]\\.') | list }}"
+        s1_rows: "{{ converge_report.rules | selectattr('id', 'match', '^[1234]\\.') | list }}"
+        s1_audit: "{{ audit_report.rules | selectattr('id', 'match', '^[1234]\\.') | list }}"
 
     - name: Check the reports
       ansible.builtin.assert:
@@ -37,10 +37,10 @@
           - converge_report.rules | length == __cis_el9_rules | length
           - audit_report.summary.changed == 0
           - converge_report.summary.failed == 0
-          - s1_rows | length == 178
+          - s1_rows | length == 189
           - s1_rows | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
           - s1_audit | selectattr('detail', 'equalto', 'no result, the task did not run') | list | length == 0
-          - converge_report.rules | rejectattr('id', 'match', '^[123]\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
+          - converge_report.rules | rejectattr('id', 'match', '^[1234]\\.') | selectattr('status', 'ne', 'skipped') | list | length == 0
         fail_msg: >-
           {{ converge_report.summary }} failed: {{ s1_rows | selectattr('status', 'equalto', 'failed') | list | to_json }}
           no result: {{ (s1_rows + s1_audit) | selectattr('detail', 'equalto', 'no result, the task did not run') | map(attribute='toggle') | list }}
