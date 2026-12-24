@@ -252,10 +252,10 @@
         fw_row: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
         fw_detail: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='detail') }}"
         fw_parts: "{{ fw.stdout.split('---') }}"
-        fw_rt_rules: "{{ fw_parts[1] | default('') }}"
-        fw_pm_rules: "{{ fw_parts[2] | default('') }}"
-        fw_rt_services: "{{ fw_parts[3] | default('') }}"
-        fw_pm_services: "{{ fw_parts[4] | default('') }}"
+        fw_rt_rules: "{{ fw_parts[0] | default('') }}"
+        fw_pm_rules: "{{ fw_parts[1] | default('') }}"
+        fw_rt_services: "{{ fw_parts[2] | default('') }}"
+        fw_pm_services: "{{ fw_parts[3] | default('') }}"
       ansible.builtin.assert:
         that:
           - fw_row['4.1.1'] == 'passed'
