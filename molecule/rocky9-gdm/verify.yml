@@ -187,7 +187,9 @@
         fw_rt_rules: "{{ fw_parts[0] | default('') }}"
         fw_pm_rules: "{{ fw_parts[1] | default('') }}"
         fw_rt_services: "{{ fw_parts[2] | default('') }}"
-        fw_pm_services: "{{ fw_parts[3] | default('') }}"
+        # The last chunk also holds the two target lines printed after the
+        # permanent services, so keep only the services line itself.
+        fw_pm_services: "{{ (fw_parts[3] | default('')).strip().split('\n') | first | default('') }}"
       ansible.builtin.assert:
         that:
           - fw_row['4.1.1'] == 'passed'
