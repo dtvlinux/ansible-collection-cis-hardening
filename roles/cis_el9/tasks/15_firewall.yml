@@ -237,13 +237,20 @@
                 printf 'NOSERVER\n'
                 exit 0
               fi
-              if ! ports=$("$sshd_bin" -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u); then
-                ports=""
+              # Read the effective SSH configuration. If sshd -T fails (bad
+              # config, missing host keys, unreadable files) the SSH ports are
+              # unknown, so print UNKNOWN and do not assume port 22. The
+              # firewall is then not started or tightened (M16).
+              if ! sshd_cfg=$("$sshd_bin" -T 2>/dev/null); then
+                printf 'UNKNOWN\n'
+                exit 0
               fi
+              ports=$(printf '%s\n' "$sshd_cfg" | awk '$1 == "port" {print $2}' | sort -u)
               printf 'PORTS\n'
               if [ -n "$ports" ]; then
                 printf '%s\n' "$ports"
               else
+                # sshd -T succeeded without a port line, so SSH uses port 22.
                 printf '22\n'
               fi
             executable: /bin/bash
@@ -345,16 +352,38 @@
               fi
               add_zone "$def_zone"
 
-              # Permanent zone files: interfaces other than lo, and any source.
-              for f in /etc/firewalld/zones/*.xml; do
-                [ -e "$f" ] || continue
-                z=$(basename "$f" .xml)
-                if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
-                  add_zone "$z"
-                fi
-                if grep -Eq '<source[[:space:]/>]' "$f"; then
-                  add_zone "$z"
-                fi
+              # Permanent zone files: zones that bind an interface other than lo,
+              # or any source. The files are parsed as XML, so tags split across
+              # lines and XML comments are handled correctly. If python3 is missing,
+              # or a zone file cannot be read or parsed, the zones are unknown (S43).
+              if ! command -v python3 >/dev/null 2>&1; then
+                printf 'FAIL\tcould not read the firewalld zone files, so firewalld was not started\n'
+                exit 0
+              fi
+              # python3 removes the common indentation that the YAML block adds.
+              py_zones='
+              import os, sys, xml.etree.ElementTree as ET
+              # Print each permanent zone that binds a non-loopback interface
+              # or any source. Exit 2 if the zone files cannot be read or parsed.
+              zones_dir = "/etc/firewalld/zones"
+              names = []
+              if os.path.lexists(zones_dir):
+                  try: names = sorted(os.listdir(zones_dir))
+                  except OSError: sys.exit(2)
+              for name in names:
+                  if not name.endswith(".xml"): continue
+                  try: root = ET.parse(os.path.join(zones_dir, name)).getroot()
+                  except Exception: sys.exit(2)
+                  has_iface = any(i.get("name") != "lo" for i in root.iter("interface"))
+                  has_source = any(True for _ in root.iter("source"))
+                  if has_iface or has_source: print(name[:-4])
+              '
+              if ! bound_zones=$(printf '%s\n' "$py_zones" | python3 -c 'import sys, textwrap; exec(textwrap.dedent(sys.stdin.read()))'); then
+                printf 'FAIL\tcould not read the firewalld zone files, so firewalld was not started\n'
+                exit 0
+              fi
+              for z in $bound_zones; do
+                add_zone "$z"
               done
 
               # NetworkManager connection zones.
@@ -371,9 +400,21 @@
                   add_zone "$z"
                 done
               else
+                # nmcli is not installed: read zone= from the saved NetworkManager
+                # keyfiles and ZONE= from legacy ifcfg files. The key is matched
+                # in any case, commented lines are skipped, and one pair of
+                # surrounding quotes is removed from the value (M15).
                 for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
                   [ -f "$f" ] || continue
-                  z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                  z=$(sed -n 's/^[[:space:]]*[Zz][Oo][Nn][Ee][[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '\r' || true)
+                  z=${z#"${z%%[![:space:]]*}"}
+                  z=${z%"${z##*[![:space:]]}"}
+                  case "$z" in
+                    \"*\") z=${z#\"}; z=${z%\"} ;;
+                    \'*\') z=${z#\'}; z=${z%\'} ;;
+                  esac
+                  z=${z#"${z%%[![:space:]]*}"}
+                  z=${z%"${z##*[![:space:]]}"}
                   add_zone "$z"
                 done
               fi
@@ -581,8 +622,11 @@
                     missing_where="permanent ${miss_pm[*]}"
                   fi
                   if [ -n "${miss_rt[*]}" ]; then
-                    [ -n "$missing_where" ] && missing_where="$missing_where and "
-                    missing_where="$missing_where runtime ${miss_rt[*]}"
+                    if [ -n "$missing_where" ]; then
+                      missing_where="$missing_where and runtime ${miss_rt[*]}"
+                    else
+                      missing_where="runtime ${miss_rt[*]}"
+                    fi
                   fi
                   if [ -z "${miss[*]}" ]; then
                     printf 'OK\tloopback source drop rich rules are set on zone %s\n' "$lo_zone"
@@ -656,15 +700,36 @@
                         add_zone "${BASH_REMATCH[1]}"
                       fi
                     done <<< "$active"
-                    for f in /etc/firewalld/zones/*.xml; do
-                      [ -e "$f" ] || continue
-                      z=$(basename "$f" .xml)
-                      if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
-                        add_zone "$z"
-                      fi
-                      if grep -Eq '<source[[:space:]/>]' "$f"; then
-                        add_zone "$z"
-                      fi
+                    # Permanent zone files: zones that bind an interface other than lo,
+                    # or any source. The files are parsed as XML, so tags split across
+                    # lines and XML comments are handled correctly. If python3 is missing,
+                    # or a zone file cannot be read or parsed, the zones are unknown (S43).
+                    if ! command -v python3 >/dev/null 2>&1; then
+                      return 1
+                    fi
+                    # python3 removes the common indentation that the YAML block adds.
+                    py_zones='
+                    import os, sys, xml.etree.ElementTree as ET
+                    # Print each permanent zone that binds a non-loopback interface
+                    # or any source. Exit 2 if the zone files cannot be read or parsed.
+                    zones_dir = "/etc/firewalld/zones"
+                    names = []
+                    if os.path.lexists(zones_dir):
+                        try: names = sorted(os.listdir(zones_dir))
+                        except OSError: sys.exit(2)
+                    for name in names:
+                        if not name.endswith(".xml"): continue
+                        try: root = ET.parse(os.path.join(zones_dir, name)).getroot()
+                        except Exception: sys.exit(2)
+                        has_iface = any(i.get("name") != "lo" for i in root.iter("interface"))
+                        has_source = any(True for _ in root.iter("source"))
+                        if has_iface or has_source: print(name[:-4])
+                    '
+                    if ! bound_zones=$(printf '%s\n' "$py_zones" | python3 -c 'import sys, textwrap; exec(textwrap.dedent(sys.stdin.read()))'); then
+                      return 1
+                    fi
+                    for z in $bound_zones; do
+                      add_zone "$z"
                     done
                     if command -v nmcli >/dev/null 2>&1; then
                       uuids=$(nmcli -g UUID connection show 2>/dev/null) || return 1
@@ -673,9 +738,21 @@
                         add_zone "$z"
                       done
                     else
+                      # nmcli is not installed: read zone= from the saved NetworkManager
+                      # keyfiles and ZONE= from legacy ifcfg files. The key is matched
+                      # in any case, commented lines are skipped, and one pair of
+                      # surrounding quotes is removed from the value (M15).
                       for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
                         [ -f "$f" ] || continue
-                        z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                        z=$(sed -n 's/^[[:space:]]*[Zz][Oo][Nn][Ee][[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '\r' || true)
+                        z=${z#"${z%%[![:space:]]*}"}
+                        z=${z%"${z##*[![:space:]]}"}
+                        case "$z" in
+                          \"*\") z=${z#\"}; z=${z%\"} ;;
+                          \'*\') z=${z#\'}; z=${z%\'} ;;
+                        esac
+                        z=${z#"${z%%[![:space:]]*}"}
+                        z=${z%"${z##*[![:space:]]}"}
                         add_zone "$z"
                       done
                     fi
@@ -841,15 +918,36 @@
                         add_zone "${BASH_REMATCH[1]}"
                       fi
                     done <<< "$active"
-                    for f in /etc/firewalld/zones/*.xml; do
-                      [ -e "$f" ] || continue
-                      z=$(basename "$f" .xml)
-                      if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
-                        add_zone "$z"
-                      fi
-                      if grep -Eq '<source[[:space:]/>]' "$f"; then
-                        add_zone "$z"
-                      fi
+                    # Permanent zone files: zones that bind an interface other than lo,
+                    # or any source. The files are parsed as XML, so tags split across
+                    # lines and XML comments are handled correctly. If python3 is missing,
+                    # or a zone file cannot be read or parsed, the zones are unknown (S43).
+                    if ! command -v python3 >/dev/null 2>&1; then
+                      return 1
+                    fi
+                    # python3 removes the common indentation that the YAML block adds.
+                    py_zones='
+                    import os, sys, xml.etree.ElementTree as ET
+                    # Print each permanent zone that binds a non-loopback interface
+                    # or any source. Exit 2 if the zone files cannot be read or parsed.
+                    zones_dir = "/etc/firewalld/zones"
+                    names = []
+                    if os.path.lexists(zones_dir):
+                        try: names = sorted(os.listdir(zones_dir))
+                        except OSError: sys.exit(2)
+                    for name in names:
+                        if not name.endswith(".xml"): continue
+                        try: root = ET.parse(os.path.join(zones_dir, name)).getroot()
+                        except Exception: sys.exit(2)
+                        has_iface = any(i.get("name") != "lo" for i in root.iter("interface"))
+                        has_source = any(True for _ in root.iter("source"))
+                        if has_iface or has_source: print(name[:-4])
+                    '
+                    if ! bound_zones=$(printf '%s\n' "$py_zones" | python3 -c 'import sys, textwrap; exec(textwrap.dedent(sys.stdin.read()))'); then
+                      return 1
+                    fi
+                    for z in $bound_zones; do
+                      add_zone "$z"
                     done
                     if command -v nmcli >/dev/null 2>&1; then
                       uuids=$(nmcli -g UUID connection show 2>/dev/null) || return 1
@@ -858,9 +956,21 @@
                         add_zone "$z"
                       done
                     else
+                      # nmcli is not installed: read zone= from the saved NetworkManager
+                      # keyfiles and ZONE= from legacy ifcfg files. The key is matched
+                      # in any case, commented lines are skipped, and one pair of
+                      # surrounding quotes is removed from the value (M15).
                       for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
                         [ -f "$f" ] || continue
-                        z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                        z=$(sed -n 's/^[[:space:]]*[Zz][Oo][Nn][Ee][[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '\r' || true)
+                        z=${z#"${z%%[![:space:]]*}"}
+                        z=${z%"${z##*[![:space:]]}"}
+                        case "$z" in
+                          \"*\") z=${z#\"}; z=${z%\"} ;;
+                          \'*\') z=${z#\'}; z=${z%\'} ;;
+                        esac
+                        z=${z#"${z%%[![:space:]]*}"}
+                        z=${z%"${z##*[![:space:]]}"}
                         add_zone "$z"
                       done
                     fi
