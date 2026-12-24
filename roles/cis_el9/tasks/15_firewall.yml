@@ -807,11 +807,14 @@
                     local z list
                     ssh_problem=""
                     ssh_reload=0
-                    [ -n "$ssh_ports" ] || return 0
+                    # Check unknown ports first: a failed sshd -T leaves the
+                    # ports empty and unknown, and that must not skip the check (M16).
                     if [ "$ssh_unknown" = 1 ]; then
                       ssh_problem="could not read the SSH ports"
                       return 1
                     fi
+                    # No SSH ports (no SSH server): nothing to protect.
+                    [ -n "$ssh_ports" ] || return 0
                     if ! list=$(ssh_zones); then
                       ssh_problem="could not work out which firewalld zones carry SSH"
                       return 1
@@ -1025,11 +1028,14 @@
                     local z list
                     ssh_problem=""
                     ssh_reload=0
-                    [ -n "$ssh_ports" ] || return 0
+                    # Check unknown ports first: a failed sshd -T leaves the
+                    # ports empty and unknown, and that must not skip the check (M16).
                     if [ "$ssh_unknown" = 1 ]; then
                       ssh_problem="could not read the SSH ports"
                       return 1
                     fi
+                    # No SSH ports (no SSH server): nothing to protect.
+                    [ -n "$ssh_ports" ] || return 0
                     if ! list=$(ssh_zones); then
                       ssh_problem="could not work out which firewalld zones carry SSH"
                       return 1
