@@ -226,22 +226,45 @@
       block:
         - name: Read active SSH ports for lockout protection (4.1)
           ansible.builtin.shell:
-            cmd: set -o pipefail; sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u
+            cmd: |
+              set -o pipefail
+              # sshd may be installed under another package name, so look for the binary.
+              sshd_bin=$(command -v sshd 2>/dev/null || true)
+              if [ -z "$sshd_bin" ] && [ -x /usr/sbin/sshd ]; then
+                sshd_bin=/usr/sbin/sshd
+              fi
+              if [ -z "$sshd_bin" ]; then
+                printf 'NOSERVER\n'
+                exit 0
+              fi
+              if ! ports=$("$sshd_bin" -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u); then
+                ports=""
+              fi
+              printf 'PORTS\n'
+              if [ -n "$ports" ]; then
+                printf '%s\n' "$ports"
+              else
+                printf '22\n'
+              fi
             executable: /bin/bash
           register: __cis_fw_sshd_ports_cmd
           changed_when: false
           failed_when: false
           check_mode: false
-          when:
-            - cis_firewalld_allow_ssh | bool
-            - "'openssh-server' in ansible_facts.packages"
+          when: cis_firewalld_allow_ssh | bool
 
         - name: Set SSH ports list (4.1)
           ansible.builtin.set_fact:
             __cis_fw_ssh_ports: >-
-              {{ (__cis_fw_sshd_ports_cmd.stdout_lines | default([]) | select | list or ['22'])
-                 if (cis_firewalld_allow_ssh | bool and 'openssh-server' in ansible_facts.packages)
+              {{ (__cis_fw_sshd_ports_cmd.stdout_lines | default([]) | select | list)[1:]
+                 if (cis_firewalld_allow_ssh | bool
+                     and (__cis_fw_sshd_ports_cmd.stdout_lines | default([]) | first | default('')) == 'PORTS')
                  else [] }}
+            # True when SSH protection is wanted but the SSH ports could not be read.
+            __cis_fw_ssh_unknown: >-
+              {{ cis_firewalld_allow_ssh | bool
+                 and ((__cis_fw_sshd_ports_cmd.rc | default(1) != 0)
+                      or (__cis_fw_sshd_ports_cmd.stdout_lines | default([]) | first | default('')) not in ['PORTS', 'NOSERVER']) }}
 
         # 4.1.2 Ensure firewalld backend is configured
         - name: Ensure FirewallBackend is not set to iptables (4.1.2)
@@ -285,34 +308,128 @@
           when: __cis_rule_state['cis_set_firewalld_backend'].enabled
 
         # 4.1.3 Ensure firewalld.service is configured
-        - name: Ensure SSH is allowed in the default zone before starting firewalld (4.1.3)
+        # Lockout protection: before starting a stopped firewalld, allow the SSH
+        # ports in every zone that can carry SSH traffic:
+        #   - the default zone (interfaces with no zone of their own use it),
+        #   - zones with a non-loopback interface or a source in the permanent
+        #     zone files (/etc/firewalld/zones/*.xml),
+        #   - zones set on NetworkManager connections (connection.zone), read
+        #     with nmcli when it is installed, otherwise from the saved
+        #     NetworkManager connection files and ifcfg files.
+        # If the zones or the SSH ports cannot be worked out, or SSH cannot be
+        # confirmed as allowed in every one of those zones, firewalld is not
+        # started and 4.1.3 is reported failed with the reason.
+        - name: Allow SSH in every zone that can carry it before starting firewalld (4.1.3)
           ansible.builtin.shell:
             cmd: |
-              set -e
+              set -o pipefail
               if systemctl is-active --quiet firewalld.service; then
+                printf 'OK\tfirewalld.service is already running\n'
                 exit 0
               fi
-              def_zone=$(firewall-offline-cmd --get-default-zone)
-              for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
-                if [ "$p" = "22" ]; then
-                  if ! firewall-offline-cmd --zone="$def_zone" --query-service=ssh >/dev/null 2>&1 \
-                     && ! firewall-offline-cmd --zone="$def_zone" --query-port=22/tcp >/dev/null 2>&1; then
-                    firewall-offline-cmd --zone="$def_zone" --add-service=ssh >/dev/null
-                  fi
-                else
-                  if ! firewall-offline-cmd --zone="$def_zone" --query-port="${p}/tcp" >/dev/null 2>&1; then
-                    firewall-offline-cmd --zone="$def_zone" --add-port="${p}/tcp" >/dev/null
-                  fi
+              if [ "{{ unknown }}" = "1" ]; then
+                printf 'FAIL\tcould not read the SSH ports, so firewalld was not started\n'
+                exit 0
+              fi
+
+              # Collect the zones, each once.
+              zones=""
+              add_zone() {
+                [ -n "$1" ] || return 0
+                case " $zones " in *" $1 "*) ;; *) zones="$zones $1" ;; esac
+              }
+
+              if ! def_zone=$(firewall-offline-cmd --get-default-zone 2>/dev/null) || [ -z "$def_zone" ]; then
+                printf 'FAIL\tcould not read the firewalld default zone, so firewalld was not started\n'
+                exit 0
+              fi
+              add_zone "$def_zone"
+
+              # Permanent zone files: interfaces other than lo, and any source.
+              for f in /etc/firewalld/zones/*.xml; do
+                [ -e "$f" ] || continue
+                z=$(basename "$f" .xml)
+                if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
+                  add_zone "$z"
+                fi
+                if grep -Eq '<source[[:space:]/>]' "$f"; then
+                  add_zone "$z"
                 fi
               done
+
+              # NetworkManager connection zones.
+              if command -v nmcli >/dev/null 2>&1; then
+                if ! uuids=$(nmcli -g UUID connection show 2>/dev/null); then
+                  printf 'FAIL\tcould not list NetworkManager connections, so firewalld was not started\n'
+                  exit 0
+                fi
+                for u in $uuids; do
+                  if ! z=$(nmcli -g connection.zone connection show "$u" 2>/dev/null); then
+                    printf 'FAIL\tcould not read the zone of NetworkManager connection %s, so firewalld was not started\n' "$u"
+                    exit 0
+                  fi
+                  add_zone "$z"
+                done
+              else
+                for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
+                  [ -f "$f" ] || continue
+                  z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                  add_zone "$z"
+                done
+              fi
+
+              ssh_ports="{{ ports }}"
+              problems=""
+              for z in $zones; do
+                if ! firewall-offline-cmd --zone="$z" --get-target >/dev/null 2>&1; then
+                  problems="$problems zone $z could not be read;"
+                  continue
+                fi
+                for p in $ssh_ports; do
+                  if [ "$p" = "22" ]; then
+                    if ! firewall-offline-cmd --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                       && ! firewall-offline-cmd --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
+                      firewall-offline-cmd --zone="$z" --add-service=ssh >/dev/null 2>&1 || true
+                    fi
+                    if ! firewall-offline-cmd --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                       && ! firewall-offline-cmd --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
+                      problems="$problems SSH is not allowed in zone $z;"
+                    fi
+                  else
+                    if ! firewall-offline-cmd --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1; then
+                      firewall-offline-cmd --zone="$z" --add-port="$p/tcp" >/dev/null 2>&1 || true
+                    fi
+                    if ! firewall-offline-cmd --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1; then
+                      problems="$problems SSH port $p is not allowed in zone $z;"
+                    fi
+                  fi
+                done
+              done
+              if [ -n "$problems" ]; then
+                printf 'FAIL\tfirewalld was not started because SSH could not be confirmed as allowed:%s\n' "$(echo "$problems" | sed 's/;$//')"
+                exit 0
+              fi
+              printf 'OK\tSSH is allowed in zones:%s\n' "$zones"
             executable: /bin/bash
+          vars:
+            unknown: "{{ 1 if __cis_fw_ssh_unknown | bool else 0 }}"
+            ports: "{{ __cis_fw_ssh_ports | join(' ') }}"
           register: __cis_fw_offline_ssh
           changed_when: false
+          failed_when: false
+          check_mode: false
           when:
             - not __cis_audit
             - __cis_rule_state['cis_enable_firewalld'].enabled
-            - __cis_fw_ssh_ports | length > 0
-          ignore_errors: "{{ cis_continue_on_error | bool }}"
+            - cis_firewalld_allow_ssh | bool
+
+        - name: Decide whether SSH protection lets firewalld start (4.1.3)
+          ansible.builtin.set_fact:
+            __cis_fw_ssh_blocked: >-
+              {{ (not __cis_audit)
+                 and (__cis_rule_state['cis_enable_firewalld'].enabled)
+                 and (cis_firewalld_allow_ssh | bool)
+                 and ((__cis_fw_offline_ssh.stdout | default('') | trim).startswith('FAIL')) }}
 
         - name: Unmask, enable and start firewalld.service (4.1.3)
           ansible.builtin.systemd_service:
@@ -321,7 +438,9 @@
             enabled: true
             state: started
           register: __cis_fw_service
-          when: __cis_rule_state['cis_enable_firewalld'].enabled
+          when:
+            - __cis_rule_state['cis_enable_firewalld'].enabled
+            - not (__cis_fw_ssh_blocked | default(false) | bool)
           check_mode: "{{ __cis_audit }}"
           ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -330,13 +449,16 @@
             __cis_rows: >-
               {{ __cis_rows + [{
                   'toggle': 'cis_enable_firewalld',
-                  'status': 'failed' if (__cis_fw_service is failed)
+                  'status': 'failed' if (__cis_fw_ssh_blocked | default(false) | bool)
+                            else ('failed' if (__cis_fw_service is failed)
                             else ('failed' if (__cis_audit and (__cis_fw_service is changed))
-                                  else ('changed' if (__cis_fw_service is changed) else 'passed')),
-                  'detail': (__cis_fw_service.msg | default('could not enable or start firewalld.service'))
+                                  else ('changed' if (__cis_fw_service is changed) else 'passed'))),
+                  'detail': ((__cis_fw_offline_ssh.stdout | default('') | trim).split('\t', 1) | last)
+                            if (__cis_fw_ssh_blocked | default(false) | bool)
+                            else ((__cis_fw_service.msg | default('could not enable or start firewalld.service'))
                             if (__cis_fw_service is failed)
                             else ('firewalld.service is not enabled and active'
-                                  if (__cis_audit and (__cis_fw_service is changed)) else '')
+                                  if (__cis_audit and (__cis_fw_service is changed)) else ''))
                 }] }}
           when: __cis_rule_state['cis_enable_firewalld'].enabled
 
@@ -442,14 +564,32 @@
                   re4='rule family="ipv4" source address="127\.0\.0\.0/8" destination [Nn][Oo][Tt] address="127\.0\.0\.0/8" drop'
                   re6='rule family="ipv6" source address="::1" destination [Nn][Oo][Tt] address="::1" drop'
                   miss=()
-                  (grep -Eq "$re4" <<< "$rt_rules" && grep -Eq "$re4" <<< "$pm_rules") || miss+=(ipv4)
-                  (grep -Eq "$re6" <<< "$rt_rules" && grep -Eq "$re6" <<< "$pm_rules") || miss+=(ipv6)
+                  miss_pm=()
+                  miss_rt=()
+                  for fam in ipv4 ipv6; do
+                    if [ "$fam" = ipv4 ]; then re="$re4"; else re="$re6"; fi
+                    pm_ok=0; rt_ok=0
+                    grep -Eq "$re" <<< "$pm_rules" && pm_ok=1
+                    grep -Eq "$re" <<< "$rt_rules" && rt_ok=1
+                    if [ "$pm_ok" = 0 ] || [ "$rt_ok" = 0 ]; then miss+=("$fam"); fi
+                    [ "$pm_ok" = 0 ] && miss_pm+=("$fam")
+                    [ "$rt_ok" = 0 ] && miss_rt+=("$fam")
+                  done
+                  # Say which of the permanent and runtime rules are missing.
+                  missing_where=""
+                  if [ -n "${miss_pm[*]}" ]; then
+                    missing_where="permanent ${miss_pm[*]}"
+                  fi
+                  if [ -n "${miss_rt[*]}" ]; then
+                    [ -n "$missing_where" ] && missing_where="$missing_where and "
+                    missing_where="$missing_where runtime ${miss_rt[*]}"
+                  fi
                   if [ -z "${miss[*]}" ]; then
                     printf 'OK\tloopback source drop rich rules are set on zone %s\n' "$lo_zone"
                     exit 0
                   fi
                   if [ "$audit" = 1 ]; then
-                    printf 'FAIL\tzone %s is missing permanent and runtime loopback source drop rich rules for: %s\n' "$lo_zone" "${miss[*]}"
+                    printf 'FAIL\tzone %s is missing loopback source drop rich rules: %s\n' "$lo_zone" "$missing_where"
                     exit 0
                   fi
                   for fam in "${miss[@]}"; do
@@ -495,6 +635,121 @@
                   set -e
                   set -o pipefail
                   audit={{ 1 if __cis_audit else 0 }}
+                  # SSH lockout protection (M14). Lists every zone that can carry SSH
+                  # traffic: the default zone (used by interfaces with no zone of
+                  # their own), every active zone, zones with a non-loopback
+                  # interface or a source in the permanent zone files, and zones
+                  # set on NetworkManager connections. Returns 1 if a list cannot
+                  # be read, so the caller does not tighten the firewall.
+                  ssh_zones() {
+                    local zones="" z f u uuids line active
+                    add_zone() {
+                      [ -n "$1" ] || return 0
+                      case " $zones " in *" $1 "*) ;; *) zones="$zones $1" ;; esac
+                    }
+                    z=$(firewall-cmd --get-default-zone 2>/dev/null | xargs) || return 1
+                    [ -n "$z" ] || return 1
+                    add_zone "$z"
+                    active=$(firewall-cmd --get-active-zones 2>/dev/null) || return 1
+                    while IFS= read -r line; do
+                      if [[ $line =~ ^([^[:space:]\(]+) ]]; then
+                        add_zone "${BASH_REMATCH[1]}"
+                      fi
+                    done <<< "$active"
+                    for f in /etc/firewalld/zones/*.xml; do
+                      [ -e "$f" ] || continue
+                      z=$(basename "$f" .xml)
+                      if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
+                        add_zone "$z"
+                      fi
+                      if grep -Eq '<source[[:space:]/>]' "$f"; then
+                        add_zone "$z"
+                      fi
+                    done
+                    if command -v nmcli >/dev/null 2>&1; then
+                      uuids=$(nmcli -g UUID connection show 2>/dev/null) || return 1
+                      for u in $uuids; do
+                        z=$(nmcli -g connection.zone connection show "$u" 2>/dev/null) || return 1
+                        add_zone "$z"
+                      done
+                    else
+                      for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
+                        [ -f "$f" ] || continue
+                        z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                        add_zone "$z"
+                      done
+                    fi
+                    echo "$zones"
+                  }
+
+                  # Allow the SSH ports in one zone, permanently, and check they
+                  # are allowed both permanently and at runtime. Prints nothing;
+                  # returns 1 when SSH is not confirmed as allowed.
+                  allow_ssh_in_zone() {
+                    local z=$1 p
+                    firewall-cmd --permanent --zone="$z" --get-target >/dev/null 2>&1 || return 1
+                    for p in $ssh_ports; do
+                      if [ "$p" = "22" ]; then
+                        if ! firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                           && ! firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-service=ssh >/dev/null 2>&1 || true
+                          ssh_reload=1
+                        fi
+                      else
+                        if ! firewall-cmd --permanent --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-port="$p/tcp" >/dev/null 2>&1 || true
+                          ssh_reload=1
+                        fi
+                      fi
+                    done
+                    if [ "$ssh_reload" = 1 ]; then
+                      firewall-cmd --reload >/dev/null 2>&1 || return 1
+                      ssh_reload=0
+                    fi
+                    for p in $ssh_ports; do
+                      if [ "$p" = "22" ]; then
+                        if ! { firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                               || firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; }; then
+                          return 1
+                        fi
+                        if ! { firewall-cmd --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                               || firewall-cmd --zone="$z" --query-port=22/tcp >/dev/null 2>&1; }; then
+                          return 1
+                        fi
+                      else
+                        firewall-cmd --permanent --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1 || return 1
+                        firewall-cmd --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1 || return 1
+                      fi
+                    done
+                    return 0
+                  }
+
+                  # Allow SSH in every zone that can carry it. Sets ssh_problem
+                  # to the reason when SSH cannot be confirmed as allowed.
+                  protect_ssh() {
+                    local z list
+                    ssh_problem=""
+                    ssh_reload=0
+                    [ -n "$ssh_ports" ] || return 0
+                    if [ "$ssh_unknown" = 1 ]; then
+                      ssh_problem="could not read the SSH ports"
+                      return 1
+                    fi
+                    if ! list=$(ssh_zones); then
+                      ssh_problem="could not work out which firewalld zones carry SSH"
+                      return 1
+                    fi
+                    for z in $list "$@"; do
+                      if ! allow_ssh_in_zone "$z"; then
+                        ssh_problem="SSH could not be confirmed as allowed in zone $z"
+                        return 1
+                      fi
+                    done
+                    return 0
+                  }
+                  ssh_ports="{{ ports }}"
+                  ssh_unknown={{ unknown }}
+
                   cur=$(firewall-cmd --get-default-zone 2>/dev/null | xargs || true)
                   if [ "$cur" = "drop" ]; then
                     printf 'OK\tdefault zone is drop\n'
@@ -504,21 +759,13 @@
                     printf 'FAIL\tdefault zone is %s, expected drop\n' "${cur:-unknown}"
                     exit 0
                   fi
+                  # Allow SSH in drop and in every zone that can carry SSH before
+                  # switching the default zone. Do not switch if that cannot be confirmed.
+                  if ! protect_ssh drop; then
+                    printf 'FAIL\tdefault zone was not changed to drop: %s\n' "$ssh_problem"
+                    exit 0
+                  fi
                   reloaded=0
-                  for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
-                    if [ "$p" = "22" ]; then
-                      if ! firewall-cmd --permanent --zone=drop --query-service=ssh >/dev/null 2>&1 \
-                         && ! firewall-cmd --permanent --zone=drop --query-port=22/tcp >/dev/null 2>&1; then
-                        firewall-cmd --permanent --zone=drop --add-service=ssh >/dev/null
-                        reloaded=1
-                      fi
-                    else
-                      if ! firewall-cmd --permanent --zone=drop --query-port="${p}/tcp" >/dev/null 2>&1; then
-                        firewall-cmd --permanent --zone=drop --add-port="${p}/tcp" >/dev/null
-                        reloaded=1
-                      fi
-                    fi
-                  done
                   {% if (cis_firewalld_zone | default('') | trim) in ['', 'drop'] %}
                   for svc in {{ cis_firewalld_allow_services | map('quote') | join(' ') }}; do
                     if ! firewall-cmd --permanent --zone=drop --query-service="$svc" >/dev/null 2>&1; then
@@ -539,6 +786,9 @@
                   firewall-cmd --set-default-zone=drop >/dev/null
                   printf 'CHANGED\tset default zone from %s to drop\n' "${cur:-unknown}"
                 executable: /bin/bash
+              vars:
+                ports: "{{ __cis_fw_ssh_ports | join(' ') }}"
+                unknown: "{{ 1 if __cis_fw_ssh_unknown | bool else 0 }}"
               register: __cis_fw_default_drop
               changed_when: (__cis_fw_default_drop.stdout | default('')).startswith('CHANGED\t')
               check_mode: false
@@ -570,6 +820,121 @@
                   set -o pipefail
                   audit={{ 1 if __cis_audit else 0 }}
                   want_target={{ cis_firewalld_zone_target | quote }}
+                  # SSH lockout protection (M14). Lists every zone that can carry SSH
+                  # traffic: the default zone (used by interfaces with no zone of
+                  # their own), every active zone, zones with a non-loopback
+                  # interface or a source in the permanent zone files, and zones
+                  # set on NetworkManager connections. Returns 1 if a list cannot
+                  # be read, so the caller does not tighten the firewall.
+                  ssh_zones() {
+                    local zones="" z f u uuids line active
+                    add_zone() {
+                      [ -n "$1" ] || return 0
+                      case " $zones " in *" $1 "*) ;; *) zones="$zones $1" ;; esac
+                    }
+                    z=$(firewall-cmd --get-default-zone 2>/dev/null | xargs) || return 1
+                    [ -n "$z" ] || return 1
+                    add_zone "$z"
+                    active=$(firewall-cmd --get-active-zones 2>/dev/null) || return 1
+                    while IFS= read -r line; do
+                      if [[ $line =~ ^([^[:space:]\(]+) ]]; then
+                        add_zone "${BASH_REMATCH[1]}"
+                      fi
+                    done <<< "$active"
+                    for f in /etc/firewalld/zones/*.xml; do
+                      [ -e "$f" ] || continue
+                      z=$(basename "$f" .xml)
+                      if grep -E '<interface[^>]*name="' "$f" | grep -Evq 'name="lo"'; then
+                        add_zone "$z"
+                      fi
+                      if grep -Eq '<source[[:space:]/>]' "$f"; then
+                        add_zone "$z"
+                      fi
+                    done
+                    if command -v nmcli >/dev/null 2>&1; then
+                      uuids=$(nmcli -g UUID connection show 2>/dev/null) || return 1
+                      for u in $uuids; do
+                        z=$(nmcli -g connection.zone connection show "$u" 2>/dev/null) || return 1
+                        add_zone "$z"
+                      done
+                    else
+                      for f in /etc/NetworkManager/system-connections/* /etc/sysconfig/network-scripts/ifcfg-*; do
+                        [ -f "$f" ] || continue
+                        z=$(sed -n 's/^[[:space:]]*zone[[:space:]]*=[[:space:]]*//p' "$f" | tail -1 | tr -d '"' | xargs || true)
+                        add_zone "$z"
+                      done
+                    fi
+                    echo "$zones"
+                  }
+
+                  # Allow the SSH ports in one zone, permanently, and check they
+                  # are allowed both permanently and at runtime. Prints nothing;
+                  # returns 1 when SSH is not confirmed as allowed.
+                  allow_ssh_in_zone() {
+                    local z=$1 p
+                    firewall-cmd --permanent --zone="$z" --get-target >/dev/null 2>&1 || return 1
+                    for p in $ssh_ports; do
+                      if [ "$p" = "22" ]; then
+                        if ! firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                           && ! firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-service=ssh >/dev/null 2>&1 || true
+                          ssh_reload=1
+                        fi
+                      else
+                        if ! firewall-cmd --permanent --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1; then
+                          firewall-cmd --permanent --zone="$z" --add-port="$p/tcp" >/dev/null 2>&1 || true
+                          ssh_reload=1
+                        fi
+                      fi
+                    done
+                    if [ "$ssh_reload" = 1 ]; then
+                      firewall-cmd --reload >/dev/null 2>&1 || return 1
+                      ssh_reload=0
+                    fi
+                    for p in $ssh_ports; do
+                      if [ "$p" = "22" ]; then
+                        if ! { firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                               || firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; }; then
+                          return 1
+                        fi
+                        if ! { firewall-cmd --zone="$z" --query-service=ssh >/dev/null 2>&1 \
+                               || firewall-cmd --zone="$z" --query-port=22/tcp >/dev/null 2>&1; }; then
+                          return 1
+                        fi
+                      else
+                        firewall-cmd --permanent --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1 || return 1
+                        firewall-cmd --zone="$z" --query-port="$p/tcp" >/dev/null 2>&1 || return 1
+                      fi
+                    done
+                    return 0
+                  }
+
+                  # Allow SSH in every zone that can carry it. Sets ssh_problem
+                  # to the reason when SSH cannot be confirmed as allowed.
+                  protect_ssh() {
+                    local z list
+                    ssh_problem=""
+                    ssh_reload=0
+                    [ -n "$ssh_ports" ] || return 0
+                    if [ "$ssh_unknown" = 1 ]; then
+                      ssh_problem="could not read the SSH ports"
+                      return 1
+                    fi
+                    if ! list=$(ssh_zones); then
+                      ssh_problem="could not work out which firewalld zones carry SSH"
+                      return 1
+                    fi
+                    for z in $list "$@"; do
+                      if ! allow_ssh_in_zone "$z"; then
+                        ssh_problem="SSH could not be confirmed as allowed in zone $z"
+                        return 1
+                      fi
+                    done
+                    return 0
+                  }
+                  ssh_ports="{{ ports }}"
+                  ssh_unknown={{ unknown }}
+
                   zones=()
                   while IFS= read -r line; do
                     [[ $line =~ ^([^[:space:]\(]+) ]] && zones+=("${BASH_REMATCH[1]}")
@@ -608,26 +973,23 @@
                     printf 'FAIL\t%s\n' "$(IFS='; '; echo "${bad[*]}")"
                     exit 0
                   fi
+                  # Allow SSH in every zone that can carry it before tightening
+                  # zone targets. Do not change any target if that cannot be confirmed.
+                  if ! protect_ssh; then
+                    printf 'FAIL\tzone targets were not changed: %s\n' "$ssh_problem"
+                    exit 0
+                  fi
                   for i in "${!bad_zones[@]}"; do
                     z="${bad_zones[$i]}"
                     tgt="${bad_targets[$i]}"
-                    for p in {{ __cis_fw_ssh_ports | map('quote') | join(' ') }}; do
-                      if [ "$p" = "22" ]; then
-                        if ! firewall-cmd --permanent --zone="$z" --query-service=ssh >/dev/null 2>&1 \
-                           && ! firewall-cmd --permanent --zone="$z" --query-port=22/tcp >/dev/null 2>&1; then
-                          firewall-cmd --permanent --zone="$z" --add-service=ssh >/dev/null
-                        fi
-                      else
-                        if ! firewall-cmd --permanent --zone="$z" --query-port="${p}/tcp" >/dev/null 2>&1; then
-                          firewall-cmd --permanent --zone="$z" --add-port="${p}/tcp" >/dev/null
-                        fi
-                      fi
-                    done
                     firewall-cmd --permanent --zone="$z" --set-target="$tgt" >/dev/null
                   done
                   firewall-cmd --reload >/dev/null
                   printf 'CHANGED\tupdated permanent target on: %s\n' "${bad_zones[*]}"
                 executable: /bin/bash
+              vars:
+                ports: "{{ __cis_fw_ssh_ports | join(' ') }}"
+                unknown: "{{ 1 if __cis_fw_ssh_unknown | bool else 0 }}"
               register: __cis_fw_zone_target
               changed_when: (__cis_fw_zone_target.stdout | default('')).startswith('CHANGED\t')
               check_mode: false

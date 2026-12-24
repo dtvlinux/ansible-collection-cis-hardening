@@ -312,3 +312,26 @@
           - "detail['4.1.9'] is search('nftables\\.service')"
           - fw_edge.stdout_lines[4] == 'enabled'
         fail_msg: "row={{ fw_edge_row | to_json }} audit={{ audit | to_json }} detail={{ detail | to_json }} host={{ fw_edge.stdout_lines }}"
+
+    - name: Read the SSH zone protection state (M14)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          nmcli -g connection.zone connection show cis0m14
+          firewall-cmd --get-zone-of-interface=cis0m14
+          firewall-cmd --permanent --zone=dmz --list-services
+          firewall-cmd --zone=dmz --list-services
+          firewall-cmd --permanent --zone=public --list-services
+        executable: /bin/bash
+      register: fw_m14
+      changed_when: false
+
+    - name: Check SSH is allowed in the non-default zone of an interface (M14)
+      ansible.builtin.assert:
+        that:
+          - fw_m14.stdout_lines[0] == 'dmz'
+          - fw_m14.stdout_lines[1] == 'dmz'
+          - "fw_m14.stdout_lines[2] is search('(^| )ssh( |$)')"
+          - "fw_m14.stdout_lines[3] is search('(^| )ssh( |$)')"
+          - "fw_m14.stdout_lines[4] is search('(^| )ssh( |$)')"
+        fail_msg: "{{ fw_m14.stdout_lines }}"

@@ -207,7 +207,9 @@ argument_specs:
         default: true
         description:
           - 'Allow the SSH ports read from C(sshd -T) before enabling firewalld (4.1.3), tightening an active zone target (4.1.4)
-            or setting the default zone to C(drop) (4.1.8).'
+            or setting the default zone to C(drop) (4.1.8), in every zone that can carry SSH.'
+          - 'If the role cannot confirm that SSH is allowed in all of those zones, it does not start or tighten firewalld and
+            reports the rule as C(failed).'
           - 'Set to C(false) only if your firewalld rules already allow SSH.'
       cis_firewalld_zone_target:
         type: str

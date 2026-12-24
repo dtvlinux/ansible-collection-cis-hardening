@@ -234,7 +234,13 @@
           firewall-cmd --get-zone-of-interface=lo
           firewall-cmd --permanent --get-zone-of-interface=lo
           firewall-cmd --permanent --zone=trusted --get-target
+          firewall-cmd --zone=trusted --list-rich-rules
+          echo ---
           firewall-cmd --permanent --zone=trusted --list-rich-rules
+          echo ---
+          firewall-cmd --zone=public --list-services
+          echo ---
+          firewall-cmd --permanent --zone=public --list-services
           firewall-cmd --list-all --zone=public | awk '/^[[:space:]]*target:/ { print $2; exit }'
           firewall-cmd --permanent --zone=public --get-target
         executable: /bin/bash
@@ -245,6 +251,11 @@
       vars:
         fw_row: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='status') }}"
         fw_detail: "{{ converge_report.rules | selectattr('id', 'match', '^4\\.') | items2dict(key_name='id', value_name='detail') }}"
+        fw_parts: "{{ fw.stdout.split('---') }}"
+        fw_rt_rules: "{{ fw_parts[1] | default('') }}"
+        fw_pm_rules: "{{ fw_parts[2] | default('') }}"
+        fw_rt_services: "{{ fw_parts[3] | default('') }}"
+        fw_pm_services: "{{ fw_parts[4] | default('') }}"
       ansible.builtin.assert:
         that:
           - fw_row['4.1.1'] == 'passed'
@@ -264,8 +275,12 @@
           - fw.stdout_lines[2] == 'trusted'
           - fw.stdout_lines[3] == 'trusted'
           - fw.stdout_lines[4] == 'ACCEPT'
-          - "fw.stdout is search('127\\.0\\.0\\.0/8')"
-          - "fw.stdout is search('::1')"
+          - "fw_rt_rules is search('127\\.0\\.0\\.0/8')"
+          - "fw_rt_rules is search('::1')"
+          - "fw_pm_rules is search('127\\.0\\.0\\.0/8')"
+          - "fw_pm_rules is search('::1')"
+          - "fw_rt_services is search('(^| )ssh( |$)')"
+          - "fw_pm_services is search('(^| )ssh( |$)')"
           - fw.stdout_lines[-2] == 'default'
           - fw.stdout_lines[-1] == 'default'
         fail_msg: "{{ fw_row | to_json }} {{ fw.stdout_lines }}"

@@ -75,9 +75,12 @@ cis_ntp_servers: []
 
 # firewalld settings (section 4.1). Before enabling firewalld, changing an
 # active zone target from ACCEPT or switching the default zone to drop, the
-# role allows the SSH ports that sshd is using (read from "sshd -T"). Set
-# cis_firewalld_allow_ssh to false only if your firewall rules already allow
-# SSH.
+# role allows the SSH ports that sshd is using (read from "sshd -T") in every
+# zone that can carry SSH: the default zone, active zones, zones with an
+# interface or source, and NetworkManager connection zones. If it cannot
+# confirm that SSH is allowed in all of them, it does not start or tighten
+# firewalld and reports the rule as failed. Set cis_firewalld_allow_ssh to
+# false only if your firewall rules already allow SSH.
 cis_firewalld_allow_ssh: true
 # Target set by cis_set_firewalld_zone_target (4.1.4) on any active
 # non-loopback zone whose target is ACCEPT: default, DROP or %%REJECT%%.

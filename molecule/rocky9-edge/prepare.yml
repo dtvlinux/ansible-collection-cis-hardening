@@ -135,6 +135,23 @@
         name: nftables.service
         enabled: true
 
+    # M14: a dummy interface whose NetworkManager connection is in zone dmz,
+    # which does not allow SSH by default. Before firewalld is started, the
+    # role must allow SSH in dmz as well as in the default zone.
+    - name: Add a dummy interface for the SSH zone test (M14)
+      ansible.builtin.command:
+        cmd: ip link add cis0m14 type dummy
+      changed_when: true
+
+    - name: Put the dummy interface connection in zone dmz (M14)
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          nmcli connection add type dummy ifname cis0m14 con-name cis0m14 connection.zone dmz >/dev/null
+          nmcli connection up cis0m14 >/dev/null
+        executable: /bin/bash
+      changed_when: true
+
     # A libvirt-style bridge: IP forwarding (3.3.1.2) must be skipped as in use.
     - name: Add a virbr9 bridge
       ansible.builtin.command:
