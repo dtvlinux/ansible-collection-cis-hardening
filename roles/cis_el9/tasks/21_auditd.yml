@@ -174,7 +174,7 @@
 - name: Write audit rules files (6.2.3.1 - 6.2.3.33)
   ansible.builtin.copy:
     dest: "/etc/audit/rules.d/{{ item.file }}"
-    content: >-
+    content: |
       {%- set present = __cis_audit_needs.results | default([])
             | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | map(attribute='item') | list -%}
       {%- for r in item.rules -%}

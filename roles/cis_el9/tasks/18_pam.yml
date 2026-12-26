@@ -111,6 +111,8 @@
       }
 
       if [ -n "$cur_prof" ] && [ "$check_ok" = "1" ]; then
+        # bash rejects an empty if body when all three feature toggles are off
+        :
         {% if __cis_rule_state['cis_enable_pam_faillock'].enabled %}
         enable_feat cis_enable_pam_faillock with-faillock
         {% endif %}
