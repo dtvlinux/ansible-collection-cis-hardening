@@ -139,7 +139,8 @@
         [ -f "$f" ] && grep -HPn '^\s*umask\s+' "$f" | sed 's/^/ROOTUMASK=/'
       done
       grep -HPn '^\s*umask\s+' /etc/profile /etc/profile.d/*.sh /etc/profile.d/sh.local /etc/bashrc /etc/bash.bashrc 2>/dev/null | sed 's/^/UMASK=/'
-      grep -HPn '^\s*([^#\n\r]+\s+)?TMOUT=' /etc/profile /etc/profile.d/*.sh /etc/profile.d/sh.local /etc/bashrc /etc/bash.bashrc 2>/dev/null | sed 's/^/TMOUT=/'
+      grep -HPn '^\s*([^#\n\r]+\s+)?TMOUT=' \
+        /etc/profile /etc/profile.d/*.sh /etc/profile.d/sh.local /etc/bashrc /etc/bash.bashrc 2>/dev/null | sed 's/^/TMOUT=/'
       true
     executable: /bin/bash
   register: __cis_env_check
@@ -174,7 +175,7 @@
   ansible.builtin.replace:
     path: "{{ item.0.path }}"
     regexp: '^(\s*)umask\s+0?[0-7]{3}\b(.*)$'
-    replace: "\1umask {{ cis_default_umask }}\2"
+    replace: "\\1umask {{ cis_default_umask }}\\2"
   loop: >-
     {{ (__cis_env.root | map(attribute='path') | unique | product(['cis_set_root_umask']) | list)
        + (__cis_env.sys | map(attribute='path') | unique | product(['cis_set_default_umask']) | list) }}

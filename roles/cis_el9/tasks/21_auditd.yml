@@ -125,7 +125,8 @@
             ('cis_set_auditd_disk_full_action', [cis_auditd_disk_full_action, cis_auditd_disk_error_action]),
             ('cis_set_auditd_space_left_action', [cis_auditd_space_left_action, cis_auditd_admin_space_left_action])]
             if __cis_rule_state[t].enabled and not has_mount and 'single' in vals -%}
-      {%- set ns.out = ns.out | combine({t: '/var/log/audit is not a separate mount and single is set; a full root disk can drop the host to single-user mode'}) -%}
+      {%- set ns.out = ns.out | combine({t: '/var/log/audit is not a separate mount and single is set; '
+            ~ 'a full root disk can drop the host to single-user mode'}) -%}
       {%- endfor -%}
       {{ ns.out }}
 
@@ -174,7 +175,8 @@
   ansible.builtin.copy:
     dest: "/etc/audit/rules.d/{{ item.file }}"
     content: >-
-      {%- set present = (__cis_audit_needs.results | default([]) | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | map(attribute='item') | list) -%}
+      {%- set present = __cis_audit_needs.results | default([])
+            | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | map(attribute='item') | list -%}
       {%- for r in item.rules -%}
       {%- if r is mapping -%}
       {%- if r.path in present -%}

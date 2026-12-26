@@ -23,18 +23,9 @@
           fi
           return
         fi
-        if python3 -c '
-import sys
-cur, req = sys.argv[1], sys.argv[2]
-try:
-    import rpm
-    def split_vr(s):
-        v, r = s.split("-", 1) if "-" in s else (s, "0")
-        return ("0", v, r)
-    sys.exit(0 if rpm.labelCompare(split_vr(cur), split_vr(req)) >= 0 else 1)
-except ImportError:
-    sys.exit(0)
-' "$cur" "$minver"; then
+        py_cmp='import sys, rpm; sv=lambda s:("0",*(s.split("-",1) if "-" in s else (s,"0"))); '
+        py_cmp+='sys.exit(0 if rpm.labelCompare(sv(sys.argv[1]),sv(sys.argv[2]))>=0 else 1)'
+        if python3 -c "$py_cmp" "$cur" "$minver"; then
           echo "PKG_OK=${toggle}:${pkg}-${cur}"
         else
           if [ "$audit" = "1" ]; then
@@ -185,7 +176,6 @@ except ImportError:
     or __cis_rule_state['cis_enable_pwquality_dictcheck'].enabled
     or __cis_rule_state['cis_set_pwquality_root'].enabled
   check_mode: "{{ __cis_audit }}"
-  ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 - name: Comment out conflicting pwquality settings in /etc/security/pwquality.conf (5.3.3.2)
   ansible.builtin.replace:
@@ -285,7 +275,10 @@ except ImportError:
       }
 
       # 5.3.2.2 pam_faillock
-      if [ "$as_valid" = "1" ] && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bpreauth\b'          && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bauthfail\b'          && both_match '^\h*account\h+.*\bpam_faillock\.so\b'; then
+      if [ "$as_valid" = "1" ] \
+        && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bpreauth\b' \
+        && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bauthfail\b' \
+        && both_match '^\h*account\h+.*\bpam_faillock\.so\b'; then
         echo "CHK_OK=cis_enable_pam_faillock"
       else
         echo "CHK_FAIL=cis_enable_pam_faillock:pam_faillock.so missing from system-auth/password-auth or authselect invalid"
@@ -306,30 +299,58 @@ except ImportError:
       fi
 
       # 5.3.2.5 pam_unix
-      if [ "$as_valid" = "1" ] && both_match '^\h*auth\h+.*\bpam_unix\.so\b'          && both_match '^\h*account\h+.*\bpam_unix\.so\b'          && both_match '^\h*password\h+.*\bpam_unix\.so\b'          && both_match '^\h*session\h+.*\bpam_unix\.so\b'; then
+      if [ "$as_valid" = "1" ] \
+        && both_match '^\h*auth\h+.*\bpam_unix\.so\b' \
+        && both_match '^\h*account\h+.*\bpam_unix\.so\b' \
+        && both_match '^\h*password\h+.*\bpam_unix\.so\b' \
+        && both_match '^\h*session\h+.*\bpam_unix\.so\b'; then
         echo "CHK_OK=cis_enable_pam_unix"
       else
         echo "CHK_FAIL=cis_enable_pam_unix:pam_unix.so missing from system-auth/password-auth or authselect invalid"
       fi
 
       # 5.3.3.1 inline faillock arg checks
-      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?deny\h*=\h*(0|[6-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_deny:weak deny= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_deny"
-      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?unlock_time\h*=\h*([1-9]|[1-9][0-9]|[1-8][0-9][0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_unlock_time:weak unlock_time= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_unlock_time"
-      grep -Piq -- '^\h*auth\h+([^#\n\r]+\h+)pam_faillock\.so\h+([^#\n\r]+\h+)?root_unlock_time\h*=\h*([1-9]|[1-5][0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_root:weak root_unlock_time= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_root"
+      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?deny\h*=\h*(0|[6-9]|[1-9][0-9]+)\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_faillock_deny:weak deny= argument on pam_faillock.so" \
+        || echo "CHK_OK=cis_set_faillock_deny"
+      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?unlock_time\h*=\h*([1-9]|[1-9][0-9]|[1-8][0-9][0-9])\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_faillock_unlock_time:weak unlock_time= argument on pam_faillock.so" \
+        || echo "CHK_OK=cis_set_faillock_unlock_time"
+      grep -Piq -- '^\h*auth\h+([^#\n\r]+\h+)pam_faillock\.so\h+([^#\n\r]+\h+)?root_unlock_time\h*=\h*([1-9]|[1-5][0-9])\b' "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_faillock_root:weak root_unlock_time= argument on pam_faillock.so" \
+        || echo "CHK_OK=cis_set_faillock_root"
 
       # 5.3.3.2 inline pwquality arg & dictcheck=0 checks
-      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?difok\h*=\h*[0-1]\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_difok:weak difok= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_difok"
-      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?minlen\h*=\h*([0-9]|1[0-3])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_minlen:weak minlen= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_minlen"
-      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxrepeat\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_maxrepeat:weak maxrepeat= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_maxrepeat"
-      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxsequence\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_maxsequence:weak maxsequence= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_maxsequence"
-      if grep -Psiq -- '^\h*dictcheck\h*=\h*0\b' /etc/security/pwquality.conf /etc/security/pwquality.conf.d/*.conf 2>/dev/null          || grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?dictcheck\h*=\h*0\b' "${files[@]}" 2>/dev/null; then
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?difok\h*=\h*[0-1]\b' "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_pwquality_difok:weak difok= on pam_pwquality.so" \
+        || echo "CHK_OK=cis_set_pwquality_difok"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?minlen\h*=\h*([0-9]|1[0-3])\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_pwquality_minlen:weak minlen= on pam_pwquality.so" \
+        || echo "CHK_OK=cis_set_pwquality_minlen"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxrepeat\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_pwquality_maxrepeat:weak maxrepeat= on pam_pwquality.so" \
+        || echo "CHK_OK=cis_set_pwquality_maxrepeat"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxsequence\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_pwquality_maxsequence:weak maxsequence= on pam_pwquality.so" \
+        || echo "CHK_OK=cis_set_pwquality_maxsequence"
+      if grep -Psiq -- '^\h*dictcheck\h*=\h*0\b' /etc/security/pwquality.conf /etc/security/pwquality.conf.d/*.conf 2>/dev/null \
+        || grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?dictcheck\h*=\h*0\b' \
+        "${files[@]}" 2>/dev/null; then
         echo "CHK_FAIL=cis_enable_pwquality_dictcheck:dictcheck = 0 found"
       else
         echo "CHK_OK=cis_enable_pwquality_dictcheck"
       fi
 
       # 5.3.3.3 pwhistory checks
-      grep -Piq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwhistory\.so\h+([^#\n\r]+\h+)?remember=(2[0-3]|1[0-9]|[0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwhistory_remember:weak remember= on pam_pwhistory.so" || echo "CHK_OK=cis_set_pwhistory_remember"
+      grep -Piq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwhistory\.so\h+([^#\n\r]+\h+)?remember=(2[0-3]|1[0-9]|[0-9])\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_set_pwhistory_remember:weak remember= on pam_pwhistory.so" \
+        || echo "CHK_OK=cis_set_pwhistory_remember"
       if both_match '^\h*password\h+([^#\n\r]+)\h+pam_pwhistory\.so\h+([^#\n\r]+\h+)?use_authtok\b'; then
         echo "CHK_OK=cis_set_pwhistory_use_authtok"
       else
@@ -337,8 +358,13 @@ except ImportError:
       fi
 
       # 5.3.3.4 pam_unix checks
-      grep -Piq -- '^\h*(auth|account|password|session)\h+(requisite|required|sufficient)\h+pam_unix\.so\h+([^#\n\r]+\h+)?nullok\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_remove_pam_unix_nullok:nullok present on pam_unix.so" || echo "CHK_OK=cis_remove_pam_unix_nullok"
-      grep -Piq -- '^\h*password\h+([^#\n\r]+\h+)?pam_unix\.so\h+([^#\n\r]+\h+)?remember=' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_remove_pam_unix_remember:remember= present on pam_unix.so" || echo "CHK_OK=cis_remove_pam_unix_remember"
+      grep -Piq -- '^\h*(auth|account|password|session)\h+(requisite|required|sufficient)\h+pam_unix\.so\h+([^#\n\r]+\h+)?nullok\b' \
+        "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_remove_pam_unix_nullok:nullok present on pam_unix.so" \
+        || echo "CHK_OK=cis_remove_pam_unix_nullok"
+      grep -Piq -- '^\h*password\h+([^#\n\r]+\h+)?pam_unix\.so\h+([^#\n\r]+\h+)?remember=' "${files[@]}" 2>/dev/null \
+        && echo "CHK_FAIL=cis_remove_pam_unix_remember:remember= present on pam_unix.so" \
+        || echo "CHK_OK=cis_remove_pam_unix_remember"
       if both_match '^\h*password\h+(requisite|required|sufficient)\h+pam_unix\.so(\h+[^#\n\r]+)?\h+(sha512|yescrypt)\b'; then
         echo "CHK_OK=cis_set_pam_unix_hashing"
       else

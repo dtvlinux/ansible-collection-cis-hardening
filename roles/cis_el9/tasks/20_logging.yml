@@ -50,7 +50,6 @@
     __cis_rule_state['cis_set_journald_forward_to_syslog'].enabled
     or (__cis_rule_state['cis_check_journald_rotation'].enabled and cis_journald_rotation | length > 0)
   check_mode: "{{ __cis_audit }}"
-  ignore_errors: "{{ cis_continue_on_error | bool }}"
 
 - name: Configure journald ForwardToSyslog=yes (6.1.1.3)
   ansible.builtin.copy:
@@ -156,7 +155,14 @@
         queue.type="LinkedList"
       )
       {% else %}
-      *.* action(type="omfwd" target="{{ cis_rsyslog_remote_host }}" port="{{ cis_rsyslog_remote_port }}" protocol="tcp" action.resumeRetryCount="-1" queue.type="LinkedList")
+      *.* action(
+        type="omfwd"
+        target="{{ cis_rsyslog_remote_host }}"
+        port="{{ cis_rsyslog_remote_port }}"
+        protocol="tcp"
+        action.resumeRetryCount="-1"
+        queue.type="LinkedList"
+      )
       {% endif %}
     owner: root
     group: root
@@ -184,8 +190,10 @@
           chown root:root "$f"
           chmod u-x,g-wx,o-rwx "$f"
         fi
-      done < <(find /etc/rsyslog.conf /etc/rsyslog.d -maxdepth 2 -type f \( -name 'rsyslog.conf' -o -name '*.conf' \) \( -perm /0137 -o ! -user root -o ! -group root \) -print0 2>/dev/null)
-      if [ "${#bad_rconf[@]}" -gt 0 ]; then
+      done < <(find /etc/rsyslog.conf /etc/rsyslog.d -maxdepth 2 -type f \
+        \( -name 'rsyslog.conf' -o -name '*.conf' \) \
+        \( -perm /0137 -o ! -user root -o ! -group root \) -print0 2>/dev/null)
+      if [ -n "${bad_rconf[0]:-}" ]; then
         printf 'RCONF_BAD=%s\n' "${bad_rconf[*]}"
       else
         echo 'RCONF_OK'
@@ -194,7 +202,10 @@
 
       # 6.1.2.6: rsyslog work directory (default /var/lib/rsyslog, root:root, 0700 or stricter)
       {% if __cis_rule_state['cis_set_rsyslog_work_dir_permissions'].enabled %}
-      wdir="$(grep -hPi '^\h*(\$WorkDirectory|global\(.*workDirectory\h*=)' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null | tail -n 1 | sed -E 's/.*workDirectory[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/I; s/^\$WorkDirectory[[:space:]]+//I' | awk '{print $1}')"
+      wdir="$(grep -hPi '^\h*(\$WorkDirectory|global\(.*workDirectory\h*=)' \
+        /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null | tail -n 1 \
+        | sed -E 's/.*workDirectory[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/I; s/^\$WorkDirectory[[:space:]]+//I' \
+        | awk '{print $1}')"
       wdir="${wdir:-/var/lib/rsyslog}"
       if [ -d "$wdir" ]; then
         if [ -n "$(find "$wdir" -maxdepth 0 -type d \( -perm /0077 -o ! -user root -o ! -group root \) 2>/dev/null)" ]; then
@@ -213,7 +224,9 @@
 
       # 6.1.2.7: rsyslog not configured as a log server
       {% if __cis_rule_state['cis_disable_rsyslog_log_server'].enabled %}
-      srv_hits="$(grep -HPi '^\h*([^#]*\b(imtcp|imudp|imptcp|imrelp)\b|\$ModLoad\h+(imtcp|imudp)|\$(InputTCPServerRun|UDPServerRun))' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
+      srv_hits="$(grep -HPi \
+        '^\h*([^#]*\b(imtcp|imudp|imptcp|imrelp)\b|\$ModLoad\h+(imtcp|imudp)|\$(InputTCPServerRun|UDPServerRun))' \
+        /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
       if [ -n "$srv_hits" ]; then
         echo "RSRV_BAD=$(tr '\n' '; ' <<< "$srv_hits" | cut -c1-200)"
       else
@@ -222,10 +235,12 @@
       {% endif %}
 
       # 6.1.2.11: TLS forwarding check (check if any forwarding action exists and whether it uses TLS)
-      fwd_hits="$(grep -HPi '^\h*[^#]*(type="omfwd"|@@?[a-z0-9\[])' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
+      fwd_hits="$(grep -HPi '^\h*[^#]*(type="omfwd"|@@?[a-z0-9\[])' \
+        /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
       if [ -n "$fwd_hits" ]; then
         echo "RFWD_PRESENT=1"
-        if grep -Piq 'StreamDriver="(gtls|ossl)"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null            && grep -Piq 'StreamDriverMode="1"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null; then
+        if grep -Piq 'StreamDriver="(gtls|ossl)"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null \
+           && grep -Piq 'StreamDriverMode="1"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null; then
           echo "RFWD_TLS_OK=1"
         else
           echo "RFWD_TLS_BAD=1"
@@ -240,7 +255,9 @@
       true
     executable: /bin/bash
   register: __cis_log_checks
-  changed_when: (not __cis_audit) and (('RCONF_BAD=' in __cis_log_checks.stdout) or ('RWDIR_BAD=' in __cis_log_checks.stdout))
+  changed_when: >-
+    (not __cis_audit)
+    and (('RCONF_BAD=' in __cis_log_checks.stdout) or ('RWDIR_BAD=' in __cis_log_checks.stdout))
   check_mode: false
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -324,7 +341,8 @@
       {%- set bad = __cis_logfile_access.stdout_lines -%}
       {%- set ns.out = ns.out + [{'toggle': 'cis_set_logfile_access',
             'status': ('failed' if __cis_audit else 'changed') if bad else 'passed',
-            'detail': (('not compliant: ' if __cis_audit else 'fixed ' ~ bad | length ~ ' log files: ') ~ bad[:20] | join('; ')) if bad else 'all /var/log files compliant'}] -%}
+            'detail': (('not compliant: ' if __cis_audit else 'fixed ' ~ bad | length ~ ' log files: ')
+                       ~ bad[:20] | join('; ')) if bad else 'all /var/log files compliant'}] -%}
       {%- endif -%}
       {{ ns.out }}
 

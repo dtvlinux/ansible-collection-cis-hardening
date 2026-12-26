@@ -60,7 +60,7 @@
               chmod u-wx,g-wx,o-rwx "$f"
             fi
           done < <(find /etc/sudoers /etc/sudoers.d -type f \( -perm /0337 -o ! -user root -o ! -group root \) -print0 2>/dev/null)
-          if [ "${#bad[@]}" -gt 0 ]; then
+          if [ -n "${bad[0]:-}" ]; then
             printf 'SUDOERS_BAD=%s\n' "${bad[*]}"
           else
             echo 'SUDOERS_OK'
