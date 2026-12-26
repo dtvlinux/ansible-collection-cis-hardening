@@ -107,6 +107,38 @@
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
+# Root's .bashrc can add directories after profile.d has run, for example
+# /root/.local/bin and /root/bin when they do not exist. Run the same cleanup
+# at the end of root's own startup files.
+- name: Drop bad entries from root's PATH after root's startup files (5.4.2.5)
+  ansible.builtin.blockinfile:
+    path: "{{ item }}"
+    marker: "# {mark} dtvlinux.cis_hardening root PATH (5.4.2.5)"
+    block: |
+      # Keep only existing directories in root's PATH, no empty entries or ".".
+      if [ "$(id -u)" -eq 0 ]; then
+        cis_path=
+        cis_ifs=$IFS
+        IFS=:
+        for cis_dir in $PATH; do
+          if [ -n "$cis_dir" ] && [ "$cis_dir" != . ] && [ -d "$cis_dir" ]; then
+            cis_path=${cis_path:+$cis_path:}$cis_dir
+          fi
+        done
+        IFS=$cis_ifs
+        PATH=$cis_path
+        export PATH
+        unset cis_path cis_ifs cis_dir
+      fi
+    create: false
+  loop: "{{ __cis_rp.dot | default([]) | map('regex_replace', ':.*$', '') | unique | list }}"
+  register: __cis_rp_dotfiles
+  when:
+    - __cis_rule_state['cis_set_root_path'].enabled
+    - __cis_rp.dot | default([]) | length > 0
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
 - name: Read the owner and mode of the root PATH directories (5.4.2.5)
   ansible.builtin.stat:
     path: "{{ item }}"
@@ -185,6 +217,9 @@
         toggles: [cis_set_root_path]
       - result: "{{ __cis_rp_profile }}"
         what: write {{ __cis_el9_root_path_file }}
+        toggles: [cis_set_root_path]
+      - result: "{{ __cis_rp_dotfiles }}"
+        what: clean root PATH after root's startup files
         toggles: [cis_set_root_path]
       - result: "{{ __cis_rp_dirs }}"
         what: make the PATH directory root owned and not group or other writable
