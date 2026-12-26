@@ -1,0 +1,425 @@
+---
+# PAM and authselect (5.3.1.1 - 5.3.3.4.4).
+# EL9 manages /etc/pam.d/system-auth and /etc/pam.d/password-auth through
+# authselect. Enabling with-faillock, with-pwhistory and without-nullok on the
+# active profile satisfies the PAM module rules without hand-editing generated
+# files. Config values go in /etc/security/faillock.conf,
+# /etc/security/pwquality.conf.d/50-cis.conf and /etc/security/pwhistory.conf.
+- name: Check and update PAM packages (5.3.1.1 - 5.3.1.3)
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      audit={{ '1' if __cis_audit else '0' }}
+      check_pkg() {
+        local toggle="$1" pkg="$2" minver="$3"
+        local cur
+        cur="$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$pkg" 2>/dev/null || true)"
+        if [ -z "$cur" ]; then
+          if [ "$audit" = "1" ]; then
+            echo "PKG_FAIL=${toggle}:${pkg} is not installed (need >= ${minver})"
+          else
+            dnf -y install "$pkg" >/dev/null 2>&1
+            echo "PKG_CHANGED=${toggle}:installed ${pkg}"
+          fi
+          return
+        fi
+        if python3 -c '
+import sys
+cur, req = sys.argv[1], sys.argv[2]
+try:
+    import rpm
+    def split_vr(s):
+        v, r = s.split("-", 1) if "-" in s else (s, "0")
+        return ("0", v, r)
+    sys.exit(0 if rpm.labelCompare(split_vr(cur), split_vr(req)) >= 0 else 1)
+except ImportError:
+    sys.exit(0)
+' "$cur" "$minver"; then
+          echo "PKG_OK=${toggle}:${pkg}-${cur}"
+        else
+          if [ "$audit" = "1" ]; then
+            echo "PKG_FAIL=${toggle}:${pkg}-${cur} is older than ${minver}"
+          else
+            dnf -y upgrade "$pkg" >/dev/null 2>&1
+            echo "PKG_CHANGED=${toggle}:upgraded ${pkg}"
+          fi
+        fi
+      }
+      {% if __cis_rule_state['cis_install_pam'].enabled %}
+      check_pkg cis_install_pam pam 1.5.1-14
+      {% endif %}
+      {% if __cis_rule_state['cis_install_authselect'].enabled %}
+      check_pkg cis_install_authselect authselect 1.2.6-1
+      {% endif %}
+      {% if __cis_rule_state['cis_install_libpwquality'].enabled %}
+      check_pkg cis_install_libpwquality libpwquality 1.4.4-8
+      {% endif %}
+      true
+    executable: /bin/bash
+  register: __cis_pam_pkgs
+  changed_when: (not __cis_audit) and ('PKG_CHANGED=' in __cis_pam_pkgs.stdout)
+  check_mode: false
+  when: >-
+    __cis_rule_state['cis_install_pam'].enabled
+    or __cis_rule_state['cis_install_authselect'].enabled
+    or __cis_rule_state['cis_install_libpwquality'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 5.3.2.1 - 5.3.2.5, 5.3.3.4.1: authselect profile and built-in features.
+- name: Configure authselect profile and features (5.3.2.1 - 5.3.2.5, 5.3.3.4.1)
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      audit={{ '1' if __cis_audit else '0' }}
+      default_prof={{ cis_authselect_profile | quote }}
+      changed_any=0
+
+      if ! command -v authselect >/dev/null 2>&1; then
+        echo "AUTHSELECT_MISSING=1"
+        exit 0
+      fi
+
+      cur_out="$(authselect current 2>/dev/null || true)"
+      cur_prof="$(awk '/^Profile ID:/{print $3}' <<< "$cur_out")"
+      check_ok=0
+      authselect check >/dev/null 2>&1 && check_ok=1
+
+      # 5.3.2.1: ensure active valid authselect profile
+      {% if __cis_rule_state['cis_enable_authselect_profile'].enabled %}
+      if [ -z "$cur_prof" ] || [ "$check_ok" = "0" ]; then
+        if [ "$audit" = "1" ]; then
+          echo "AS_FAIL=cis_enable_authselect_profile:no valid authselect profile active"
+        else
+          target="${cur_prof:-$default_prof}"
+          authselect select "$target" --force >/dev/null
+          authselect apply-changes >/dev/null
+          cur_out="$(authselect current 2>/dev/null || true)"
+          cur_prof="$(awk '/^Profile ID:/{print $3}' <<< "$cur_out")"
+          check_ok=1
+          changed_any=1
+          echo "AS_CHANGED=cis_enable_authselect_profile:selected and applied ${cur_prof}"
+        fi
+      else
+        echo "AS_OK=cis_enable_authselect_profile:active profile ${cur_prof} is valid"
+      fi
+      {% endif %}
+
+      enable_feat() {
+        local toggle="$1" feat="$2"
+        if grep -Fq -- "- ${feat}" <<< "$cur_out"; then
+          echo "AS_OK=${toggle}:feature ${feat} enabled"
+        elif [ "$audit" = "1" ]; then
+          echo "AS_FAIL=${toggle}:feature ${feat} is not enabled"
+        else
+          authselect enable-feature "$feat" >/dev/null
+          authselect apply-changes >/dev/null
+          cur_out="$(authselect current 2>/dev/null || true)"
+          changed_any=1
+          echo "AS_CHANGED=${toggle}:enabled ${feat}"
+        fi
+      }
+
+      if [ -n "$cur_prof" ] && [ "$check_ok" = "1" ]; then
+        {% if __cis_rule_state['cis_enable_pam_faillock'].enabled %}
+        enable_feat cis_enable_pam_faillock with-faillock
+        {% endif %}
+        {% if __cis_rule_state['cis_enable_pam_pwhistory'].enabled %}
+        enable_feat cis_enable_pam_pwhistory with-pwhistory
+        {% endif %}
+        {% if __cis_rule_state['cis_remove_pam_unix_nullok'].enabled %}
+        enable_feat cis_remove_pam_unix_nullok without-nullok
+        {% endif %}
+      fi
+      [ "$changed_any" = "1" ] && echo "AS_ANY_CHANGED=1"
+      true
+    executable: /bin/bash
+  register: __cis_authselect
+  changed_when: (not __cis_audit) and ('AS_ANY_CHANGED=1' in __cis_authselect.stdout)
+  check_mode: false
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 5.3.3.1.1 - 5.3.3.1.3: /etc/security/faillock.conf
+- name: Configure /etc/security/faillock.conf (5.3.3.1.1 - 5.3.3.1.3)
+  ansible.builtin.lineinfile:
+    path: /etc/security/faillock.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - toggle: cis_set_faillock_deny
+      regexp: '^\s*#?\s*deny\s*='
+      line: "deny = {{ cis_faillock_deny }}"
+    - toggle: cis_set_faillock_unlock_time
+      regexp: '^\s*#?\s*unlock_time\s*='
+      line: "unlock_time = {{ cis_faillock_unlock_time }}"
+    - toggle: cis_set_faillock_root
+      regexp: '^\s*#?\s*even_deny_root\b'
+      line: "even_deny_root"
+    - toggle: cis_set_faillock_root
+      regexp: '^\s*#?\s*root_unlock_time\s*='
+      line: "root_unlock_time = {{ cis_faillock_root_unlock_time }}"
+  loop_control:
+    label: "{{ item.line }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_faillock_conf
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 5.3.3.2.1 - 5.3.3.2.7: /etc/security/pwquality.conf.d/50-cis.conf
+- name: Ensure /etc/security/pwquality.conf.d exists (5.3.3.2)
+  ansible.builtin.file:
+    path: /etc/security/pwquality.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: >-
+    __cis_rule_state['cis_set_pwquality_difok'].enabled
+    or __cis_rule_state['cis_set_pwquality_minlen'].enabled
+    or __cis_rule_state['cis_set_pwquality_complexity'].enabled
+    or __cis_rule_state['cis_set_pwquality_maxrepeat'].enabled
+    or __cis_rule_state['cis_set_pwquality_maxsequence'].enabled
+    or __cis_rule_state['cis_enable_pwquality_dictcheck'].enabled
+    or __cis_rule_state['cis_set_pwquality_root'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Comment out conflicting pwquality settings in /etc/security/pwquality.conf (5.3.3.2)
+  ansible.builtin.replace:
+    path: /etc/security/pwquality.conf
+    regexp: '^(\s*{{ item.key }}\s*=.*)$'
+    replace: '# \1'
+  loop:
+    - { toggle: cis_set_pwquality_difok, key: difok }
+    - { toggle: cis_set_pwquality_minlen, key: minlen }
+    - { toggle: cis_set_pwquality_complexity, key: minclass }
+    - { toggle: cis_set_pwquality_maxrepeat, key: maxrepeat }
+    - { toggle: cis_set_pwquality_maxsequence, key: maxsequence }
+    - { toggle: cis_enable_pwquality_dictcheck, key: dictcheck }
+  loop_control:
+    label: "{{ item.key }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pwquality_base
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure /etc/security/pwquality.conf.d/50-cis.conf (5.3.3.2.1 - 5.3.3.2.7)
+  ansible.builtin.lineinfile:
+    path: /etc/security/pwquality.conf.d/50-cis.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - toggle: cis_set_pwquality_difok
+      regexp: '^\s*difok\s*='
+      line: "difok = {{ cis_pwquality_difok }}"
+    - toggle: cis_set_pwquality_minlen
+      regexp: '^\s*minlen\s*='
+      line: "minlen = {{ cis_pwquality_minlen }}"
+    - toggle: cis_set_pwquality_complexity
+      regexp: '^\s*minclass\s*='
+      line: "minclass = {{ cis_pwquality_minclass }}"
+    - toggle: cis_set_pwquality_maxrepeat
+      regexp: '^\s*maxrepeat\s*='
+      line: "maxrepeat = {{ cis_pwquality_maxrepeat }}"
+    - toggle: cis_set_pwquality_maxsequence
+      regexp: '^\s*maxsequence\s*='
+      line: "maxsequence = {{ cis_pwquality_maxsequence }}"
+    - toggle: cis_enable_pwquality_dictcheck
+      regexp: '^\s*dictcheck\s*='
+      line: "dictcheck = 1"
+    - toggle: cis_set_pwquality_root
+      regexp: '^\s*enforce_for_root\b'
+      line: "enforce_for_root"
+  loop_control:
+    label: "{{ item.line }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pwquality_conf
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 5.3.3.3.1 - 5.3.3.3.2: /etc/security/pwhistory.conf
+- name: Configure /etc/security/pwhistory.conf (5.3.3.3.1 - 5.3.3.3.2)
+  ansible.builtin.lineinfile:
+    path: /etc/security/pwhistory.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - toggle: cis_set_pwhistory_remember
+      regexp: '^\s*#?\s*remember\s*='
+      line: "remember = {{ cis_pwhistory_remember }}"
+    - toggle: cis_set_pwhistory_root
+      regexp: '^\s*#?\s*enforce_for_root\b'
+      line: "enforce_for_root"
+  loop_control:
+    label: "{{ item.line }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_pwhistory_conf
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# Verify effective PAM files (/etc/pam.d/system-auth and /etc/pam.d/password-auth)
+# for all 5.3.2 and 5.3.3 module and argument checks.
+- name: Verify effective PAM configuration (5.3.2 - 5.3.3)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      files=(/etc/pam.d/system-auth /etc/pam.d/password-auth)
+      as_valid=0
+      command -v authselect >/dev/null 2>&1 && authselect check >/dev/null 2>&1 && as_valid=1
+      echo "AS_VALID=$as_valid"
+
+      both_match() {
+        local pat="$1"
+        grep -Pq -- "$pat" /etc/pam.d/system-auth 2>/dev/null && grep -Pq -- "$pat" /etc/pam.d/password-auth 2>/dev/null
+      }
+
+      # 5.3.2.2 pam_faillock
+      if [ "$as_valid" = "1" ] && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bpreauth\b'          && both_match '^\h*auth\h+.*\bpam_faillock\.so\b.*\bauthfail\b'          && both_match '^\h*account\h+.*\bpam_faillock\.so\b'; then
+        echo "CHK_OK=cis_enable_pam_faillock"
+      else
+        echo "CHK_FAIL=cis_enable_pam_faillock:pam_faillock.so missing from system-auth/password-auth or authselect invalid"
+      fi
+
+      # 5.3.2.3 pam_pwquality
+      if [ "$as_valid" = "1" ] && both_match '^\h*password\h+(requisite|required)\h+pam_pwquality\.so\b'; then
+        echo "CHK_OK=cis_enable_pam_pwquality"
+      else
+        echo "CHK_FAIL=cis_enable_pam_pwquality:pam_pwquality.so missing from system-auth/password-auth or authselect invalid"
+      fi
+
+      # 5.3.2.4 pam_pwhistory
+      if [ "$as_valid" = "1" ] && both_match '^\h*password\h+(requisite|required)\h+pam_pwhistory\.so\b'; then
+        echo "CHK_OK=cis_enable_pam_pwhistory"
+      else
+        echo "CHK_FAIL=cis_enable_pam_pwhistory:pam_pwhistory.so missing from system-auth/password-auth or authselect invalid"
+      fi
+
+      # 5.3.2.5 pam_unix
+      if [ "$as_valid" = "1" ] && both_match '^\h*auth\h+.*\bpam_unix\.so\b'          && both_match '^\h*account\h+.*\bpam_unix\.so\b'          && both_match '^\h*password\h+.*\bpam_unix\.so\b'          && both_match '^\h*session\h+.*\bpam_unix\.so\b'; then
+        echo "CHK_OK=cis_enable_pam_unix"
+      else
+        echo "CHK_FAIL=cis_enable_pam_unix:pam_unix.so missing from system-auth/password-auth or authselect invalid"
+      fi
+
+      # 5.3.3.1 inline faillock arg checks
+      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?deny\h*=\h*(0|[6-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_deny:weak deny= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_deny"
+      grep -Piq -- '^\h*auth\h+(requisite|required|sufficient)\h+pam_faillock\.so\h+([^#\n\r]+\h+)?unlock_time\h*=\h*([1-9]|[1-9][0-9]|[1-8][0-9][0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_unlock_time:weak unlock_time= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_unlock_time"
+      grep -Piq -- '^\h*auth\h+([^#\n\r]+\h+)pam_faillock\.so\h+([^#\n\r]+\h+)?root_unlock_time\h*=\h*([1-9]|[1-5][0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_faillock_root:weak root_unlock_time= argument on pam_faillock.so" || echo "CHK_OK=cis_set_faillock_root"
+
+      # 5.3.3.2 inline pwquality arg & dictcheck=0 checks
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?difok\h*=\h*[0-1]\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_difok:weak difok= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_difok"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?minlen\h*=\h*([0-9]|1[0-3])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_minlen:weak minlen= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_minlen"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxrepeat\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_maxrepeat:weak maxrepeat= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_maxrepeat"
+      grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?maxsequence\h*=\h*(0|[4-9]|[1-9][0-9]+)\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwquality_maxsequence:weak maxsequence= on pam_pwquality.so" || echo "CHK_OK=cis_set_pwquality_maxsequence"
+      if grep -Psiq -- '^\h*dictcheck\h*=\h*0\b' /etc/security/pwquality.conf /etc/security/pwquality.conf.d/*.conf 2>/dev/null          || grep -Psiq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwquality\.so\h+([^#\n\r]+\h+)?dictcheck\h*=\h*0\b' "${files[@]}" 2>/dev/null; then
+        echo "CHK_FAIL=cis_enable_pwquality_dictcheck:dictcheck = 0 found"
+      else
+        echo "CHK_OK=cis_enable_pwquality_dictcheck"
+      fi
+
+      # 5.3.3.3 pwhistory checks
+      grep -Piq -- '^\h*password\h+(requisite|required|sufficient)\h+pam_pwhistory\.so\h+([^#\n\r]+\h+)?remember=(2[0-3]|1[0-9]|[0-9])\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_set_pwhistory_remember:weak remember= on pam_pwhistory.so" || echo "CHK_OK=cis_set_pwhistory_remember"
+      if both_match '^\h*password\h+([^#\n\r]+)\h+pam_pwhistory\.so\h+([^#\n\r]+\h+)?use_authtok\b'; then
+        echo "CHK_OK=cis_set_pwhistory_use_authtok"
+      else
+        echo "CHK_FAIL=cis_set_pwhistory_use_authtok:pam_pwhistory.so missing use_authtok in system-auth or password-auth"
+      fi
+
+      # 5.3.3.4 pam_unix checks
+      grep -Piq -- '^\h*(auth|account|password|session)\h+(requisite|required|sufficient)\h+pam_unix\.so\h+([^#\n\r]+\h+)?nullok\b' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_remove_pam_unix_nullok:nullok present on pam_unix.so" || echo "CHK_OK=cis_remove_pam_unix_nullok"
+      grep -Piq -- '^\h*password\h+([^#\n\r]+\h+)?pam_unix\.so\h+([^#\n\r]+\h+)?remember=' "${files[@]}" 2>/dev/null         && echo "CHK_FAIL=cis_remove_pam_unix_remember:remember= present on pam_unix.so" || echo "CHK_OK=cis_remove_pam_unix_remember"
+      if both_match '^\h*password\h+(requisite|required|sufficient)\h+pam_unix\.so(\h+[^#\n\r]+)?\h+(sha512|yescrypt)\b'; then
+        echo "CHK_OK=cis_set_pam_unix_hashing"
+      else
+        echo "CHK_FAIL=cis_set_pam_unix_hashing:pam_unix.so missing sha512/yescrypt in system-auth or password-auth"
+      fi
+      if both_match '^\h*password\h+([^#\n\r]+)\h+pam_unix\.so\h+([^#\n\r]+\h+)?use_authtok\b'; then
+        echo "CHK_OK=cis_set_pam_unix_use_authtok"
+      else
+        echo "CHK_FAIL=cis_set_pam_unix_use_authtok:pam_unix.so missing use_authtok in system-auth or password-auth"
+      fi
+      true
+    executable: /bin/bash
+  register: __cis_pam_verify
+  changed_when: false
+  check_mode: false
+
+- name: Record PAM package, authselect and verification results (5.3)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for l in __cis_pam_pkgs.stdout_lines | default([]) -%}
+      {%- if l.startswith('PKG_OK=') -%}
+      {%- set t, d = l[7:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': d}] -%}
+      {%- elif l.startswith('PKG_CHANGED=') -%}
+      {%- set t, d = l[12:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'changed', 'detail': d}] -%}
+      {%- elif l.startswith('PKG_FAIL=') -%}
+      {%- set t, d = l[9:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': d}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if 'AUTHSELECT_MISSING=1' in (__cis_authselect.stdout_lines | default([])) -%}
+      {%- for t in ['cis_enable_authselect_profile', 'cis_enable_pam_faillock', 'cis_enable_pam_pwquality',
+                    'cis_enable_pam_pwhistory', 'cis_enable_pam_unix', 'cis_remove_pam_unix_nullok']
+            if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': 'authselect command is not installed'}] -%}
+      {%- endfor -%}
+      {%- else -%}
+      {%- for l in __cis_authselect.stdout_lines | default([]) -%}
+      {%- if l.startswith('AS_OK=') -%}
+      {%- set t, d = l[6:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': d}] -%}
+      {%- elif l.startswith('AS_CHANGED=') -%}
+      {%- set t, d = l[11:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'changed', 'detail': d}] -%}
+      {%- elif l.startswith('AS_FAIL=') -%}
+      {%- set t, d = l[8:].split(':', 1) -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': d}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {%- for l in __cis_pam_verify.stdout_lines | default([]) -%}
+      {%- if l.startswith('CHK_FAIL=') -%}
+      {%- set t, d = l[9:].split(':', 1) -%}
+      {%- if __cis_rule_state[t].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed', 'detail': d}] -%}
+      {%- endif -%}
+      {%- elif l.startswith('CHK_OK=') -%}
+      {%- set t = l[7:] -%}
+      {%- if __cis_rule_state[t].enabled and t in [
+            'cis_enable_pam_pwquality', 'cis_enable_pam_unix',
+            'cis_set_pwhistory_use_authtok', 'cis_remove_pam_unix_remember',
+            'cis_set_pam_unix_hashing', 'cis_set_pam_unix_use_authtok'] -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': 'verified in /etc/pam.d/system-auth and password-auth'}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Record PAM config file results (5.3.3)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_faillock_conf }}"
+        what: update /etc/security/faillock.conf
+      - result: "{{ __cis_pwquality_base }}"
+        what: comment out conflicting line in /etc/security/pwquality.conf
+      - result: "{{ __cis_pwquality_conf }}"
+        what: update /etc/security/pwquality.conf.d/50-cis.conf
+      - result: "{{ __cis_pwhistory_conf }}"
+        what: update /etc/security/pwhistory.conf
