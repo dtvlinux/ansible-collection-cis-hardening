@@ -2519,6 +2519,8 @@ __cis_el9_login_defs:
   - {toggle: cis_set_login_defs_umask, key: UMASK, value: "{{ cis_default_umask }}"}
 __cis_el9_umask_file: /etc/profile.d/50-cis_umask.sh
 __cis_el9_tmout_file: /etc/profile.d/50-cis_tmout.sh
+# 5.4.2.5. zz so it runs after the profile.d scripts that change PATH.
+__cis_el9_root_path_file: /etc/profile.d/zz-cis_hardening-root-path.sh
 
 # auditd (6.2).
 __cis_el9_grub_params:
