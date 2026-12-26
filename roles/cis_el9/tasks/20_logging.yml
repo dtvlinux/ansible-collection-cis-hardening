@@ -1,0 +1,360 @@
+---
+# Logging: journald (6.1.1.1 - 6.1.1.5), rsyslog (6.1.2.1 - 6.1.2.14),
+# and /var/log permissions (6.1.3.1).
+- name: Install rsyslog and TLS driver packages (6.1.2.1, 6.1.2.10)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages:
+      - toggle: cis_install_rsyslog
+        packages: [rsyslog]
+        state: present
+      - toggle: cis_install_rsyslog_tls_driver
+        packages: ["{{ cis_rsyslog_tls_driver_package }}"]
+        state: present
+
+- name: Unmask and start systemd-journald (6.1.1.1)
+  ansible.builtin.systemd_service:
+    name: systemd-journald.service
+    masked: false
+    state: started
+  register: __cis_journald_svc
+  when: __cis_rule_state['cis_enable_journald'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Stop and mask systemd-journal-remote units (6.1.1.2)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    masked: true
+  loop:
+    - systemd-journal-remote.socket
+    - systemd-journal-remote.service
+  register: __cis_journal_remote
+  when:
+    - __cis_rule_state['cis_disable_journal_remote'].enabled
+    - item in ansible_facts.services
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Ensure /etc/systemd/journald.conf.d exists (6.1.1.3, 6.1.1.4)
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: >-
+    __cis_rule_state['cis_set_journald_forward_to_syslog'].enabled
+    or (__cis_rule_state['cis_check_journald_rotation'].enabled and cis_journald_rotation | length > 0)
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure journald ForwardToSyslog=yes (6.1.1.3)
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/60-cis-forward.conf
+    content: |
+      # CIS 6.1.1.3 - forward journald logs to rsyslog
+      [Journal]
+      ForwardToSyslog=yes
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_journald_fwd
+  notify: Restart journald
+  when: __cis_rule_state['cis_set_journald_forward_to_syslog'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure journald rotation when cis_journald_rotation is set (6.1.1.4)
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/60-cis-rotation.conf
+    content: |
+      # CIS 6.1.1.4 - journald rotation
+      [Journal]
+      {% for k, v in cis_journald_rotation.items() %}
+      {{ k }}={{ v }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cis_journald_rot
+  notify: Restart journald
+  when:
+    - __cis_rule_state['cis_check_journald_rotation'].enabled
+    - cis_journald_rotation | length > 0
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Enable and start rsyslog (6.1.2.2)
+  ansible.builtin.systemd_service:
+    name: rsyslog.service
+    enabled: true
+    state: started
+  register: __cis_rsyslog_svc
+  when:
+    - __cis_rule_state['cis_enable_rsyslog'].enabled
+    - "'rsyslog' in ansible_facts.packages or __cis_rule_state['cis_install_rsyslog'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Ensure /etc/rsyslog.d directory permissions (6.1.2.5)
+  ansible.builtin.file:
+    path: /etc/rsyslog.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: __cis_rsyslog_d_dir
+  when: __cis_rule_state['cis_set_rsyslog_d_permissions'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure rsyslog FileCreateMode 0640 (6.1.2.3)
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/60-cis-filemode.conf
+    content: |
+      # CIS 6.1.2.3 - rsyslog log file creation mode
+      $FileCreateMode 0640
+    owner: root
+    group: root
+    mode: "0640"
+  register: __cis_rsyslog_fmode
+  notify: Restart rsyslog
+  when:
+    - __cis_rule_state['cis_set_rsyslog_file_create_mode'].enabled
+    - "'rsyslog' in ansible_facts.packages or __cis_rule_state['cis_install_rsyslog'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure rsyslog remote forwarding when cis_rsyslog_remote_host is set (6.1.2.9, 6.1.2.11 - 6.1.2.13)
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/60-cis-remote.conf
+    content: |
+      # CIS 6.1.2.9 / 6.1.2.11 - remote rsyslog forwarding
+      {% if __cis_rule_state['cis_enable_rsyslog_tls_forwarding'].enabled %}
+      global(
+        DefaultNetstreamDriver="{{ cis_rsyslog_tls_driver }}"
+        DefaultNetstreamDriverCAFile="{{ cis_rsyslog_ca_file }}"
+      {% if cis_rsyslog_cert_file | length > 0 and cis_rsyslog_key_file | length > 0 %}
+        DefaultNetstreamDriverCertFile="{{ cis_rsyslog_cert_file }}"
+        DefaultNetstreamDriverKeyFile="{{ cis_rsyslog_key_file }}"
+      {% endif %}
+      )
+      *.* action(
+        type="omfwd"
+        target="{{ cis_rsyslog_remote_host }}"
+        port="{{ cis_rsyslog_remote_port }}"
+        protocol="tcp"
+        StreamDriver="{{ cis_rsyslog_tls_driver }}"
+        StreamDriverMode="1"
+        StreamDriverAuthMode="x509/name"
+        StreamDriverPermittedPeers="{{ cis_rsyslog_permitted_peers | default(cis_rsyslog_remote_host, true) }}"
+        action.resumeRetryCount="-1"
+        queue.type="LinkedList"
+      )
+      {% else %}
+      *.* action(type="omfwd" target="{{ cis_rsyslog_remote_host }}" port="{{ cis_rsyslog_remote_port }}" protocol="tcp" action.resumeRetryCount="-1" queue.type="LinkedList")
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0640"
+  register: __cis_rsyslog_remote
+  notify: Restart rsyslog
+  when:
+    - cis_rsyslog_remote_host | length > 0
+    - __cis_rule_state['cis_set_rsyslog_remote_host'].enabled or __cis_rule_state['cis_enable_rsyslog_tls_forwarding'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check and fix rsyslog permissions and audit logging configuration (6.1.1.3 - 6.1.1.5, 6.1.2.4, 6.1.2.6 - 6.1.2.14)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      audit={{ '1' if __cis_audit else '0' }}
+
+      # 6.1.2.4: /etc/rsyslog.conf and /etc/rsyslog.d/*.conf (root:root, 0640 or stricter)
+      {% if __cis_rule_state['cis_set_rsyslog_conf_permissions'].enabled %}
+      bad_rconf=()
+      while IFS= read -r -d '' f; do
+        bad_rconf+=("$f")
+        if [ "$audit" = "0" ]; then
+          chown root:root "$f"
+          chmod u-x,g-wx,o-rwx "$f"
+        fi
+      done < <(find /etc/rsyslog.conf /etc/rsyslog.d -maxdepth 2 -type f \( -name 'rsyslog.conf' -o -name '*.conf' \) \( -perm /0137 -o ! -user root -o ! -group root \) -print0 2>/dev/null)
+      if [ "${#bad_rconf[@]}" -gt 0 ]; then
+        printf 'RCONF_BAD=%s\n' "${bad_rconf[*]}"
+      else
+        echo 'RCONF_OK'
+      fi
+      {% endif %}
+
+      # 6.1.2.6: rsyslog work directory (default /var/lib/rsyslog, root:root, 0700 or stricter)
+      {% if __cis_rule_state['cis_set_rsyslog_work_dir_permissions'].enabled %}
+      wdir="$(grep -hPi '^\h*(\$WorkDirectory|global\(.*workDirectory\h*=)' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null | tail -n 1 | sed -E 's/.*workDirectory[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/I; s/^\$WorkDirectory[[:space:]]+//I' | awk '{print $1}')"
+      wdir="${wdir:-/var/lib/rsyslog}"
+      if [ -d "$wdir" ]; then
+        if [ -n "$(find "$wdir" -maxdepth 0 -type d \( -perm /0077 -o ! -user root -o ! -group root \) 2>/dev/null)" ]; then
+          if [ "$audit" = "0" ]; then
+            chown root:root "$wdir"
+            chmod go-rwx "$wdir"
+          fi
+          echo "RWDIR_BAD=$wdir"
+        else
+          echo "RWDIR_OK=$wdir"
+        fi
+      else
+        echo "RWDIR_OK=$wdir (absent)"
+      fi
+      {% endif %}
+
+      # 6.1.2.7: rsyslog not configured as a log server
+      {% if __cis_rule_state['cis_disable_rsyslog_log_server'].enabled %}
+      srv_hits="$(grep -HPi '^\h*([^#]*\b(imtcp|imudp|imptcp|imrelp)\b|\$ModLoad\h+(imtcp|imudp)|\$(InputTCPServerRun|UDPServerRun))' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
+      if [ -n "$srv_hits" ]; then
+        echo "RSRV_BAD=$(tr '\n' '; ' <<< "$srv_hits" | cut -c1-200)"
+      else
+        echo "RSRV_OK"
+      fi
+      {% endif %}
+
+      # 6.1.2.11: TLS forwarding check (check if any forwarding action exists and whether it uses TLS)
+      fwd_hits="$(grep -HPi '^\h*[^#]*(type="omfwd"|@@?[a-z0-9\[])' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null || true)"
+      if [ -n "$fwd_hits" ]; then
+        echo "RFWD_PRESENT=1"
+        if grep -Piq 'StreamDriver="(gtls|ossl)"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null            && grep -Piq 'StreamDriverMode="1"' /etc/rsyslog.conf /etc/rsyslog.d/*.conf 2>/dev/null; then
+          echo "RFWD_TLS_OK=1"
+        else
+          echo "RFWD_TLS_BAD=1"
+        fi
+      else
+        echo "RFWD_PRESENT=0"
+      fi
+
+      # 6.1.1.3 effective check
+      eff_fwd="$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -Pi '^\h*ForwardToSyslog\h*=' | tail -n 1 || true)"
+      echo "JFWD_EFF=$eff_fwd"
+      true
+    executable: /bin/bash
+  register: __cis_log_checks
+  changed_when: (not __cis_audit) and (('RCONF_BAD=' in __cis_log_checks.stdout) or ('RWDIR_BAD=' in __cis_log_checks.stdout))
+  check_mode: false
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 6.1.3.1: /var/log file permissions.
+- name: Check and fix /var/log file permissions (6.1.3.1)
+  ansible.builtin.script:
+    cmd: cis_logfile_access.sh {{ 'check' if __cis_audit else 'fix' }}
+  register: __cis_logfile_access
+  changed_when: (not __cis_audit) and (__cis_logfile_access.stdout_lines | length > 0)
+  check_mode: false
+  when: __cis_rule_state['cis_set_logfile_access'].enabled
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record logging checks (6.1)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set lines = __cis_log_checks.stdout_lines | default([]) -%}
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- if __cis_rule_state['cis_disable_journal_remote'].enabled
+            and 'systemd-journal-remote.socket' not in ansible_facts.services
+            and 'systemd-journal-remote.service' not in ansible_facts.services -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_disable_journal_remote', 'status': 'passed', 'detail': 'systemd-journal-remote is not installed'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_check_journald_rotation'].enabled and cis_journald_rotation | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_journald_rotation', 'status': 'manual',
+            'detail': 'review journald rotation settings or set cis_journald_rotation'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_check_journald_file_access'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_journald_file_access', 'status': 'manual',
+            'detail': 'review /usr/lib/tmpfiles.d/systemd.conf and /etc/tmpfiles.d/systemd.conf journald file modes'}] -%}
+      {%- endif -%}
+      {%- for t, pfx, label in [
+            ('cis_set_rsyslog_conf_permissions', 'RCONF_BAD=', 'rsyslog config permissions'),
+            ('cis_set_rsyslog_work_dir_permissions', 'RWDIR_BAD=', 'rsyslog work directory permissions')]
+            if __cis_rule_state[t].enabled -%}
+      {%- set hit = lines | select('match', '^' ~ pfx) | first | default('') -%}
+      {%- if hit -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed' if __cis_audit else 'changed',
+            'detail': ('would fix ' if __cis_audit else 'fixed ') ~ label ~ ': ' ~ hit[pfx | length:]}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'passed', 'detail': label ~ ' compliant'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if __cis_rule_state['cis_disable_rsyslog_log_server'].enabled -%}
+      {%- set hit = lines | select('match', '^RSRV_BAD=') | first | default('') -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_disable_rsyslog_log_server', 'status': 'failed' if hit else 'passed',
+            'detail': ('remote input configured: ' ~ hit[9:]) if hit else 'rsyslog is not configured as a log server'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_rsyslog_rules'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_rsyslog_rules', 'status': 'manual',
+            'detail': 'review /etc/rsyslog.conf and /etc/rsyslog.d/*.conf logging rules against site policy'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_rsyslog_remote_host'].enabled and cis_rsyslog_remote_host | length == 0 -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_rsyslog_remote_host', 'status': 'manual',
+            'detail': 'set cis_rsyslog_remote_host to forward logs to a remote log host'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_enable_rsyslog_tls_forwarding'].enabled -%}
+      {%- if 'RFWD_TLS_OK=1' in lines -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_enable_rsyslog_tls_forwarding', 'status': 'passed', 'detail': 'rsyslog remote forwarding uses TLS'}] -%}
+      {%- elif 'RFWD_TLS_BAD=1' in lines -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_enable_rsyslog_tls_forwarding', 'status': 'failed',
+            'detail': 'rsyslog remote forwarding is configured without TLS'}] -%}
+      {%- else -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_enable_rsyslog_tls_forwarding', 'status': 'manual',
+            'detail': 'no remote log forwarding configured; set cis_rsyslog_remote_host to enable TLS forwarding'}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_rsyslog_tls_ca_cert'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_rsyslog_tls_ca_cert', 'status': 'manual',
+            'detail': 'verify TLS CA certificate ' ~ cis_rsyslog_ca_file ~ ' for remote rsyslog forwarding'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_rsyslog_tls_client_cert'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_rsyslog_tls_client_cert', 'status': 'manual',
+            'detail': 'set cis_rsyslog_cert_file and cis_rsyslog_key_file for mutual TLS forwarding if required'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_check_logrotate'].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_logrotate', 'status': 'manual',
+            'detail': 'review /etc/logrotate.conf and /etc/logrotate.d/* against site policy'}] -%}
+      {%- endif -%}
+      {%- if __cis_rule_state['cis_set_logfile_access'].enabled and __cis_logfile_access.stdout_lines is defined -%}
+      {%- set bad = __cis_logfile_access.stdout_lines -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_set_logfile_access',
+            'status': ('failed' if __cis_audit else 'changed') if bad else 'passed',
+            'detail': (('not compliant: ' if __cis_audit else 'fixed ' ~ bad | length ~ ' log files: ') ~ bad[:20] | join('; ')) if bad else 'all /var/log files compliant'}] -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Record logging task results (6.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_journald_svc }}"
+        what: start systemd-journald
+        toggles: [cis_enable_journald]
+      - result: "{{ __cis_journal_remote }}"
+        what: stop and mask systemd-journal-remote
+        toggles: [cis_disable_journal_remote]
+      - result: "{{ __cis_journald_fwd }}"
+        what: set ForwardToSyslog=yes
+        toggles: [cis_set_journald_forward_to_syslog]
+      - result: "{{ __cis_journald_rot }}"
+        what: configure journald rotation
+        toggles: [cis_check_journald_rotation]
+      - result: "{{ __cis_rsyslog_svc }}"
+        what: enable and start rsyslog
+        toggles: [cis_enable_rsyslog]
+      - result: "{{ __cis_rsyslog_d_dir }}"
+        what: set permissions on /etc/rsyslog.d
+        toggles: [cis_set_rsyslog_d_permissions]
+      - result: "{{ __cis_rsyslog_fmode }}"
+        what: set rsyslog FileCreateMode 0640
+        toggles: [cis_set_rsyslog_file_create_mode]
+      - result: "{{ __cis_rsyslog_remote }}"
+        what: configure remote rsyslog forwarding
+        toggles: [cis_set_rsyslog_remote_host]

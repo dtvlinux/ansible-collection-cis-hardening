@@ -1,0 +1,129 @@
+---
+# AIDE (6.3.1 - 6.3.4).
+- name: Install aide (6.3.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages:
+      - toggle: cis_install_aide
+        packages: [aide]
+        state: present
+
+- name: Configure AIDE to monitor audit tools (6.3.3)
+  ansible.builtin.lineinfile:
+    path: /etc/aide.conf
+    regexp: '^\s*/usr/sbin/{{ item }}\s'
+    line: "/usr/sbin/{{ item }} p+i+n+u+g+s+b+acl+xattrs+sha512"
+  loop: "{{ __cis_el9_audit_tools }}"
+  register: __cis_aide_tools
+  when:
+    - __cis_rule_state['cis_set_aide_audit_tools'].enabled
+    - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Configure AIDE report_url (6.3.4)
+  ansible.builtin.lineinfile:
+    path: /etc/aide.conf
+    regexp: '^\s*report_url\s*=\s*syslog:'
+    line: "report_url={{ cis_aide_report_url }}"
+  register: __cis_aide_report_url
+  when:
+    - __cis_rule_state['cis_set_aide_report_url'].enabled
+    - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Create aidecheck.service and aidecheck.timer (6.3.2)
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - dest: /etc/systemd/system/aidecheck.service
+      content: |
+        [Unit]
+        Description=Aide Check
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/sbin/aide --check
+
+        [Install]
+        WantedBy=multi-user.target
+    - dest: /etc/systemd/system/aidecheck.timer
+      content: |
+        [Unit]
+        Description=Aide check every day at 5AM
+
+        [Timer]
+        OnCalendar=*-*-* 05:00:00
+        Unit=aidecheck.service
+
+        [Install]
+        WantedBy=multi-user.target
+  loop_control:
+    label: "{{ item.dest }}"
+  register: __cis_aide_units
+  notify: Reload systemd-daemon
+  when: __cis_rule_state['cis_enable_aide_check'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Reload systemd before enabling aidecheck.timer (6.3.2)
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when:
+    - not __cis_audit
+    - __cis_aide_units is changed
+
+- name: Enable and start aidecheck.timer (6.3.2)
+  ansible.builtin.systemd_service:
+    name: aidecheck.timer
+    enabled: true
+    state: started
+  register: __cis_aide_timer
+  when: __cis_rule_state['cis_enable_aide_check'].enabled
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Build the AIDE database when missing (6.3.1)
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      aide --init
+      mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+    creates: /var/lib/aide/aide.db.gz
+    executable: /bin/bash
+  register: __cis_aide_init
+  when:
+    - __cis_rule_state['cis_install_aide'].enabled
+    - cis_aide_init | bool
+    - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record AIDE results (6.3)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_aide_init }}"
+        what: build the AIDE database
+        toggles: [cis_install_aide]
+      - result: "{{ __cis_aide_units }}"
+        what: install aidecheck systemd units
+        toggles: [cis_enable_aide_check]
+      - result: "{{ __cis_aide_timer }}"
+        what: enable aidecheck.timer
+        toggles: [cis_enable_aide_check]
+      - result: "{{ __cis_aide_tools }}"
+        what: update /etc/aide.conf for audit tools
+        toggles: [cis_set_aide_audit_tools]
+      - result: "{{ __cis_aide_report_url }}"
+        what: set report_url in /etc/aide.conf
+        toggles: [cis_set_aide_report_url]

@@ -1,0 +1,311 @@
+---
+# auditd (6.2.1.1 - 6.2.4.10). All level 2.
+- name: Install audit packages (6.2.1.1)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: packages.yml
+  vars:
+    __cis_packages:
+      - toggle: cis_install_auditd
+        packages: [audit, audit-libs]
+        state: present
+
+- name: Unmask, enable and start auditd (6.2.1.4)
+  ansible.builtin.systemd_service:
+    name: auditd.service
+    masked: false
+    enabled: true
+    state: started
+  register: __cis_auditd_svc
+  when:
+    - __cis_rule_state['cis_enable_auditd'].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 6.2.1.2 (audit=1) and 6.2.1.3 (audit_backlog_limit): EL9 uses grubby for
+# BLS boot entries and /etc/default/grub for future kernels.
+- name: Check and set audit kernel parameters with grubby (6.2.1.2, 6.2.1.3)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      audit={{ '1' if __cis_audit else '0' }}
+      key={{ item.key | quote }}
+      val={{ item.value | string | quote }}
+      missing=0
+      if command -v grubby >/dev/null 2>&1; then
+        # Check every kernel args= line
+        if grubby --info=ALL 2>/dev/null | grep -E '^args=' | grep -vqE "(^|[[:space:]\"])${key}=${val}([[:space:]\"]|$)"; then
+          missing=1
+        fi
+      fi
+      if [ "$missing" = "1" ]; then
+        if [ "$audit" = "0" ]; then
+          grubby --update-kernel ALL --args "${key}=${val}"
+          echo "GRUBBY_CHANGED"
+        else
+          echo "GRUBBY_MISSING"
+        fi
+      else
+        echo "GRUBBY_OK"
+      fi
+    executable: /bin/bash
+  loop: "{{ __cis_el9_grub_params }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_grubby_params
+  changed_when: (not __cis_audit) and ('GRUBBY_CHANGED' in __cis_grubby_params.stdout)
+  check_mode: false
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set audit kernel parameters in GRUB_CMDLINE_LINUX (6.2.1.2, 6.2.1.3)
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX=".*?)\b{{ item.key }}=[^\s"]*'
+    replace: '\g<1>{{ item.key }}={{ item.value }}'
+  loop: "{{ __cis_el9_grub_params }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_grub_param_set
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Add audit kernel parameters to GRUB_CMDLINE_LINUX (6.2.1.2, 6.2.1.3)
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^GRUB_CMDLINE_LINUX="(?![^"]*\b{{ item.key }}=)\s*([^"]*?)\s*"$'
+    replace: 'GRUB_CMDLINE_LINUX="\1 {{ item.key }}={{ item.value }}"'
+  loop: "{{ __cis_el9_grub_params }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: __cis_rule_state[item.toggle].enabled
+  register: __cis_grub_param_add
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Set auditd.conf options (6.2.2.1 - 6.2.2.4, 6.2.4.4)
+  ansible.builtin.lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: '^\s*#?\s*{{ item.key }}\s*='
+    line: "{{ item.key }} = {{ item.value }}"
+  loop: "{{ __cis_el9_auditd_conf }}"
+  loop_control:
+    label: "{{ item.key }} = {{ item.value }}"
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+  register: __cis_auditd_conf
+  notify: Reload auditd
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Check the auditd actions against the values CIS expects (6.2.2.3, 6.2.2.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for t, key, val, ok in [
+            ('cis_set_auditd_disk_full_action', 'disk_full_action', cis_auditd_disk_full_action, ['halt', 'single']),
+            ('cis_set_auditd_disk_full_action', 'disk_error_action', cis_auditd_disk_error_action, ['syslog', 'single', 'halt']),
+            ('cis_set_auditd_space_left_action', 'space_left_action', cis_auditd_space_left_action, ['email', 'exec', 'single', 'halt']),
+            ('cis_set_auditd_space_left_action', 'admin_space_left_action', cis_auditd_admin_space_left_action, ['single', 'halt'])]
+            if __cis_rule_state[t].enabled and ('audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled) and val not in ok -%}
+      {%- set ns.out = ns.out + [{'toggle': t, 'status': 'failed',
+            'detail': key ~ ' is ' ~ val ~ '; CIS expects ' ~ ok | join(', ')}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Warn when single is set and /var/log/audit is not a separate mount (6.2.2.3, 6.2.2.4)
+  ansible.builtin.set_fact:
+    __cis_warnings: >-
+      {%- set has_mount = ansible_facts.mounts | selectattr('mount', 'equalto', '/var/log/audit') | list | length > 0 -%}
+      {%- set ns = namespace(out=__cis_warnings) -%}
+      {%- for t, vals in [
+            ('cis_set_auditd_disk_full_action', [cis_auditd_disk_full_action, cis_auditd_disk_error_action]),
+            ('cis_set_auditd_space_left_action', [cis_auditd_space_left_action, cis_auditd_admin_space_left_action])]
+            if __cis_rule_state[t].enabled and not has_mount and 'single' in vals -%}
+      {%- set ns.out = ns.out | combine({t: '/var/log/audit is not a separate mount and single is set; a full root disk can drop the host to single-user mode'}) -%}
+      {%- endfor -%}
+      {{ ns.out }}
+
+- name: Read UID_MIN and audit lock state (6.2.3)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      awk '/^\s*UID_MIN/ {print "UID_MIN=" $2}' /etc/login.defs
+      auditctl -s 2>/dev/null | grep -q '^enabled 2' && echo "LOCKED=1" || echo "LOCKED=0"
+    executable: /bin/bash
+  register: __cis_audit_env
+  changed_when: false
+  check_mode: false
+  when: "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+
+- name: Set UID_MIN and audit lock facts (6.2.3)
+  ansible.builtin.set_fact:
+    __cis_uid_min: "{{ (__cis_audit_env.stdout_lines | default([]) | select('match', '^UID_MIN=') | first | default('UID_MIN=1000'))[8:] }}"
+    __cis_audit_locked: "{{ 'LOCKED=1' in (__cis_audit_env.stdout_lines | default([])) }}"
+
+# Find setuid/setgid binaries on local filesystems for 6.2.3.10.
+- name: Find privileged binaries for audit rules (6.2.3.10)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      findmnt -rnk -o TARGET,OPTIONS | awk '$2 !~ /noexec|nosuid/ {print $1}' | while IFS= read -r m; do
+        find "$m" -xdev -perm /6000 -type f 2>/dev/null
+      done | sort -u
+    executable: /bin/bash
+  register: __cis_privileged
+  changed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_audit_privileged'].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+
+- name: Check optional paths watched by audit rules (6.2.3)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ __cis_el9_audit_rules | selectattr('needs', 'defined') | map(attribute='needs') | flatten | unique | list }}"
+  register: __cis_audit_needs
+  check_mode: false
+  when: "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+
+- name: Write audit rules files (6.2.3.1 - 6.2.3.33)
+  ansible.builtin.copy:
+    dest: "/etc/audit/rules.d/{{ item.file }}"
+    content: >-
+      {%- set present = (__cis_audit_needs.results | default([]) | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | map(attribute='item') | list) -%}
+      {%- for r in item.rules -%}
+      {%- if r is mapping -%}
+      {%- if r.path in present -%}
+      {{ r.rule | replace('UID_MIN', __cis_uid_min) }}
+      {% endif -%}
+      {%- else -%}
+      {{ r | replace('UID_MIN', __cis_uid_min) }}
+      {% endif -%}
+      {%- endfor -%}
+    owner: root
+    group: root
+    mode: "0640"
+  loop: >-
+    {{ __cis_el9_audit_rules
+       + ([{'toggle': 'cis_audit_privileged', 'file': '50-privileged.rules',
+            'rules': __cis_privileged.stdout_lines | default([])
+              | map('regex_replace', '^', '-a always,exit -F path=')
+              | map('regex_replace', '$', ' -F perm=x -F auid>=UID_MIN -F auid!=unset -k privileged')
+              | list}]) }}
+  loop_control:
+    label: "{{ item.file }}"
+  when:
+    - __cis_rule_state[item.toggle].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+    - item.rules | length > 0
+  register: __cis_audit_rules
+  notify: Load audit rules
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 6.2.3.34: -c continues loading audit rules regardless of errors.
+- name: Load audit rules regardless of errors (6.2.3.34)
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/10-cis-continue.rules
+    content: "-c\n"
+    owner: root
+    group: root
+    mode: "0640"
+  register: __cis_audit_continue
+  when:
+    - __cis_rule_state['cis_audit_load_on_errors'].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+  notify: Load audit rules
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+# 6.2.3.35: -e 2 locks the rules until the next boot.
+- name: Make the audit configuration immutable (6.2.3.35)
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/99-finalize.rules
+    content: "-e 2\n"
+    owner: root
+    group: root
+    mode: "0640"
+  register: __cis_audit_immutable
+  when:
+    - __cis_rule_state['cis_set_audit_immutable'].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+  notify: Load audit rules
+  check_mode: "{{ __cis_audit }}"
+  ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Compare the loaded audit rules with the files (6.2.3.36)
+  ansible.builtin.command:
+    cmd: augenrules --check
+  register: __cis_augenrules_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - __cis_rule_state['cis_check_audit_rules_loaded'].enabled
+    - "'audit' in ansible_facts.packages or __cis_rule_state['cis_install_auditd'].enabled"
+
+- name: Audit file access (6.2.4.1 - 6.2.4.10)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: file_access.yml
+  vars:
+    __cis_file_access: "{{ __cis_el9_audit_access }}"
+
+- name: Record auditd checks (6.2)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for r in __cis_grubby_params.results | default([]) if not r.skipped | default(false) -%}
+      {%- if 'GRUBBY_MISSING' in (r.stdout | default('')) -%}
+      {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'failed',
+            'detail': r.item.key ~ '=' ~ r.item.value ~ ' is missing from grubby kernel args'}] -%}
+      {%- elif 'GRUBBY_CHANGED' in (r.stdout | default('')) -%}
+      {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'changed',
+            'detail': 'added ' ~ r.item.key ~ '=' ~ r.item.value ~ ' with grubby, a reboot is needed'}] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if __cis_audit_locked | default(false) and not __cis_audit -%}
+      {%- for r in __cis_audit_rules.results | default([]) if r.changed | default(false) -%}
+      {%- set ns.out = ns.out + [{'toggle': r.item.toggle, 'status': 'changed',
+            'detail': 'the audit rules are immutable, a reboot is needed to load ' ~ r.item.file}] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {%- if __cis_augenrules_check.stdout is defined -%}
+      {%- set ns.out = ns.out + [{'toggle': 'cis_check_audit_rules_loaded',
+            'status': 'passed' if __cis_augenrules_check.rc == 0 else ('failed' if __cis_audit else 'changed'),
+            'detail': 'augenrules --check: ' ~ (__cis_augenrules_check.stdout ~ ' ' ~ __cis_augenrules_check.stderr) | trim}] -%}
+      {%- endif -%}
+      {%- if 'audit' not in ansible_facts.packages and not __cis_rule_state['cis_install_auditd'].enabled -%}
+      {%- for rule in __cis_el9_rules if rule.id is match('6\.2\.(1\.4|[23]\.)') and __cis_rule_state[rule.toggle].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': rule.toggle, 'status': 'failed', 'detail': 'audit package is not installed'}] -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: Record auditd results (6.2)
+  ansible.builtin.import_role:
+    name: dtvlinux.cis_hardening.cis_common
+    tasks_from: record.yml
+  vars:
+    __cis_results:
+      - result: "{{ __cis_auditd_svc }}"
+        what: enable and start auditd
+        toggles: [cis_enable_auditd]
+      - result: "{{ __cis_grub_param_set }}"
+        what: set the parameter in GRUB_CMDLINE_LINUX, a reboot is needed
+      - result: "{{ __cis_grub_param_add }}"
+        what: add the parameter to GRUB_CMDLINE_LINUX, a reboot is needed
+      - result: "{{ __cis_auditd_conf }}"
+        what: update /etc/audit/auditd.conf
+      - result: "{{ __cis_audit_rules }}"
+        what: write the audit rules
+      - result: "{{ __cis_audit_continue }}"
+        what: write 10-cis-continue.rules
+        toggles: [cis_audit_load_on_errors]
+      - result: "{{ __cis_audit_immutable }}"
+        what: write 99-finalize.rules, later rule changes need a reboot
+        toggles: [cis_set_audit_immutable]
