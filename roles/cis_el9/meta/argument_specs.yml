@@ -11,9 +11,7 @@ argument_specs:
       - If you do not set a toggle, O(cis_level) and O(cis_profile) decide. Set it to C(true) to always run the rule, or to C(false) to
         never run it.
       - Both modes end with a report that lists every rule and its result.
-      - The role has rule tasks for section 1 (initial setup), section 2 (services), section 3 (network) and section 4 (host based firewall).
-        The rules in sections 5 to 7 have no tasks in
-        this version. They are reported as skipped, with the detail "no result, the task did not run" for a rule that is on, and are not checked.
+      - The role covers all seven sections of the CIS Rocky Linux 9 Benchmark v3.0.1 (367 rules).
       - Rocky Linux 9 is the only supported distribution. The role stops at the start on any other system.
     author:
       - Michael Lucraft (@dtvlinux)
@@ -254,6 +252,293 @@ argument_specs:
         default: all
         description:
           - 'Value set for C(LogDenied) by C(cis_enable_firewalld_log_denied) (4.1.10, level 2).'
+      cis_allow_connection_lockout:
+        type: bool
+        default: false
+        description:
+          - 'When C(false), the role stops before making any change if an enabled rule would lock out the account Ansible connects as.'
+          - 'Set C(true) to apply the rules anyway and record a warning in the report.'
+      cis_sshd_banner_file:
+        type: str
+        default: /etc/issue.net
+        description:
+          - 'Path written to the sshd C(Banner) option (5.1.9).'
+      cis_sshd_client_alive_interval:
+        type: int
+        default: 15
+        description:
+          - 'Seconds between sshd client alive probes (5.1.10). Must be greater than 0.'
+      cis_sshd_client_alive_count_max:
+        type: int
+        default: 3
+        description:
+          - 'Unanswered client alive probes allowed before sshd closes the connection (5.1.10). Must be greater than 0.'
+      cis_sshd_login_grace_time:
+        type: int
+        default: 60
+        description:
+          - 'Seconds a user has to authenticate before sshd disconnects (5.1.15). 1 to 60.'
+      cis_sshd_log_level:
+        type: str
+        choices: [VERBOSE, INFO]
+        default: VERBOSE
+        description:
+          - 'sshd C(LogLevel) value (5.1.16).'
+      cis_sshd_max_auth_tries:
+        type: int
+        default: 4
+        description:
+          - 'Maximum authentication attempts per SSH connection (5.1.17). 4 or less.'
+      cis_sshd_max_startups:
+        type: str
+        default: "10:30:60"
+        description:
+          - 'sshd C(MaxStartups) value (5.1.18), C(10:30:60) or more restrictive.'
+      cis_sshd_max_sessions:
+        type: int
+        default: 10
+        description:
+          - 'Maximum open sessions per SSH connection (5.1.19). 10 or less.'
+      cis_sshd_allow_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Users allowed to log in over SSH (5.1.8). Include the Ansible connecting account when set.'
+      cis_sshd_allow_groups:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Groups allowed to log in over SSH (5.1.8). Include a group of the Ansible connecting account when set.'
+      cis_sudo_logfile:
+        type: str
+        default: /var/log/sudo.log
+        description:
+          - 'Custom sudo log file path (5.2.5).'
+      cis_sudo_timestamp_timeout:
+        type: int
+        default: 15
+        description:
+          - 'Minutes sudo caches authentication before prompting again (5.2.10). 15 or less.'
+      cis_sudo_timestamp_type:
+        type: str
+        choices: [tty, ppid, kernel]
+        default: tty
+        description:
+          - 'sudo authentication timestamp scope (5.2.11). Must not be C(global).'
+      cis_sudo_passwordless_exempt_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Users allowed to keep NOPASSWD or !authenticate entries in sudoers (5.2.6, 5.2.7).'
+      cis_sudo_passwordless_exempt_groups:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Groups allowed to keep NOPASSWD or !authenticate entries in sudoers (5.2.6, 5.2.7).'
+      cis_su_group:
+        type: str
+        default: sugroup
+        description:
+          - 'Empty group allowed to run C(su) via C(pam_wheel.so) (5.2.12).'
+      cis_authselect_profile:
+        type: str
+        default: sssd
+        description:
+          - 'Default authselect profile selected when no valid profile is active (5.3.2.1).'
+      cis_faillock_deny:
+        type: int
+        default: 5
+        description:
+          - 'Failed login attempts before faillock locks the account (5.3.3.1.1). 1 to 5.'
+      cis_faillock_unlock_time:
+        type: int
+        default: 900
+        description:
+          - 'Seconds before a locked account unlocks (5.3.3.1.2). 0 (manual unlock) or 900 or more.'
+      cis_faillock_root_unlock_time:
+        type: int
+        default: 60
+        description:
+          - 'Seconds before a locked root account unlocks when root lockout is enabled (5.3.3.1.3). 60 or more.'
+      cis_pwquality_difok:
+        type: int
+        default: 2
+        description:
+          - 'Minimum characters in a new password that must differ from the old password (5.3.3.2.1).'
+      cis_pwquality_minlen:
+        type: int
+        default: 14
+        description:
+          - 'Minimum password length in characters (5.3.3.2.2).'
+      cis_pwquality_minclass:
+        type: int
+        default: 4
+        description:
+          - 'Minimum number of character classes required in a password (5.3.3.2.3).'
+      cis_pwquality_maxrepeat:
+        type: int
+        default: 3
+        description:
+          - 'Maximum consecutive identical characters allowed in a password (5.3.3.2.4).'
+      cis_pwquality_maxsequence:
+        type: int
+        default: 3
+        description:
+          - 'Maximum sequential characters allowed in a password (5.3.3.2.5).'
+      cis_pwhistory_remember:
+        type: int
+        default: 24
+        description:
+          - 'Number of previous passwords remembered by pam_pwhistory (5.3.3.3.1).'
+      cis_pass_max_days:
+        type: int
+        default: 365
+        description:
+          - 'Maximum password age in days (5.4.1.1).'
+      cis_pass_min_days:
+        type: int
+        default: 1
+        description:
+          - 'Minimum days between password changes (5.4.1.2).'
+      cis_pass_warn_age:
+        type: int
+        default: 7
+        description:
+          - 'Days before password expiration to warn the user (5.4.1.3).'
+      cis_encrypt_method:
+        type: str
+        choices: [YESCRYPT, SHA512]
+        default: YESCRYPT
+        description:
+          - 'Password hashing algorithm written to C(/etc/login.defs) (5.4.1.4).'
+      cis_inactive_days:
+        type: int
+        default: 45
+        description:
+          - 'Days after password expiration before an account is locked (5.4.1.5).'
+      cis_password_aging_existing_users:
+        type: bool
+        default: false
+        description:
+          - 'When C(true), run C(chage) on existing local users whose password aging does not meet 5.4.1.'
+      cis_password_aging_exclude_users:
+        type: list
+        elements: str
+        default: []
+        description:
+          - 'Additional accounts excluded from C(chage) updates when O(cis_password_aging_existing_users=true).'
+      cis_shell_timeout:
+        type: int
+        default: 900
+        description:
+          - 'Idle shell timeout in seconds (C(TMOUT), 5.4.3.2). 1 to 900.'
+      cis_default_umask:
+        type: str
+        default: "027"
+        description:
+          - 'Default user and root file creation mask (5.4.2.6, 5.4.3.3, 5.4.3.4). C(027) or more restrictive.'
+      cis_journald_rotation:
+        type: dict
+        default: {}
+        description:
+          - 'Optional key/value pairs written to C(/etc/systemd/journald.conf.d/60-cis-rotation.conf) (6.1.1.4).'
+      cis_rsyslog_remote_host:
+        type: str
+        default: ""
+        description:
+          - 'Remote log server hostname or address for rsyslog forwarding (6.1.2.9, 6.1.2.11).'
+      cis_rsyslog_remote_port:
+        type: int
+        default: 6514
+        description:
+          - 'Port used for remote rsyslog forwarding (6.1.2.9, 6.1.2.11).'
+      cis_rsyslog_tls_driver_package:
+        type: str
+        choices: [rsyslog-gnutls, rsyslog-openssl]
+        default: rsyslog-gnutls
+        description:
+          - 'Package installed for rsyslog TLS forwarding (6.1.2.10).'
+      cis_rsyslog_tls_driver:
+        type: str
+        choices: [gtls, ossl]
+        default: gtls
+        description:
+          - 'rsyslog TLS stream driver name (6.1.2.11).'
+      cis_rsyslog_ca_file:
+        type: str
+        default: /etc/pki/tls/certs/ca-bundle.crt
+        description:
+          - 'CA certificate file used for rsyslog TLS forwarding (6.1.2.12).'
+      cis_rsyslog_cert_file:
+        type: str
+        default: ""
+        description:
+          - 'Optional client certificate file for mutual TLS rsyslog forwarding (6.1.2.13).'
+      cis_rsyslog_key_file:
+        type: str
+        default: ""
+        description:
+          - 'Optional client private key file for mutual TLS rsyslog forwarding (6.1.2.13).'
+      cis_rsyslog_permitted_peers:
+        type: str
+        default: ""
+        description:
+          - 'Permitted peer name for rsyslog TLS forwarding; defaults to O(cis_rsyslog_remote_host).'
+      cis_audit_backlog_limit:
+        type: int
+        default: 8192
+        description:
+          - 'Kernel C(audit_backlog_limit) parameter (6.2.1.3). 8192 or more.'
+      cis_auditd_max_log_file:
+        type: int
+        default: 8
+        description:
+          - 'Maximum audit log file size in MB (6.2.2.1).'
+      cis_auditd_disk_full_action:
+        type: str
+        choices: [single, halt]
+        default: single
+        description:
+          - 'auditd C(disk_full_action) setting (6.2.2.3).'
+      cis_auditd_disk_error_action:
+        type: str
+        choices: [syslog, single, halt]
+        default: syslog
+        description:
+          - 'auditd C(disk_error_action) setting (6.2.2.3).'
+      cis_auditd_space_left_action:
+        type: str
+        choices: [email, exec, single, halt]
+        default: email
+        description:
+          - 'auditd C(space_left_action) setting (6.2.2.4).'
+      cis_auditd_admin_space_left_action:
+        type: str
+        choices: [single, halt]
+        default: single
+        description:
+          - 'auditd C(admin_space_left_action) setting (6.2.2.4).'
+      cis_aide_init:
+        type: bool
+        default: true
+        description:
+          - 'Build the AIDE database when C(/var/lib/aide/aide.db.gz) does not exist (6.3.1).'
+      cis_aide_report_url:
+        type: str
+        default: "syslog:LOG_LOCAL0"
+        description:
+          - 'AIDE C(report_url) directive written to C(/etc/aide.conf) (6.3.4).'
+      cis_unowned_files_exclude_paths:
+        type: list
+        elements: str
+        default:
+          - /var/lib/private
+        description:
+          - 'Paths excluded from the unowned files check (7.1.12).'
       cis_disable_cramfs:
         type: bool
         description:

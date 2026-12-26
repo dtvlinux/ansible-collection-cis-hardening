@@ -99,6 +99,76 @@ cis_firewalld_remove_ports: []
 # all, unicast, broadcast or multicast.
 cis_firewalld_log_denied: all
 
+# SSH server settings (section 5.1).
+cis_sshd_banner_file: /etc/issue.net
+cis_sshd_client_alive_interval: 15
+cis_sshd_client_alive_count_max: 3
+cis_sshd_login_grace_time: 60
+cis_sshd_log_level: VERBOSE
+cis_sshd_max_auth_tries: 4
+cis_sshd_max_startups: "10:30:60"
+cis_sshd_max_sessions: 10
+cis_sshd_allow_users: []
+cis_sshd_allow_groups: []
+
+# sudo settings (section 5.2).
+cis_sudo_logfile: /var/log/sudo.log
+cis_sudo_timestamp_timeout: 15
+cis_sudo_timestamp_type: tty
+cis_sudo_passwordless_exempt_users: []
+cis_sudo_passwordless_exempt_groups: []
+cis_su_group: sugroup
+
+# PAM and authselect settings (section 5.3).
+cis_authselect_profile: sssd
+cis_faillock_deny: 5
+cis_faillock_unlock_time: 900
+cis_faillock_root_unlock_time: 60
+cis_pwquality_difok: 2
+cis_pwquality_minlen: 14
+cis_pwquality_minclass: 4
+cis_pwquality_maxrepeat: 3
+cis_pwquality_maxsequence: 3
+cis_pwhistory_remember: 24
+
+# Password aging and accounts (section 5.4).
+cis_pass_max_days: 365
+cis_pass_min_days: 1
+cis_pass_warn_age: 7
+cis_encrypt_method: YESCRYPT
+cis_inactive_days: 45
+cis_password_aging_existing_users: false
+cis_password_aging_exclude_users: []
+cis_shell_timeout: 900
+cis_default_umask: "027"
+
+# Logging (section 6.1).
+cis_journald_rotation: {}
+cis_rsyslog_remote_host: ""
+cis_rsyslog_remote_port: 6514
+cis_rsyslog_tls_driver_package: rsyslog-gnutls
+cis_rsyslog_tls_driver: gtls
+cis_rsyslog_ca_file: /etc/pki/tls/certs/ca-bundle.crt
+cis_rsyslog_cert_file: ""
+cis_rsyslog_key_file: ""
+cis_rsyslog_permitted_peers: ""
+
+# auditd (section 6.2).
+cis_audit_backlog_limit: 8192
+cis_auditd_max_log_file: 8
+cis_auditd_disk_full_action: single
+cis_auditd_disk_error_action: syslog
+cis_auditd_space_left_action: email
+cis_auditd_admin_space_left_action: single
+
+# AIDE (section 6.3).
+cis_aide_init: true
+cis_aide_report_url: "syslog:LOG_LOCAL0"
+
+# System files (section 7.1).
+cis_unowned_files_exclude_paths:
+  - /var/lib/private
+
 # Rule toggles. ~ (null, the default) lets cis_level and cis_profile decide.
 # true always runs the rule, false never runs it.
 

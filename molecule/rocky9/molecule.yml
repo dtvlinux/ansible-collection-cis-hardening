@@ -54,6 +54,9 @@ provisioner:
         cis_disable_xwayland: true
         # Level 2 server rule, turned on so net.ipv4.ip_forward (3.3.1.1) is checked.
         cis_disable_ip_forward: true
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it. Without this the lockout check stops the run.
+        cis_sudo_passwordless_exempt_users: [molecule]
 verifier:
   name: ansible
 scenario:

@@ -56,6 +56,9 @@ provisioner:
         # the X server and Xwayland, which it needs (2.1.21, 2.1.22).
         cis_remove_xserver: true
         cis_disable_xwayland: true
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it. Without this the lockout check stops the run.
+        cis_sudo_passwordless_exempt_users: [molecule]
 verifier:
   name: ansible
 scenario:

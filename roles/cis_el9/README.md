@@ -159,6 +159,17 @@ These change how some rules are applied.
 | `cis_firewalld_remove_services` | `[]` | Service names to remove permanently from `cis_firewalld_zone` (4.1.7), for example `[cockpit]`. |
 | `cis_firewalld_remove_ports` | `[]` | Ports to remove permanently from `cis_firewalld_zone` (4.1.7), for example `["25/tcp"]`. |
 | `cis_firewalld_log_denied` | `all` | Value for `LogDenied` (4.1.10, level 2): `all`, `unicast`, `broadcast` or `multicast`. |
+| `cis_allow_connection_lockout` | `false` | Stop before changing anything when an enabled rule would lock out the Ansible connecting account. Set `true` to apply anyway with a warning. |
+| `cis_sshd_allow_users` / `cis_sshd_allow_groups` | `[]` | Users or groups allowed to log in over SSH (5.1.8). Include the Ansible connecting account when set. |
+| `cis_sudo_passwordless_exempt_users` / `_groups` | `[]` | Accounts or groups allowed to keep `NOPASSWD` or `!authenticate` in sudoers (5.2.6, 5.2.7). Add the Ansible connecting account if it uses passwordless sudo. |
+| `cis_su_group` | `sugroup` | Empty group allowed to run `su` via `pam_wheel.so` (5.2.12). |
+| `cis_authselect_profile` | `sssd` | Default authselect profile selected when no valid profile is active (5.3.2.1). |
+| `cis_password_aging_existing_users` | `false` | Also run `chage` on existing local users for 5.4.1 rules. Root, the connecting account, and `cis_password_aging_exclude_users` are left unchanged. |
+| `cis_default_umask` | `"027"` | Default umask for root (5.4.2.6), `/etc/login.defs` (5.4.3.3), and shell initialization files (5.4.3.4). |
+| `cis_rsyslog_remote_host` | `""` | Remote log host for rsyslog forwarding (6.1.2.9, 6.1.2.11). Uses `cis_rsyslog_remote_port` (`6514`) and TLS when 6.1.2.11 is on. |
+| `cis_aide_init` | `true` | Initialize `/var/lib/aide/aide.db.gz` when missing (6.3.1). |
+| `cis_aide_report_url` | `"syslog:LOG_LOCAL0"` | AIDE `report_url` directive in `/etc/aide.conf` (6.3.4). |
+| `cis_unowned_files_exclude_paths` | `["/var/lib/private"]` | Paths excluded from the unowned files check (7.1.12). |
 
 Rules 1.2.1.1, 1.2.1.4, 1.2.2.1, 1.3.1.6, 2.1.23, 3.1.1 and 4.1.7 list what to review (GPG keys, repository sources, pending updates, unconfined services, listening services, IPv6 status, active firewalld services and ports) and report `manual`. Rules 4.1.5, 4.1.6 and 4.1.8 are also manual in the benchmark: the role configures them in apply mode and reports `manual` once compliant so you can verify them against site policy. The role does not install updates.
 

@@ -69,6 +69,9 @@ provisioner:
           - cockpit
         # The failed rules above are expected, so the run carries on.
         cis_fail_on_error: false
+        # molecule has NOPASSWD in /etc/sudoers.d/90-cloud-init-users and
+        # Ansible's become needs it. Without this the lockout check stops the run.
+        cis_sudo_passwordless_exempt_users: [molecule]
 verifier:
   name: ansible
 scenario:

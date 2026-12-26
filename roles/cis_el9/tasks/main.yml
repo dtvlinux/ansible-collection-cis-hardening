@@ -1,6 +1,4 @@
 ---
-# Sections 1 to 4 have rule tasks. The rules in sections 5 to 7 have none and are
-# reported as skipped: "no result, the task did not run" for a rule that is on.
 - name: CIS Enterprise Linux 9
   tags: cis_el9
   block:
@@ -15,6 +13,10 @@
       vars:
         __cis_os: "{{ __cis_el9_os }}"
         __cis_rules: "{{ __cis_el9_rules }}"
+      tags: always
+
+    - name: Check the rules would not lock out the connecting account
+      ansible.builtin.import_tasks: 00_lockout_check.yml
       tags: always
 
     - name: Filesystem kernel modules
@@ -77,6 +79,52 @@
       ansible.builtin.import_tasks: 15_firewall.yml
       tags: [cis_el9_section4, cis_el9_firewall]
 
+    - name: SSH server
+      ansible.builtin.import_tasks: 16_ssh.yml
+      tags: [cis_el9_section5, cis_el9_ssh]
+
+    - name: Sudo
+      ansible.builtin.import_tasks: 17_sudo.yml
+      tags: [cis_el9_section5, cis_el9_sudo]
+
+    - name: PAM
+      ansible.builtin.import_tasks: 18_pam.yml
+      tags: [cis_el9_section5, cis_el9_pam]
+
+    - name: User accounts and environment
+      ansible.builtin.import_tasks: 19_accounts.yml
+      tags: [cis_el9_section5, cis_el9_accounts]
+
+    - name: Logging
+      ansible.builtin.import_tasks: 20_logging.yml
+      tags: [cis_el9_section6, cis_el9_logging]
+
+    - name: Audit daemon
+      ansible.builtin.import_tasks: 21_auditd.yml
+      tags: [cis_el9_section6, cis_el9_auditd]
+
+    - name: AIDE
+      ansible.builtin.import_tasks: 22_aide.yml
+      tags: [cis_el9_section6, cis_el9_aide]
+
+    - name: System files
+      ansible.builtin.import_tasks: 23_system_files.yml
+      tags: [cis_el9_section7, cis_el9_system_files]
+
+    - name: Users and groups
+      ansible.builtin.import_tasks: 24_users_groups.yml
+      tags: [cis_el9_section7, cis_el9_users_groups]
+
+    - name: Run handlers
+      ansible.builtin.meta: flush_handlers
+      tags: always
+
+    # 5.2.6 and 5.2.7 run last, as they can remove the passwordless sudo
+    # that Ansible's become uses.
+    - name: Sudo without a password
+      ansible.builtin.import_tasks: 17_sudo_passwordless.yml
+      tags: [cis_el9_section5, cis_el9_sudo]
+
   always:
     # A manual rule needs a person to check it, so it is never reported as
     # passed. A passed row of a manual rule is reported as manual.
@@ -104,12 +152,4 @@
       vars:
         __cis_os: "{{ __cis_el9_os }}"
         __cis_rules: "{{ __cis_el9_rules }}"
-      tags: always
-
-    - name: Warn that sections 5 to 7 were not checked
-      ansible.builtin.debug:
-        msg: >-
-          Warning: cis_el9 has rule tasks for sections 1 to 4 only. The rules in sections 5 to 7 were not
-          checked or changed and the report shows them as skipped.
-      when: __cis_rule_state is defined
       tags: always
