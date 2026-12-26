@@ -19,7 +19,7 @@
   register: __cis_aide_tools
   when:
     - __cis_rule_state['cis_set_aide_audit_tools'].enabled
-    - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
+    - "'aide' in ansible_facts.packages"
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -31,7 +31,7 @@
   register: __cis_aide_report_url
   when:
     - __cis_rule_state['cis_set_aide_report_url'].enabled
-    - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
+    - "'aide' in ansible_facts.packages"
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -80,13 +80,22 @@
     - not __cis_audit
     - __cis_aide_units is changed
 
+- name: Check whether aidecheck.timer is installed (6.3.2)
+  ansible.builtin.stat:
+    path: /etc/systemd/system/aidecheck.timer
+  register: __cis_aide_timer_file
+  check_mode: false
+  when: __cis_rule_state['cis_enable_aide_check'].enabled
+
 - name: Enable and start aidecheck.timer (6.3.2)
   ansible.builtin.systemd_service:
     name: aidecheck.timer
     enabled: true
     state: started
   register: __cis_aide_timer
-  when: __cis_rule_state['cis_enable_aide_check'].enabled
+  when:
+    - __cis_rule_state['cis_enable_aide_check'].enabled
+    - __cis_aide_timer_file.stat.exists | default(false)
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
 
@@ -105,6 +114,17 @@
     - "'aide' in ansible_facts.packages or __cis_rule_state['cis_install_aide'].enabled"
   check_mode: "{{ __cis_audit }}"
   ignore_errors: "{{ cis_continue_on_error | bool }}"
+
+- name: Record AIDE rules when aide is not installed (6.3.3, 6.3.4)
+  ansible.builtin.set_fact:
+    __cis_rows: >-
+      {%- set ns = namespace(out=__cis_rows) -%}
+      {%- for toggle in ['cis_set_aide_audit_tools', 'cis_set_aide_report_url']
+            if __cis_rule_state[toggle].enabled -%}
+      {%- set ns.out = ns.out + [{'toggle': toggle, 'status': 'failed', 'detail': 'aide is not installed'}] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: "'aide' not in ansible_facts.packages"
 
 - name: Record AIDE results (6.3)
   ansible.builtin.import_role:

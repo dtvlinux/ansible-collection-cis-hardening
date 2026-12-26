@@ -292,7 +292,7 @@
           banner_path="$(sshd -T 2>/dev/null | awk '$1 == "banner" {print $2}')"
           if [ -n "$banner_path" ] && [ "$banner_path" != "none" ] && [ -f "$banner_path" ]; then
             os_id="$(awk -F= '/^ID=/{gsub(/"/, "", $2); print $2}' /etc/os-release 2>/dev/null)"
-            if grep -Psiq -- "(\\v|\\r|\\m|\\s|\b${os_id}\b)" "$banner_path" 2>/dev/null; then
+            if grep -Psiq -- "(\\\v|\\\r|\\\m|\\\s|\b${os_id}\b)" "$banner_path" 2>/dev/null; then
               echo "BANNER_LEAK=1"
             fi
           else

@@ -157,12 +157,12 @@
       {%- set kind, rest = l.split('=', 1) -%}
       {%- set parts = rest.split(':', 2) -%}
       {%- if kind == 'TMOUT' -%}
-      {%- set t = parts[2] | regex_search('TMOUT=([0-9]+)', '\1') -%}
+      {%- set t = parts[2] | regex_search('TMOUT=([0-9]+)', '\\1') -%}
       {%- if parts[0] != __cis_el9_tmout_file -%}
       {%- set ns.tmout = ns.tmout + [parts[0] ~ ':' ~ parts[2] | trim] -%}
       {%- endif -%}
       {%- else -%}
-      {%- set m = parts[2] | regex_search('umask\s+0?([0-7])([0-7])([0-7])\b', '\1', '\2', '\3') -%}
+      {%- set m = parts[2] | regex_search('umask\\s+0?([0-7])([0-7])([0-7])\\b', '\\1', '\\2', '\\3') -%}
       {%- if m and (m[1] | int not in [2, 3, 6, 7] or m[2] | int != 7) -%}
       {%- set entry = {'path': parts[0], 'line': parts[2]} -%}
       {%- if kind == 'ROOTUMASK' -%}{%- set ns.root = ns.root + [entry] -%}{%- else -%}{%- set ns.sys = ns.sys + [entry] -%}{%- endif -%}

@@ -93,7 +93,7 @@
           {%- set tstype = lines | select('search', 'timestamp_type\s*=\s*global') | list -%}
           {%- set ns = namespace(out=__cis_rows, long=[]) -%}
           {%- for l in lines if 'timestamp_timeout=' in l -%}
-          {%- set v = (l | regex_search('timestamp_timeout=(-?[0-9]+)', '\1') | first | default('0')) | int -%}
+          {%- set v = (l | regex_search('timestamp_timeout=(-?[0-9]+)', '\\1') | first | default('0')) | int -%}
           {%- if v < 0 or v > cis_sudo_timestamp_timeout | int -%}
           {%- set ns.long = ns.long + [l] -%}
           {%- endif -%}
